@@ -85,3 +85,94 @@ def test_app_sees_the_project_venv(tmp_path, monkeypatch):
     runner.start()
     runner._process.wait(timeout=10)
     assert Path(out.read_text()) == PYTHON.parent.parent
+
+
+def write_main(root: Path, code: str) -> None:
+    (root / "src").mkdir(exist_ok=True)
+    (root / "src" / "main.py").write_text(code, encoding="utf-8")
+
+
+def wait_until(predicate, timeout: float = 10) -> None:
+    end = time.monotonic() + timeout
+    while not predicate():
+        assert time.monotonic() < end, "timed out"
+        time.sleep(0.05)
+
+
+def recording_runner(root: Path):
+    out: list[tuple[str, str]] = []
+    exits: list[int | None] = []
+    runner = AppRunner(root, PYTHON, lambda s, line: out.append((s, line)), exits.append)
+    return runner, out, exits
+
+
+def test_output_streams_and_exit_code(tmp_path):
+    write_main(tmp_path, "import sys\nprint('olá')\nprint('bad', file=sys.stderr)\nsys.exit(3)\n")
+    runner, out, exits = recording_runner(tmp_path)
+    runner.start()
+    wait_until(lambda: exits)
+    assert ("stdout", "olá") in out
+    assert ("stderr", "bad") in out
+    assert exits == [3]
+
+
+def test_crlf_and_last_line_without_newline(tmp_path):
+    write_main(tmp_path, "import sys\nsys.stdout.buffer.write(b'a\\r\\nb')\n")
+    runner, out, exits = recording_runner(tmp_path)
+    runner.start()
+    wait_until(lambda: exits)
+    assert [line for s, line in out if s == "stdout"] == ["a", "b"]
+
+
+def test_invalid_utf8_is_replaced(tmp_path):
+    write_main(tmp_path, "import sys\nsys.stdout.buffer.write(b'\\xff\\n')\n")
+    runner, out, exits = recording_runner(tmp_path)
+    runner.start()
+    wait_until(lambda: exits)
+    assert out == [("stdout", "�")]
+
+
+def test_print_arrives_before_exit(tmp_path):
+    write_main(tmp_path, "import time\nprint('hi')\ntime.sleep(30)\n")
+    runner, out, exits = recording_runner(tmp_path)
+    runner.start()
+    try:
+        wait_until(lambda: ("stdout", "hi") in out, timeout=5)
+    finally:
+        runner.stop()
+
+
+def test_stop_reports_none(tmp_path):
+    write_main(tmp_path, "import time\ntime.sleep(30)\n")
+    runner, out, exits = recording_runner(tmp_path)
+    runner.start()
+    runner.stop()
+    assert exits == [None]
+
+
+def test_restart_does_not_report_old_run(tmp_path):
+    write_main(tmp_path, "import time\nprint('run')\ntime.sleep(30)\n")
+    runner, out, exits = recording_runner(tmp_path)
+    runner.start()
+    wait_until(lambda: out == [("stdout", "run")])
+    runner.start()
+    wait_until(lambda: len(out) == 2)
+    runner.stop()
+    seen = (list(out), list(exits))
+    time.sleep(0.5)
+    assert exits == [None, None]
+    assert (out, exits) == seen
+
+
+def test_app_env(tmp_path):
+    result = tmp_path / "env.txt"
+    write_main(
+        tmp_path,
+        "import os\n"
+        f"open({str(result)!r}, 'w').write(','.join(os.environ.get(k, '') for k in "
+        "('PYTHONUNBUFFERED', 'PYTHONIOENCODING', 'PYDEI_STUDIO')))\n",
+    )
+    runner, out, exits = recording_runner(tmp_path)
+    runner.start()
+    wait_until(lambda: exits)
+    assert result.read_text() == "1,utf-8,1"

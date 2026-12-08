@@ -60,5 +60,5 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Testes de interface com `flet test` | O CI não testa a interface. O integration testing do Flet exige o Flutter SDK e um build do app, e não está provado que a janela abre no runner Windows do GitHub. | 0.2, tarefas 3 ou 6 |
+| Testes de interface com `flet test` | O CI não testa a interface. Os testes de integração do Flet exigem o Flutter SDK e um build do app, e não está provado que a janela abre no runner Windows do GitHub. | 0.2, tarefas 3 ou 6 |
 | CI no Linux | O CI roda só em `windows-latest`. O core e o designer não dependem do Windows. | Com o suporte a Linux |

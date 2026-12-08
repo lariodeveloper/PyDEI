@@ -33,3 +33,7 @@ def test_defaults_match_types_and_choices():
             assert type(p.default) is p.type, (spec.type, p.name)
             if p.choices:
                 assert p.default in p.choices
+
+
+def test_ci_failure_probe():
+    assert False

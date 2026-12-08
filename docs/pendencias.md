@@ -1,3 +1,57 @@
 # Pendências
 
-Nenhuma pendência registrada.
+Pendências conhecidas do PyDEI: ajustes adiados, limitações e decisões em aberto. Quando um item for resolvido, retire-o daqui e cite o commit na mensagem.
+
+As decisões de produto que ainda dependem de validação ficam na seção 23.2 dos requisitos, não aqui.
+
+## Versão 0.1 (protótipo)
+
+Itens encontrados durante a implementação e a aceitação da versão 0.1 (relatório em `desenvolvimento/aceitacao-0.1.md`).
+
+### Studio: interface
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Componente com `expand` não preenche o espaço na área de design | O `expand` é aplicado ao `Draggable` que envolve o componente, e o Flet o ignora. Uma saída possível é envolver o componente em um `ft.Container(expand=...)`. No app em execução, o `expand` funciona. | 0.4 |
+| Painéis da coluna esquerda com larguras diferentes | A paleta e a árvore de componentes ficam com larguras diferentes. Uma saída possível é usar `horizontal_alignment=STRETCH` na coluna. | 0.4 |
+| Inspector perde o foco depois de cada edição | O Inspector é reconstruído a cada mudança no estado. Depois de aplicar um valor, o usuário precisa clicar de novo no próximo campo. | 0.4 |
+| Studio nem sempre abre maximizado | O `page.window.maximized = True` às vezes não tem efeito na primeira abertura. | 0.4 |
+| Paleta sem rolagem | Uma coluna com rolagem em volta dos `Draggable` impedia o arrasto de começar, então a paleta ficou sem rolagem. Ela vai transbordar quando houver mais componentes. | 0.4 |
+| Janela do app abre atrás do Studio | Ao clicar em Run, a janela do app às vezes aparece atrás da janela do Studio. | 0.2 |
+| Alterações não salvas: só "descartar?" | O diálogo pergunta Sim/Não para descartar. Falta a opção Salvar/Descartar/Cancelar das IDEs comuns. | 0.2 |
+| Formulário não pode ser renomeado pelo Studio | O nome do formulário é o nome do arquivo, e o campo fica desabilitado no Inspector. Renomear exige renomear os três arquivos e a classe do usuário. | 0.4 |
+
+### Studio: eventos e execução
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Ligação do evento é gravada mesmo se a edição do `.py` falhar | Se `ensure_method` falhar (classe não encontrada, corpo em uma linha só, arquivo que não é UTF-8), o `.pydeiform` fica apontando para um método inexistente. O usuário vê uma mensagem de erro, e o runtime só emite um aviso. O comportamento segue o teste do plano (`test_create_event_handler_keeps_binding_when_code_edit_fails`), mas vale rever. | 0.2 |
+| Stop encerra o app sem fechamento gracioso | O Stop encerra a árvore de processos (`taskkill /T /F`). O app não recebe nenhum aviso para terminar o que estava fazendo. | 0.3 |
+
+### Runtime
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Erros de layout do Flutter não aparecem em lugar nenhum | No modo release, um erro de layout vira uma caixa cinza, sem mensagem no terminal. Foi assim que o bug do `expand=False` na `Row` com `wrap` passou despercebido até a aceitação. Falta um modo de depuração ou registro desses erros. | 0.3 |
+
+### Projetos gerados
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| `uv run` não funciona dentro de um projeto gerado | O `pyproject.toml` gerado depende de `pydei-runtime`, que ainda não está no PyPI. `uv run python src/main.py` dentro do projeto falha; `python src/main.py` com o runtime instalado funciona (RF-021). | Publicação no PyPI (0.5) |
+| `main.py` gerado não passa no ruff do repositório | A regra de imports do repositório trata `pydei` como pacote próprio. Por isso `examples/` ficou fora do ruff. | 0.2 |
+
+### Qualidade e infraestrutura
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Sem integração contínua | Os testes, a cobertura e o ruff (em Python 3.12 e 3.14) só rodam localmente. A seção 9.2 da especificação prevê CI. | 0.2 |
+| Verificação manual só com entrada simulada | Os critérios de aceitação da 0.1 foram verificados com mouse e teclado simulados e capturas de tela. Falta uma passada feita por uma pessoa no Studio. | Antes do merge da 0.1 |
+| Trechos de código dos documentos fora do ruff | `docs/` está excluído do ruff, porque o ruff 0.17 formata blocos de código em Markdown. | Sem prazo |
+
+### Documentação
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Assinatura de `create_form` desatualizada na especificação | A seção 6.4 diz `create_form(project, folder, name)`, mas a implementação segue o plano: `create_form(folder, name)`. | Próxima revisão da especificação |
+| Guia do usuário em inglês | Previsto nos requisitos a partir da 0.2. | 0.2 |

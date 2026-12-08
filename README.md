@@ -13,6 +13,7 @@
 [![uv](https://img.shields.io/badge/managed%20with-uv-DE5FE9)](https://docs.astral.sh/uv/)
 [![Ruff](https://img.shields.io/badge/code%20style-ruff-D7FF64?logo=ruff&logoColor=black)](https://docs.astral.sh/ruff/)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
+[![Built with Claude Code](https://img.shields.io/badge/built%20with-Claude%20Code-D97757?logo=anthropic&logoColor=white)](#built-with-ai)
 [![Made in Brazil](https://img.shields.io/badge/made%20in-Brazil%20🇧🇷-009C3B)](#made-in-brazil)
 
 </div>
@@ -113,6 +114,12 @@ The planning documents (requirements, technical specification and implementation
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) to set up the environment and learn the project rules.
 
+## Built with AI
+
+PyDEI is being built with *vibe coding*, using [Claude Code](https://claude.com/claude-code) as the main tool. I want to learn this new way of building software, and see where it works and where it does not, on a real project of my own.
+
+I make the product decisions and review the work. Claude Code helps write the specs and plans and writes most of the code, which I check before anything is merged. Every task follows the same process: a design spec, an implementation plan, test-driven development, and a pull request reviewed before merge. The specs and plans are in [`docs/desenvolvimento/`](docs/desenvolvimento/).
+
 ## Made in Brazil
 
 PyDEI is designed and built in Brazil 🇧🇷, as an independent open source project. Issues and discussions are welcome in English or Portuguese.
@@ -127,3 +134,5 @@ Made by **Lário Diniz**. Find me as **@lariodiniz** on social media. These are 
 
 [![Instagram](https://img.shields.io/badge/Instagram-@lariodiniz-E4405F?logo=instagram&logoColor=white)](https://www.instagram.com/lariodiniz/)
 [![Bluesky](https://img.shields.io/badge/Bluesky-@lariodiniz-0285FF?logo=bluesky&logoColor=white)](https://bsky.app/profile/lariodiniz.bsky.social)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-lariodiniz-0A66C2?logo=linkedin&logoColor=white)](https://www.linkedin.com/in/lariodiniz/)
+[![Email](https://img.shields.io/badge/email-lario.developer%40gmail.com-EA4335?logo=gmail&logoColor=white)](mailto:lario.developer@gmail.com)

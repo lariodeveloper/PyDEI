@@ -12,7 +12,7 @@ from typing import IO
 _JOIN_TIMEOUT = 2.0
 
 
-def _kill_tree(process: subprocess.Popen) -> None:
+def kill_tree(process: subprocess.Popen) -> None:
     """End the app and its children (the Flet desktop client is a child process)."""
     if sys.platform == "win32":
         subprocess.run(
@@ -93,7 +93,7 @@ class AppRunner:
     def stop(self) -> None:
         if self.is_running():
             self._stopped = True
-            _kill_tree(self._process)
+            kill_tree(self._process)
             try:
                 self._process.wait(timeout=5)
             except subprocess.TimeoutExpired:

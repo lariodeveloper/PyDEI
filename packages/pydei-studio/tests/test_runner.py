@@ -71,3 +71,20 @@ def test_start_uses_given_python(tmp_path):
     runner.start()
     runner._process.wait(timeout=10)
     assert Path(out.read_text()).resolve() == PYTHON.resolve()
+
+
+def test_app_sees_the_project_venv(tmp_path, monkeypatch):
+    # The Studio's VIRTUAL_ENV must not leak: Flet installs missing packages into it.
+    monkeypatch.setenv("VIRTUAL_ENV", str(tmp_path / "studio-venv"))
+    (tmp_path / "src").mkdir()
+    out = tmp_path / "venv.txt"
+    (tmp_path / "src" / "main.py").write_text(
+        f"import os\nopen({str(out)!r}, 'w').write(os.environ['VIRTUAL_ENV'])\n", encoding="utf-8"
+    )
+    python = tmp_path / ".venv" / "Scripts" / "python.exe"
+    python.parent.mkdir(parents=True)
+    python.write_bytes(Path(sys.executable).read_bytes())
+    runner = AppRunner(tmp_path, python)
+    runner.start()
+    runner._process.wait(timeout=10)
+    assert Path(out.read_text()) == tmp_path / ".venv"

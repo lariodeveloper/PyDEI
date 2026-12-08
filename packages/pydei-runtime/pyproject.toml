@@ -5,7 +5,7 @@ requires-python = ">=3.12"
 authors = [{ name = "Lário Diniz", email = "lario.developer@gmail.com" }]
 license = "MIT-0"
 license-files = ["LICENSE"]
-dependencies = ["pydei-core", "flet==1.1.4"]
+dependencies = ["pydei-core", "flet[desktop]==1.1.4"]
 
 [build-system]
 requires = ["hatchling"]

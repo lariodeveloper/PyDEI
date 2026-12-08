@@ -30,6 +30,8 @@ class AppRunner:
         self._process = subprocess.Popen(
             [str(self.python), "src/main.py"],
             cwd=self.project_root,
+            # The app belongs to the project's venv, not the Studio's (Flet installs into it).
+            env={**os.environ, "VIRTUAL_ENV": str(self.python.parent.parent)},
             start_new_session=sys.platform != "win32",
         )
 

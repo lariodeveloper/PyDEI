@@ -74,3 +74,4 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 | Diálogo de erro do sync sem rolagem | 20 linhas longas do uv podem empurrar os botões Recreate/Close para fora da tela. Usar `scrollable=True` ou o console da tarefa 3. | 0.2, tarefa 3 |
 | `OSError` do subprocess do uv | Só `FileNotFoundError` é tratado (vira "uv not found", mesmo quando a pasta do projeto sumiu); outros `OSError` sobem sem tratamento. | 0.2, tarefa 3 |
 | `[tool.pydei] python` vazio ou começando com `-` | `""` é ignorado sem aviso, e `-x` vira argumento do uv. O arquivo é do próprio usuário. | Sem prazo |
+| `flet[desktop]` como dependência do runtime | Necessário para `python src/main.py` (RF-021). Conferir na estratégia de empacotamento se o `flet build`/`flet pack` precisa remover o `flet-desktop` do app gerado. | 0.5 |

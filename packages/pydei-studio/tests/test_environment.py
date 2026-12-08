@@ -43,7 +43,7 @@ def test_sync_creates_working_venv(tmp_path):
 
     def imports_runtime() -> bool:
         python = venv_python(project.root)
-        return subprocess.run([python, "-c", "import pydei.runtime"]).returncode == 0
+        return subprocess.run([python, "-c", "import pydei.runtime, flet_desktop"]).returncode == 0
 
     run_sync(project)
     assert imports_runtime()

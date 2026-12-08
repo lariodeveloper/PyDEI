@@ -98,6 +98,8 @@ Todos os textos ficam em `strings.py`, em inglês.
 
 ### Run
 
+- O `pydei-runtime` depende de `flet[desktop]==1.1.4`, e não só de `flet`. Sem o `flet-desktop` no `.venv`, o Flet tenta instalá-lo sozinho na hora de rodar, e no ambiente apontado por `VIRTUAL_ENV`. (Teste manual: o pacote foi para o `.venv` do Studio, e o app quebrou com `No module named 'flet_desktop'`.)
+- O app roda com `VIRTUAL_ENV` apontando para o `.venv` do projeto, e não para o do Studio.
 - O Run para o app em execução **antes** do sync, porque um app aberto bloqueia arquivos do `.venv` que o uv pode precisar trocar.
 - Cliques repetidos no Run durante o sync são ignorados.
 - Antes de gravar o `pyproject.toml`, o texto editado é relido com `tomllib` e precisa ser igual ao original com a fonte do runtime trocada; senão, `ProjectError` sem gravar nada (protege contra o cabeçalho aparecer dentro de uma string).

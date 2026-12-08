@@ -340,6 +340,11 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/2c/df/2c008cbf8a2998c59c7d7e3ed4f2f8f0640ea3a9a9f0eb6a1ac57cca2e71/flet-1.1.4-py3-none-any.whl", hash = "sha256:5b561830fe4170fca52868865f4f4206a0c57340ccdc1e5424bebcff5e7beca0", size = 667579, upload-time = "2026-11-26T20:42:43.992Z" },
 ]
 
+[package.optional-dependencies]
+desktop = [
+    { name = "flet-desktop" },
+]
+
 [[package]]
 name = "flet-desktop"
 version = "1.1.4"
@@ -948,13 +953,13 @@ name = "pydei-runtime"
 version = "0.1.0"
 source = { editable = "packages/pydei-runtime" }
 dependencies = [
-    { name = "flet" },
+    { name = "flet", extra = ["desktop"] },
     { name = "pydei-core" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "flet", specifier = "==1.1.4" },
+    { name = "flet", extras = ["desktop"], specifier = "==1.1.4" },
     { name = "pydei-core", editable = "packages/pydei-core" },
 ]
 

@@ -62,3 +62,5 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 |---|---|---|
 | Testes de interface com `flet test` | O CI não testa a interface. Os testes de integração do Flet exigem o Flutter SDK e um build do app, e não está provado que a janela abre no runner Windows do GitHub. | 0.2, tarefas 3 ou 6 |
 | CI no Linux | O CI roda só em `windows-latest`. O core e o designer não dependem do Windows. | Com o suporte a Linux |
+| Workflow sem `permissions:` explícito | O `GITHUB_TOKEN` usa o escopo padrão do repositório. O CI só precisa de leitura (`permissions: contents: read`). | Sem prazo |
+| `uv run` do job `docs` sem `--locked` | Hoje é seguro, porque o `uv sync --locked` vem antes. Um `env: UV_LOCKED: 1` no workflow garantiria o mesmo em todos os passos. | Sem prazo |

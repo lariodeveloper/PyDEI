@@ -117,6 +117,22 @@ def test_ensure_source_rejects_unknown_shape(project, runtime, text):
     assert read(project).decode() == text
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        # the real header has a comment; a multi-line string looks like a header
+        'doc = """\n[tool.uv.sources]\n"""\n\n[tool.uv.sources]  # deps\nother = 1\n',
+        # the Studio-shaped line is inside a string; the real entry is invalid
+        'doc = """\n' + line("../gone") + '\n"""\n[tool.uv.sources]\npydei-runtime = "x"\n',
+    ],
+)
+def test_ensure_source_never_edits_inside_strings(project, runtime, text):
+    write(project, text)
+    with pytest.raises(ProjectError, match="add under"):
+        ensure_runtime_source(project, runtime)
+    assert read(project).decode() == text
+
+
 def test_ensure_source_invalid_toml(project, runtime):
     write(project, "[project\n")
     with pytest.raises(ProjectError):

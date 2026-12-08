@@ -90,14 +90,17 @@ pydei-runtime = { path = "../../packages/pydei-runtime", editable = true }
 
 | Situação | Comportamento |
 |---|---|
-| `uv` não está no PATH | Diálogo: "uv was not found. Install it from https://docs.astral.sh/uv/ and reopen the project." Run fica desabilitado. |
-| `uv sync` termina com erro | Diálogo com as últimas linhas do stderr do uv e os botões **Recreate** e **Close**. Recreate apaga o `.venv` e roda o sync de novo. Close deixa o Run desabilitado. |
+| `uv` não está no PATH | Diálogo: "uv was not found. Install it from https://docs.astral.sh/uv/ and reopen the project." Run continua habilitado; clicar nele tenta de novo. |
+| `uv sync` termina com erro | Diálogo com as últimas linhas do stderr do uv e os botões **Recreate** e **Close**. Recreate apaga o `.venv` e roda o sync de novo. Close fecha o diálogo; o Run continua habilitado e roda o sync de novo, então nunca executa num ambiente quebrado. (Revisão final: com o Run desabilitado, uma falha passageira, como falta de rede, obrigaria a reabrir o Studio.) |
 | Runtime não localizado | Diálogo explicando que o Studio precisa rodar a partir do workspace do PyDEI. Run fica desabilitado. |
 
 Todos os textos ficam em `strings.py`, em inglês.
 
 ### Run
 
+- O Run para o app em execução **antes** do sync, porque um app aberto bloqueia arquivos do `.venv` que o uv pode precisar trocar.
+- Cliques repetidos no Run durante o sync são ignorados.
+- Antes de gravar o `pyproject.toml`, o texto editado é relido com `tomllib` e precisa ser igual ao original com a fonte do runtime trocada; senão, `ProjectError` sem gravar nada (protege contra o cabeçalho aparecer dentro de uma string).
 - Antes de cada Run, o Studio roda o `uv sync` de novo. **Decisão minha:** com o ambiente já atualizado, isso leva menos de um segundo, e assim as dependências que o usuário acrescentou à mão no `pyproject.toml` são instaladas, como no `uv run`. Se o sync falhar, o app não executa, e aparece o mesmo diálogo de erro.
 - O `AppRunner` recebe o interpretador: `AppRunner(project_root, python: Path)`.
 - O Studio passa `venv_python(root)`: `.venv\Scripts\python.exe` no Windows, `.venv/bin/python` nos outros sistemas, isolado numa função.

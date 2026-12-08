@@ -70,3 +70,7 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 |---|---|---|
 | Projeto preso ao caminho do workspace | O `[tool.uv.sources]` aponta para o `pydei-runtime` do workspace do Studio (editável). O projeto só roda em máquinas com o workspace nesse caminho; o Studio corrige o caminho ao abrir. | Publicação no PyPI (0.5) |
 | Studio instalado fora do workspace não prepara ambientes | Sem o workspace, não há runtime para apontar; o Studio mostra `runtime_not_found` e desabilita o Run. | Publicação no PyPI (0.5) |
+| Fechar o Studio durante o sync espera o uv terminar | A thread do `asyncio.to_thread` não é cancelável; no primeiro download, o processo do Studio pode ficar vivo por minutos depois de fechar a janela. | 0.2, tarefa 3 |
+| Diálogo de erro do sync sem rolagem | 20 linhas longas do uv podem empurrar os botões Recreate/Close para fora da tela. Usar `scrollable=True` ou o console da tarefa 3. | 0.2, tarefa 3 |
+| `OSError` do subprocess do uv | Só `FileNotFoundError` é tratado (vira "uv not found", mesmo quando a pasta do projeto sumiu); outros `OSError` sobem sem tratamento. | 0.2, tarefa 3 |
+| `[tool.pydei] python` vazio ou começando com `-` | `""` é ignorado sem aviso, e `-x` vira argumento do uv. O arquivo é do próprio usuário. | Sem prazo |

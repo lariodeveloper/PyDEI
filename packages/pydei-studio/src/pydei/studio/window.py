@@ -72,7 +72,7 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
         try:
             if ensure_runtime_source(project.root, runtime_dir) is SourceResult.FIXED:
                 show_message(page, TEXT["source_fixed"])
-        except ProjectError as exc:
+        except (ProjectError, OSError) as exc:
             await show_error(page, TEXT["env_error_title"], str(exc))
             env_usable = False
 
@@ -130,15 +130,20 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
     )
     run_button = ft.Button(TEXT["run"], icon=ft.Icons.PLAY_ARROW, disabled=True)
 
-    def show_preparing(preparing: bool, ready: bool = False) -> None:
-        env_status.visible = preparing
-        run_button.disabled = preparing or not ready
+    preparing = False
+
+    def show_preparing(busy: bool) -> None:
+        # Run stays enabled after a failed sync: clicking it syncs again (and shows the error).
+        env_status.visible = busy
+        run_button.disabled = busy or not env_usable
         page.update()
 
     async def prepare_env() -> bool:
         """Sync the project's .venv; True when it is ready to run the app."""
-        if not env_usable:
+        nonlocal preparing
+        if not env_usable or preparing:
             return False
+        preparing = True
         show_preparing(True)
         ready = False
         sync = run_sync
@@ -155,11 +160,13 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
                     sync = recreate
                     continue
             break
-        show_preparing(False, ready)
+        preparing = False
+        show_preparing(False)
         return ready
 
     async def on_run(e: ft.Event) -> None:
         save()
+        runner.stop()  # a running app locks files in .venv that uv may need to replace
         if await prepare_env():
             runner.start()
             show_message(page, TEXT["app_running"])

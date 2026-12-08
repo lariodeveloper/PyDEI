@@ -1,5 +1,6 @@
 """The project's Python environment: runtime source, uv command and interpreter (no Flet)."""
 
+import copy
 import enum
 import os
 import re
@@ -88,6 +89,15 @@ def ensure_runtime_source(root: Path, runtime_dir: Path) -> SourceResult:
         text = text[:at] + line + nl + text[at:]
         result = SourceResult.INSERTED
 
+    # The regexes see text, not TOML: make sure the edit landed in the real table.
+    expected = copy.deepcopy(config)
+    expected_sources = (
+        expected.setdefault("tool", {}).setdefault("uv", {}).setdefault("sources", {})
+    )
+    path = runtime_source_path(root, runtime_dir)
+    expected_sources[RUNTIME_PACKAGE] = {"path": path, "editable": True}
+    if tomllib.loads(text) != expected:
+        raise unsafe
     file.write_bytes(bom + text.encode("utf-8"))
     return result
 

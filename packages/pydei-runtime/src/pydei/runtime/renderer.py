@@ -32,6 +32,8 @@ def apply_prop(control: ft.Control, type_name: str, name: str, value: object) ->
         value = ft.CrossAxisAlignment[value.upper()]
     elif name == "scroll":
         value = ft.ScrollMode.AUTO if value else None
+    elif name == "expand":
+        value = value or None  # Flet wraps expand=False in Expanded too, breaking Row(wrap)
     elif name == "bold":
         name, value = "weight", ft.FontWeight.BOLD if value else None
     setattr(control, _RENAMED.get((type_name, name), name), value)

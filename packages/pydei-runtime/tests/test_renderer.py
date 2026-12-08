@@ -61,3 +61,14 @@ def test_unknown_type_placeholder():
 
 def test_unknown_prop_is_ignored():
     assert build_control(n("Label", colour="red"), []).value == "Label"
+
+
+def test_expand_false_is_left_unset():
+    # Flet 1.1.4 wraps any control whose expand is not None in Expanded, which breaks a
+    # wrapping Row (the child of a Flutter Wrap): the screen shows a grey error box.
+    button = build_control(n("Button"), [])
+    assert button.expand is None
+    apply_prop(button, "Button", "expand", True)
+    assert button.expand is True
+    apply_prop(button, "Button", "expand", False)
+    assert button.expand is None

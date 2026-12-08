@@ -126,3 +126,68 @@ A decisão segue a ordem: o candidato que chega a C1–C13 com menos "Por dentro
 - Escolha do editor Flutter alternativo ao `flutter_code_editor` no candidato 2 (além do `re_editor`, outros que apareçam na pesquisa).
 - Organização interna dos protótipos e do código de medição.
 - Os itens de risco exatos da etapa 2, a partir do resultado da etapa 1.
+
+## Resultados
+
+### Etapa 1 — papel (2026-12-08)
+
+**Achados que mudam o quadro:**
+
+- **`flet-webview` 1.1.4 não funciona no Windows.** A tabela de plataformas do pacote marca Windows como ❌, e o código Dart (`webview_windows_and_linux.dart`) só devolve `ErrorControl("Webview is not yet supported on this Platform.")`. O candidato 4 (Monaco) só é possível com **uma extensão Flet própria** sobre um WebView para Windows (`webview_flutter_windows`, WebView2 desenhado em textura). Logo, ele também exige `flet build`.
+- **Surgiu um editor Flutter que não estava na lista: `code_forge`** (MIT, 12.2.0, um mantenedor, 172 estrelas, publicação "unverified uploader"). Ele traz cliente LSP próprio (stdio ou WebSocket), completion, hover, ajuda de assinatura, tokens semânticos, inlay hints, busca e substituição, vários cursores, margem configurável (`GutterBuilder`), minimapa, dobra, atalhos remapeáveis e `scrollToLine`, e diz aguentar mais de 1 milhão de linhas (estrutura *rope*). Passa a ser a base do candidato 2, no lugar do `re_editor` (MIT, desenha só as linhas visíveis, mas sem busca, hover ou vários cursores próprios).
+- **O `flet-code-editor` 1.1.4 tem teto baixo** (ver o código Dart em `flet_code_editor/lib/src/code_editor.dart`):
+  - Cada tecla manda o **texto inteiro** para o Python (`updateProperties({"value": ...})` mais o evento `change` com o valor).
+  - O `CodeField` fica dentro de um `SingleChildScrollView`, sem virtualização nem controle de rolagem exposto.
+  - A edição é um `TextField` com uma seleção só, então vários cursores exigiriam reescrever o núcleo.
+  - O `flutter_code_editor` tem issue aberta de lentidão acima de "algumas centenas de linhas" (akvelon #255).
+  - Não expõe nenhum evento de teclado.
+  - Ponto forte: por ser `EditableText`, deve ter a melhor acessibilidade dos quatro.
+- **Pré-requisitos de build nesta máquina:** Build Tools 2022 com C++ instaladas; Flutter SDK ausente (o `flet build` baixa); **Modo de Desenvolvedor desligado**. O `flet_code_editor` 1.1.4 pede `flutter >= 3.47.0`.
+
+**Peças:**
+
+| Peça | Versão | Licença | Mantenedor |
+|---|---|---|---|
+| `flet-code-editor` (Python + Dart) | 1.1.4 | Apache-2.0 | equipe Flet |
+| `flutter_code_editor` (fork `flet-dev`, ramo `material-ui`) | git | Apache-2.0 | Akvelon / equipe Flet |
+| `flet-webview` | 1.1.4 | Apache-2.0 | equipe Flet — sem Windows |
+| `code_forge` | 12.2.0 | MIT | um desenvolvedor (heckmon) |
+| `re_editor` | 0.8.0 | MIT | Reqable |
+| `webview_flutter_windows` | 1.1.1 | a confirmar na etapa 2 | fork mantido de `webview_windows` |
+| Monaco | a fixar na etapa 2 | MIT | Microsoft |
+
+**Tabela de capacidades.** Candidatos: 1 = `flet-code-editor`; 2 = extensão própria sobre `code_forge`; 3 = do zero; 4 = Monaco em extensão própria de WebView2. N = Nativo, V = Em volta, D = Por dentro, I = Impossível, ? = Desconhecido.
+
+| # | 1 | 2 | 3 | 4 | Fonte / observação |
+|---|---|---|---|---|---|
+| C1 sintaxe e indentação | N | N | D | N | `highlight` em 1; README do `code_forge`; API Monaco |
+| C2 sugestões junto ao cursor | ? | V | D | N | 1: popup só com `autocomplete_words` filtrado pelo prefixo; não se sabe se abre após "." ou com Ctrl+Espaço. 2: popup nativo, falta saber se aceita sugestões vindas do Python sem o LSP dele. 4: `registerCompletionItemProvider` |
+| C3 atalhos com foco no editor | ? | V | ? | ? | 1: sem eventos de tecla; depende do `page.on_keyboard_event` do Flet. 2: a extensão própria repassa as teclas. 4: o WebView2 tem foco nativo próprio; quem recebe a tecla é incerto |
+| C4 diagnósticos com mensagem e sublinhado | D | N | D | N | 1: ícone na margem com `message`, sem sublinhado. 4: `setModelMarkers` |
+| C5 selecionar e rolar até a linha | ? | N | D | N | 1: `selection` sim, sem API de rolagem. 2: `scrollToLine`. 4: `revealLineInCenter` |
+| C6 desempenho com 2 000 linhas | ? | N | D | N | 1: issue #255 aberta, sem virtualização, texto inteiro por tecla. 2: *rope*, alega 1M+ linhas (não medido) |
+| C7 edições incrementais | D | V | D | N | 1: manda sempre o texto inteiro. 4: `onDidChangeModelContent` traz as mudanças |
+| C8 texto exato (CRLF, BOM, tabs) | V | V | V | V | Em todos, o Python tira o BOM e o CRLF ao carregar e os repõe ao salvar, como o `ensure_method` já faz |
+| C9 hover e assinatura | D | N | D | N | |
+| C10 vários cursores | I | N | D | N | 1: `TextField` com uma seleção só; exige reescrever o núcleo |
+| C11 decorações inline | D | N | D | N | |
+| C12 margem com breakpoints | D | N | D | N | 2: `GutterBuilder`. 4: *glyph margin* |
+| C13 busca com realce | D | N | D | N | |
+| C14 minimapa | D | N | D | N | |
+| C15 diff lado a lado | D | D | D | N | 2: só decorações de diff do git. 4: `DiffEditor` |
+| C16 atalhos configuráveis | V | N | D | N | |
+| C17 leitor de tela | ? (provável N) | ? | D | ? (risco alto) | 1: `EditableText` tem semântica. 2: desenho próprio, não documentado. 4: WebView2 desenhado em textura fora da árvore de acessibilidade da janela Flutter; nada documentado |
+| C18 tema | N | N | D | N | |
+| C19 manutenção | equipe Flet, teto baixo | 1 desenvolvedor, versões *major* frequentes | todo o custo é nosso | Monaco estável; a ponte WebView é nossa | |
+
+**Candidato 3 (do zero):** estimativa de **6 a 12 meses** de trabalho para chegar a C1–C13 com qualidade (*rope*, layout de linhas, IME, seleção, desfazer, rolagem virtual, acessibilidade). O `code_forge` já entrega isso e pode receber um fork se for preciso; assim, o candidato 3 não traz nada que o 2 com fork não traga.
+
+**Contagem em C1–C13:**
+- Candidato 1: 6 "Por dentro" e 1 "Impossível" (C10). **Eliminado.**
+- Candidato 2: 0 "Por dentro".
+- Candidato 3: 13 "Por dentro". **Eliminado.**
+- Candidato 4: 0 "Por dentro", mas com dois "?" de alto risco (C3 foco e teclas, C17).
+
+**Finalistas: 2 (`code_forge`) e 4 (Monaco em WebView2 próprio).** Os dois exigem extensão Flet própria e `flet build`.
+
+**Pergunta aberta para a decisão:** o `code_forge` tem cliente LSP próprio. Se for usado, a tarefa 9 (cliente LSP em Python) muda de natureza: o `pylsp` falaria direto com o lado Dart. Avaliar na etapa 2 se as sugestões e os diagnósticos podem vir do Python (mantendo a tarefa 9) ou se o melhor é usar o cliente dele.

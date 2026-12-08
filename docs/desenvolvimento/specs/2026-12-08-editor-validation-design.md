@@ -191,3 +191,34 @@ A decisão segue a ordem: o candidato que chega a C1–C13 com menos "Por dentro
 **Finalistas: 2 (`code_forge`) e 4 (Monaco em WebView2 próprio).** Os dois exigem extensão Flet própria e `flet build`.
 
 **Pergunta aberta para a decisão:** o `code_forge` tem cliente LSP próprio. Se for usado, a tarefa 9 (cliente LSP em Python) muda de natureza: o `pylsp` falaria direto com o lado Dart. Avaliar na etapa 2 se as sugestões e os diagnósticos podem vir do Python (mantendo a tarefa 9) ou se o melhor é usar o cliente dele.
+
+### Etapa 3 — `flet build` de controle próprio (2026-12-08)
+
+Executada antes da etapa 2, porque os dois finalistas exigem extensão própria. Máquina: Intel Core i5-13450HX, 32 GB, Windows 11; `flet`/`flet-cli`/`flet-desktop` 1.1.4.
+
+**Montagem do protótipo** (`spikes/editor-flet-build/`):
+- A extensão é um pacote Python com `flet_hello/__init__.py`, que declara `@ft.control("Hello")` com `text: str` e `on_tap`.
+- O lado Flutter fica em `flutter/flet_hello/`, com `pubspec.yaml` e `lib/flet_hello.dart`, que exporta uma `Extension extends FletExtension`. É a mesma estrutura do `flet_code_editor`.
+- O wheel é montado com hatchling (`packages = ["flet_hello", "flutter"]`).
+- O app depende da extensão por `file:///` e declara `[tool.flet.app] path = "src"`.
+
+**Resultado:** o widget aparece, `on_tap` chega ao Python e a mudança de `text` redesenha o controle.
+
+| Medida | Valor |
+|---|---|
+| Pré-requisitos | Build Tools 2022 com C++ (já instaladas); Modo de Desenvolvedor do Windows (ligado nesta tarefa, exige administrador); Flutter 3.47.9, baixado pelo próprio `flet build` em `~/flutter/3.47.9` (3,1 GB) |
+| Primeira execução (instalar o Flutter) | ~495 s |
+| Primeiro build completo | 327 s |
+| Saída `build/windows` | 85 MB (inclui o Python embutido) |
+| Rebuild só com Python alterado | 31 s (desnecessário no dia a dia, ver abaixo) |
+| Rebuild com Dart alterado | 110 s |
+
+**Ciclo de desenvolvimento: funciona.** O `flet_desktop` procura primeiro um `build/windows/*.exe` na pasta atual e o usa como cliente. Rodar `python src/main.py` a partir do código-fonte abriu o executável compilado, com o Python do ambiente de desenvolvimento (confirmado pelo `sys.executable` no log), e a extensão funcionou. Assim, o `uv run pydei-studio` continua sendo o ciclo normal: o cliente só é recompilado quando o código Dart muda.
+
+**Armadilha:** o `flet build` reaproveita `build/site-packages` e `build/flutter-packages`. Mudar o Dart da extensão, subir a versão dela ou mexer no `pyproject.toml` do app **não** basta: o build continuou com o Dart antigo. É preciso apagar essas duas pastas antes de recompilar. O script de build do Studio deve fazer isso.
+
+**CI (tarefa 1):** os testes de Python não abrem o cliente e não mudam. Compilar o cliente no CI exigiria Flutter (cacheável) num runner Windows com Visual Studio, e só valeria rodar quando o Dart mudasse.
+
+**Distribuição do Studio:** passaria a ser o executável do `flet build` (85 MB ou mais, com Python embutido), no lugar de `uv run` com o cliente baixado. Isso antecipa uma parte da decisão de empacotamento (§23.2).
+
+**Achado lateral:** cliques sintéticos (`mouse_event` do Win32) não chegaram nem ao botão do Flet nem ao controle próprio, mas teclas sintéticas (`keybd_event`) chegaram. Isso importa para testes automáticos de interface do Studio.

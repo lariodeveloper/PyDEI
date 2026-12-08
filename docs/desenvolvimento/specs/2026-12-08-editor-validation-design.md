@@ -153,7 +153,7 @@ A decisão segue a ordem: o candidato que chega a C1–C13 com menos "Por dentro
 | `flet-webview` | 1.1.4 | Apache-2.0 | equipe Flet — sem Windows |
 | `code_forge` | 12.2.0 | MIT | um desenvolvedor (heckmon) |
 | `re_editor` | 0.8.0 | MIT | Reqable |
-| `webview_flutter_windows` | 1.1.1 | a confirmar na etapa 2 | fork mantido de `webview_windows` |
+| `webview_flutter_windows` | 1.3.2 (usada na etapa 2) | BSD-3 | fork mantido de `webview_windows` |
 | Monaco | a fixar na etapa 2 | MIT | Microsoft |
 
 **Tabela de capacidades.** Candidatos: 1 = `flet-code-editor`; 2 = extensão própria sobre `code_forge`; 3 = do zero; 4 = Monaco em extensão própria de WebView2. N = Nativo, V = Em volta, D = Por dentro, I = Impossível, ? = Desconhecido.
@@ -270,11 +270,12 @@ Mesma máquina da etapa 3.
 | T3 (C4) diagnósticos | **Passou.** `setModelMarkers` desenha o sublinhado ondulado, as marcas na régua e no minimapa, e mostra a mensagem ao passar o mouse ("spike error on line 10", com "View Problem"). |
 | T4 (C5) selecionar e rolar | **Passou.** `setSelection` mais `revealLineInCenter` centraliza a linha 1500. |
 | T5 (C6) desempenho | **Passou.** 2 000 linhas: `setValue` em 25 ms, pronto para o Python em 44 ms. 10 000 linhas: 31 ms e 42 ms. Tecla (do `keydown` ao `requestAnimationFrame`, medido dentro do JavaScript): mediana de 2,4 ms e p95 de 4,4 ms com 2 000 linhas; p95 de 3,8 ms com 10 000. **Não inclui** a cópia da textura do WebView2 para o quadro do Flutter, que essa medição não alcança (não houve atraso visível). |
-| T6 (C6/C7) colar 2 000 linhas | **Passou.** Digitar depois de colar: p95 de 4 ms, máximo de 41 ms. C7 nativo: `onDidChangeModelContent` entrega as mudanças. |
+| T6 (C6/C7) colar 2 000 linhas | **Passou.** Digitar depois de colar: p95 de 4 ms, máximo de 41 ms, e o pedido de estatísticas seguinte chegou ao Python. A diferença em si não foi enviada ao Python no protótipo. C7 nativo: `onDidChangeModelContent` entrega as mudanças. Rolagem nos dois finalistas: só observada (sem travadas visíveis), não medida. |
 | T7 (C8) CRLF, BOM e tabs | **Passou.** O modelo detectou `crlf` e `getValue` devolveu CRLF; faltou só o BOM, que é tratado no Python. |
 | T8 (C17) leitor de tela | **Inconclusivo.** Com o Narrador ligado, a árvore UIA continua mostrando só `FLUTTERVIEW`, a mesma situação do Flet puro. O WebView2 em textura não aparece como filho na árvore. **Falta o teste de escuta manual.** |
-| T9 ponte e rede | **Passou.** Ida e volta Python → Dart → JavaScript → Dart → Python, 100 mensagens: p50 de 0,35 ms, p95 de 0,53 ms e máximo de 0,67 ms. Funciona sem rede por construção (host virtual local). |
+| T9 ponte e rede | **Passou.** Ida e volta Python → Dart → JavaScript → Dart → Python, 100 mensagens: p50 de 0,35 ms, p95 de 0,53 ms e máximo de 0,67 ms. **Sem rede: não testado com a rede desligada.** É inferido do host virtual local mais a CSP `default-src 'self'`; a confirmação fica para a tarefa 4.1. |
 | T10 (C18) tema | **Passou.** `monaco.editor.setTheme('vs')` troca tudo (texto, margem e minimapa) junto com o tema do Flet. |
+| T1 (resto) janela redimensionada e cursor na última linha visível | Feito depois da revisão final. Com a janela em 900×600, digitar `self.` na última linha visível abre a lista dentro da janela, acima do cursor. **Ao voltar para 1400×850, uma faixa no fim da área do editor ficou com o desenho antigo** (textura não redesenhada) no momento da captura. Verificar na tarefa 4.1. No `code_forge`, o redimensionamento não foi testado. |
 | T11 | Vários cursores, hover, minimapa, *sticky scroll*, busca (Ctrl+F abre o *find widget* nativo) e diff são nativos no Monaco. Margem com breakpoints: *glyph margin* nativa (não prototipada). |
 
 **Classificação final (candidato 4):** C1 N · C2 N · C3 V · C4 N · C5 N · C6 N · C7 N · C8 V (BOM) · C9 N · C10 N · C11 N · C12 N · C13 N · C14 N · C15 N · C16 N · C17 ? · C18 N.
@@ -284,11 +285,11 @@ Mesma máquina da etapa 3.
 **Base escolhida: Monaco num WebView2, dentro de uma extensão Flet própria do PyDEI. Plano B: `code_forge`, também em extensão própria.**
 
 **Aplicação da regra:**
-- **"Por dentro" em C1–C13:** nenhum nos dois finalistas. Para o `code_forge`, isso vale só com o cliente LSP **dele**: sem ele, a mensagem dos diagnósticos e o hover (C4 e C9) passam a "Por dentro".
+- **"Por dentro" em C1–C13:** o Monaco não tem nenhum. O `code_forge` tem dois (C4, a mensagem do diagnóstico, e C9, o hover) **no desenho do PyDEI, com o cliente LSP em Python (tarefa 9)**, porque o `code_forge` só mostra essas mensagens com o próprio cliente LSP em Dart. Só haveria empate se o PyDEI trocasse o cliente em Python pelo do `code_forge`. **O Monaco vence já no primeiro critério**, e C17 e C19 só confirmam.
 - **C17 (desempate forte):** inconclusivo para os dois. A sonda automática não enxerga nem um `TextField` do Flet, e o teste de escuta fica pendente. Pela leitura do código, o `code_forge` não tem nenhuma semântica de acessibilidade. O Monaco tem suporte a leitor de tela no navegador, mas não se sabe se ele atravessa a textura. **Não desempata.**
-- **C19 (manutenção):** decide a favor do Monaco.
-  - O Monaco é o editor do VS Code, mantido pela Microsoft, com API estável, e cobre nativamente C14–C16, inclusive o diff que o `code_forge` não tem.
-  - O `code_forge` tem um mantenedor, versões *major* toda semana, e já exige um Dart mais novo que o do Flet. O PyDEI ficaria preso a versões antigas ou num fork.
+- **C19 (manutenção):** também favorece o Monaco.
+  - O Monaco é o editor do VS Code, mantido pela Microsoft, com uma API que muda pouco (embora ainda numerada 0.x), e cobre nativamente C14–C16, inclusive o diff que o `code_forge` não tem.
+  - O `code_forge` tem um mantenedor, várias versões por semana e uma *major* a cada dois meses, mais ou menos, e já exige um Dart mais novo que o do Flet. O PyDEI ficaria preso a versões antigas ou num fork.
   - Com o Monaco, o cliente LSP continua em Python, sem Flet e testável (tarefa 9 como planejada): os *providers* do Monaco pedem os dados ao Python. Com o `code_forge`, hover e mensagens exigiriam o cliente LSP em Dart.
 
 **O que fica "em volta" (trabalho da 0.2):**

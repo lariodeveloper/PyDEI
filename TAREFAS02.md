@@ -41,7 +41,7 @@ git push origin main develop --tags
 | 8 | Integração entre designer e editor | RF-013, RF-014, §12 | 6 | Pendente |
 | 9 | Cliente do language server | RF-016, RNF-014 | 2, 6 | Pendente |
 | 10 | Diagnósticos | RF-016, RNF-005 | 9 | Pendente |
-| 11 | Autocomplete | RF-016, RNF-004 | 4, 9 | Pendente |
+| 11 | Autocomplete | RF-016, RNF-004 | 6, 9 | Pendente |
 | 12 | Ir para definição | RF-016 | 9 | Pendente |
 | 13 | Pendências da 0.1 marcadas para a 0.2 | `docs/pendencias.md` | 3, 6 | Pendente |
 | 14 | Guia do usuário em inglês | §19.6, §23.1 | 3, 12 | Pendente |
@@ -151,16 +151,17 @@ Algumas tarefas podem andar em paralelo quando não dependem uma da outra: por e
 **Escopo:**
 - Pacote da extensão (Python + `flutter/`), no lugar e com a licença decididos no brainstorming.
 - Script de build do cliente que apaga `build/site-packages` e `build/flutter-packages` antes de compilar (o `flet build` reaproveita a extensão antiga).
-- `uv run pydei-studio` usando o cliente compilado (`build/windows/*.exe` na pasta de onde o Studio roda, ou `FLET_VIEW_PATH`).
+- `uv run pydei-studio` usando o cliente compilado (`build/windows/*.exe` na pasta de onde o Studio roda, verificado na tarefa 4; `FLET_VIEW_PATH`, a verificar).
 - Monaco embutido (arquivos locais, host virtual, sem rede) e a ponte JSON Python ↔ JavaScript com requisição/resposta por `id`.
 - Pré-requisitos documentados para quem desenvolve o PyDEI: Build Tools com C++, Modo de Desenvolvedor, Flutter baixado pelo `flet build`.
 - CI: o que roda sem o cliente (testes de Python) e se o cliente é compilado no CI.
+- Pendências da tarefa 4: teste de escuta com leitor de tela (Narrador ou NVDA), memória do WebView2, editor sem rede e redesenho ao redimensionar. **Se o leitor de tela não ler nada do Monaco, a decisão da tarefa 4 é reaberta** (plano B: `code_forge`).
 
 **Perguntas para o brainstorming:**
 - Em qual pacote fica a extensão (`pydei-studio` ou um pacote novo) e onde ficam os arquivos do Monaco?
 - O cliente compilado é versionado, baixado de uma release, ou compilado na máquina de quem desenvolve?
 
-**Pronto quando:** `uv run pydei-studio` abre o Studio com um editor Monaco funcionando (sem rede), e o script de build recompila o cliente quando o Dart muda.
+**Pronto quando:** `uv run pydei-studio` abre o Studio com um editor Monaco funcionando com a rede desligada, o script de build recompila o cliente quando o Dart muda, e o teste com leitor de tela e a medição de memória estão registrados.
 
 ## 5. Explorador de arquivos do projeto
 

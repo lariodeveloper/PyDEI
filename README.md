@@ -1,0 +1,128 @@
+<div align="center">
+
+# PyDEI
+
+**A visual RAD IDE for Python: design forms by dragging components, write the logic in Python.**
+
+[![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Flet](https://img.shields.io/badge/Flet-1.1.4-0175C2?logo=flutter&logoColor=white)](https://flet.dev/)
+[![Status](https://img.shields.io/badge/status-prototype%200.1-orange)](#roadmap)
+[![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)](#roadmap)
+[![License](https://img.shields.io/badge/license-MIT%20%2F%20MIT--0-green)](#license)
+[![uv](https://img.shields.io/badge/managed%20with-uv-DE5FE9)](https://docs.astral.sh/uv/)
+[![Ruff](https://img.shields.io/badge/code%20style-ruff-D7FF64?logo=ruff&logoColor=black)](https://docs.astral.sh/ruff/)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
+[![Made in Brazil](https://img.shields.io/badge/made%20in-Brazil%20🇧🇷-009C3B)](#made-in-brazil)
+
+</div>
+
+---
+
+PyDEI (**Py**thon + **D**evelop, **E**mpacotar (package), **I**mplantar (deploy)) brings the productivity of classic RAD tools like Delphi to Python. You build the user interface visually, set properties in an Object Inspector, bind events to Python methods, and run the app. Your code stays plain Python.
+
+> [!WARNING]
+> PyDEI is an early prototype (version 0.1). It has a visual designer and a runtime, but no code editor, debugger or packaging yet. Formats and APIs may still change.
+
+## Features (0.1)
+
+- **Visual designer:** drag components from the palette into containers, reorder them, and move them between containers.
+- **Responsive layouts:** forms use Column and Row containers instead of fixed coordinates, so they adapt to the window size.
+- **Object Inspector:** edit properties and create event handlers, sync (`def`) or async (`async def`).
+- **Your code is safe:** the designer only *adds* event methods to your file and never changes any other byte of it.
+- **Runs without the IDE:** a generated project is a normal Python app that runs with `python src/main.py`.
+- **Apps without strings attached:** everything shipped inside your app (core and runtime) is MIT-0, so your app does not have to carry a PyDEI notice.
+
+## How a form works
+
+Each form is three files that sit side by side:
+
+| File | What it is | Who edits it |
+|---|---|---|
+| `main_window.pydeiform` | The form layout, as deterministic JSON | The designer |
+| `main_window_ui.py` | Generated base class with one typed attribute per component | Nobody (regenerated on save) |
+| `main_window.py` | Your class, where the event methods live | You |
+
+```python
+import asyncio
+
+from .main_window_ui import MainWindowUI
+
+
+class MainWindow(MainWindowUI):
+    async def on_async_button_click(self, event):
+        self.status.value = "working..."  # assigning a property updates the screen
+        await asyncio.sleep(3)
+        self.status.value = "done"
+```
+
+Sync handlers run in a worker thread, and async handlers run on the UI loop. Either way, the window stays responsive.
+
+## Quick start
+
+You need Windows, [uv](https://docs.astral.sh/uv/) and Git. uv installs Python 3.14 for you if it is missing.
+
+```bash
+git clone https://github.com/lariodeveloper/PyDEI.git
+cd PyDEI
+uv sync
+uv run pydei-studio examples/hello     # open the example project in the Studio
+```
+
+To start a new project, point the Studio at an empty folder. It offers to create the project there:
+
+```bash
+uv run pydei-studio path/to/my_app
+```
+
+Press **Run** in the Studio, or run the app yourself:
+
+```bash
+uv run python examples/hello/src/main.py
+```
+
+## Project layout
+
+PyDEI is a uv workspace with four packages that share the `pydei` namespace:
+
+| Package | License | Role |
+|---|---|---|
+| `pydei-core` | MIT-0 | Form model, component registry, validation, serialization, JSON Schema |
+| `pydei-runtime` | MIT-0 | Flet renderer, typed components, `Form` base class, event dispatch |
+| `pydei-designer` | MIT | Design-time logic with no UI: form operations, code generation, code editing |
+| `pydei-studio` | MIT | The IDE itself, built with Flet |
+
+## Roadmap
+
+| Version | Scope |
+|---|---|
+| **0.1** | Prototype: core, `.pydeiform` format, basic designer and runtime ✅ |
+| 0.2 | Code editor with a language server, run and console |
+| 0.3 | Debugger |
+| 0.4 | Complete designer and the 1.0 component set |
+| 0.5 | Windows installer builds and CLI |
+| 1.0 | Stabilization, documentation and release |
+
+Version 1.0 targets Windows. Linux and macOS come next, followed by mobile and web.
+
+## Documentation
+
+The planning documents (requirements, technical specification and implementation plan) are in [`docs/desenvolvimento/`](docs/desenvolvimento/). They are written in Portuguese. A user guide in English is planned for version 0.2.
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) to set up the environment and learn the project rules.
+
+## Made in Brazil
+
+PyDEI is designed and built in Brazil 🇧🇷, as an independent open source project. Issues and discussions are welcome in English or Portuguese.
+
+## License
+
+The tools (`pydei-designer` and `pydei-studio`) are under the [MIT License](LICENSE). Everything that ships inside your apps (`pydei-core` and `pydei-runtime`) is under [MIT-0](packages/pydei-core/LICENSE), which needs no attribution. Third-party licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+## Author
+
+Made by **Lário Diniz**. Find me as **@lariodiniz** on social media. These are the ones I use most:
+
+[![Instagram](https://img.shields.io/badge/Instagram-@lariodiniz-E4405F?logo=instagram&logoColor=white)](https://www.instagram.com/lariodiniz/)
+[![Bluesky](https://img.shields.io/badge/Bluesky-@lariodiniz-0285FF?logo=bluesky&logoColor=white)](https://bsky.app/profile/lariodiniz.bsky.social)

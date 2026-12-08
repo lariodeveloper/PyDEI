@@ -23,6 +23,7 @@ class StudioState:
         self.doc: FormDocument | None = None
         self.selected_id: str | None = None
         self.dirty = False
+        self.typing = False  # a text field has focus: keys edit text, not the form
         self.listeners: list[Callable[[], None]] = []
 
     def _notify(self) -> None:
@@ -59,6 +60,13 @@ class StudioState:
     def select(self, node_id: str | None) -> None:
         self.selected_id = node_id
         self._notify()
+
+    def delete_selected(self) -> None:
+        """Remove the selected component (Delete key), unless the user is typing."""
+        if self.typing or self.doc is None or self.selected_id in (None, self.doc.form.id):
+            return
+        self.apply(ops.remove_component, self.selected_id)
+        self.select(None)
 
     def create_event_handler(
         self, node_id: str, event: str, is_async: bool, method_name: str | None = None

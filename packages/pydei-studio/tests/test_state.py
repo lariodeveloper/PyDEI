@@ -71,3 +71,28 @@ def test_create_event_handler_keeps_binding_when_code_edit_fails(state):
 def test_new_form(state):
     path = state.new_form("about")
     assert path.name == "about.pydeiform" and state.form_path == path
+
+
+def test_delete_selected_removes_component(state):
+    col = state.doc.form.children[0]
+    btn = state.apply(ops.add_component, "Button", col.id, 0)
+    state.select(btn.id)
+    state.delete_selected()
+    assert col.children == [] and state.selected_id is None
+
+
+def test_delete_selected_is_ignored_while_typing(state):
+    # Delete pressed inside a text field edits the text; it must not remove the component.
+    col = state.doc.form.children[0]
+    btn = state.apply(ops.add_component, "Button", col.id, 0)
+    state.select(btn.id)
+    state.typing = True
+    state.delete_selected()
+    assert col.children == [btn] and state.selected_id == btn.id
+
+
+def test_delete_selected_ignores_form_and_empty_selection(state):
+    state.delete_selected()
+    state.select(state.doc.form.id)
+    state.delete_selected()
+    assert state.doc.form.children and state.selected_id == state.doc.form.id

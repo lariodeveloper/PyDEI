@@ -11,7 +11,6 @@ from pydei.designer import (
     create_project,
     list_forms,
     load_project,
-    ops,
     project_name_from_folder,
 )
 
@@ -75,7 +74,11 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
     async def on_new_form(e: ft.Event) -> None:
         if not await can_discard():
             return
-        name = await ask_text(page, TEXT["new_form"], TEXT["new_form_prompt"])
+        state.typing = True
+        try:
+            name = await ask_text(page, TEXT["new_form"], TEXT["new_form_prompt"])
+        finally:
+            state.typing = False
         if name:
             try:
                 state.new_form(name)
@@ -153,13 +156,11 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
     def on_keyboard(e: ft.KeyboardEvent) -> None:
         if e.ctrl and e.key.upper() == "S":
             save()
-        elif e.key == "Delete" and state.doc is not None:
-            if state.selected_id not in (None, state.doc.form.id):
-                try:
-                    state.apply(ops.remove_component, state.selected_id)
-                except OperationError as exc:
-                    show_message(page, str(exc))
-                state.select(None)
+        elif e.key == "Delete":
+            try:
+                state.delete_selected()
+            except OperationError as exc:
+                show_message(page, str(exc))
 
     page.on_keyboard_event = on_keyboard
 

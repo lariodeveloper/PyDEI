@@ -55,6 +55,13 @@ def build_inspector(state: StudioState) -> ft.Control:
     def text_editor(node: Node, label: str, value: str, apply) -> ft.TextField:
         field = ft.TextField(label=label, value=value, dense=True)
 
+        def on_focus(e: ft.Event) -> None:
+            state.typing = True
+
+        def on_blur(e: ft.Event) -> None:
+            state.typing = False
+            commit(e)
+
         def commit(e: ft.Event) -> None:
             if field.value == value:
                 return
@@ -65,7 +72,8 @@ def build_inspector(state: StudioState) -> ft.Control:
                 field.update()
 
         field.on_submit = commit
-        field.on_blur = commit
+        field.on_focus = on_focus
+        field.on_blur = on_blur
         return field
 
     def prop_editor(node: Node, prop: PropSpec) -> ft.Control:
@@ -103,7 +111,11 @@ def build_inspector(state: StudioState) -> ft.Control:
         for event in spec.events if spec else ():
 
             async def create(e: ft.Event, event: str = event) -> None:
-                answer = await ask_event_method(e.page, default_handler_name(node.name, event))
+                state.typing = True
+                try:
+                    answer = await ask_event_method(e.page, default_handler_name(node.name, event))
+                finally:
+                    state.typing = False
                 if not answer or not answer[0]:
                     return
                 try:
@@ -129,6 +141,7 @@ def build_inspector(state: StudioState) -> ft.Control:
         return ft.Column(rows, scroll=ft.ScrollMode.AUTO, spacing=12)
 
     def rebuild() -> None:
+        state.typing = False  # the focused field, if any, is about to be replaced
         node = (
             ops.find_node(state.doc, state.selected_id) if state.doc and state.selected_id else None
         )

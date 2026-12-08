@@ -11,8 +11,10 @@ def show_message(page: ft.Page, message: str) -> None:
     page.show_dialog(ft.SnackBar(ft.Text(message)))
 
 
-async def ask(page: ft.Page, title: str, message: str) -> bool:
-    """Yes/No question; True for Yes."""
+async def ask(
+    page: ft.Page, title: str, message: str, yes: str = TEXT["yes"], no: str = TEXT["no"]
+) -> bool:
+    """Two-button question; True for the first (`yes`) button."""
     future: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
 
     def answer(value: bool):
@@ -29,8 +31,8 @@ async def ask(page: ft.Page, title: str, message: str) -> bool:
             title=ft.Text(title),
             content=ft.Text(message),
             actions=[
-                ft.TextButton(TEXT["yes"], on_click=answer(True)),
-                ft.TextButton(TEXT["no"], on_click=answer(False)),
+                ft.TextButton(yes, on_click=answer(True)),
+                ft.TextButton(no, on_click=answer(False)),
             ],
         )
     )

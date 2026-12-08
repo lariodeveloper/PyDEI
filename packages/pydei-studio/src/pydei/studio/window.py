@@ -1,5 +1,6 @@
 """Main window of the Studio (spec 8.2): toolbar and panels."""
 
+import asyncio
 from pathlib import Path
 
 import flet as ft
@@ -8,14 +9,18 @@ from pydei.core import FormError
 from pydei.designer import (
     OperationError,
     ProjectError,
+    SourceResult,
     create_project,
+    ensure_runtime_source,
     list_forms,
     load_project,
     project_name_from_folder,
+    venv_python,
 )
 
 from .design_area import build_design_area, build_palette
 from .dialogs import ask, ask_text, show_error, show_message
+from .environment import SyncError, UvNotFoundError, find_runtime_dir, recreate, run_sync
 from .inspector import build_inspector
 from .runner import AppRunner
 from .state import StudioState
@@ -43,20 +48,36 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
         await show_error(page, TEXT["error"], str(exc))
         await page.window.close()
         return
+    runtime_dir = find_runtime_dir()
+    env_usable = runtime_dir is not None
     if project is None:
         message = TEXT["create_project_prompt"].format(path=project_path)
         if not await ask(page, TEXT["create_project_title"], message):
             await page.window.close()
             return
+        if runtime_dir is None:
+            await show_error(page, TEXT["env_error_title"], TEXT["runtime_not_found"])
+            await page.window.close()
+            return
         try:
-            project = create_project(project_path, project_name_from_folder(project_path))
+            name = project_name_from_folder(project_path)
+            project = create_project(project_path, name, runtime_dir)
         except ProjectError as exc:
             await show_error(page, TEXT["error"], str(exc))
             await page.window.close()
             return
+    elif runtime_dir is None:
+        await show_error(page, TEXT["env_error_title"], TEXT["runtime_not_found"])
+    else:
+        try:
+            if ensure_runtime_source(project.root, runtime_dir) is SourceResult.FIXED:
+                show_message(page, TEXT["source_fixed"])
+        except (ProjectError, OSError) as exc:
+            await show_error(page, TEXT["env_error_title"], str(exc))
+            env_usable = False
 
     state = StudioState(project)
-    runner = AppRunner(project.root)
+    runner = AppRunner(project.root, venv_python(project.root))
 
     async def open_form(path: Path) -> None:
         try:
@@ -104,18 +125,62 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
         if state.doc is not None:
             state.save()
 
-    def on_run(e: ft.Event) -> None:
+    env_status = ft.Row(
+        [ft.ProgressRing(width=16, height=16), ft.Text(TEXT["preparing_env"])], visible=False
+    )
+    run_button = ft.Button(TEXT["run"], icon=ft.Icons.PLAY_ARROW, disabled=True)
+
+    preparing = False
+
+    def show_preparing(busy: bool) -> None:
+        # Run stays enabled after a failed sync: clicking it syncs again (and shows the error).
+        env_status.visible = busy
+        run_button.disabled = busy or not env_usable
+        page.update()
+
+    async def prepare_env() -> bool:
+        """Sync the project's .venv; True when it is ready to run the app."""
+        nonlocal preparing
+        if not env_usable or preparing:
+            return False
+        preparing = True
+        show_preparing(True)
+        ready = False
+        sync = run_sync
+        while True:
+            try:
+                await asyncio.to_thread(sync, project)
+                ready = True
+            except UvNotFoundError:
+                await show_error(page, TEXT["env_error_title"], TEXT["uv_not_found"])
+            except SyncError as exc:
+                message = TEXT["sync_failed"].format(output=exc.output)
+                title = TEXT["env_error_title"]
+                if await ask(page, title, message, yes=TEXT["recreate"], no=TEXT["close"]):
+                    sync = recreate
+                    continue
+            break
+        preparing = False
+        show_preparing(False)
+        return ready
+
+    async def on_run(e: ft.Event) -> None:
         save()
-        runner.start()
-        show_message(page, TEXT["app_running"])
+        runner.stop()  # a running app locks files in .venv that uv may need to replace
+        if await prepare_env():
+            runner.start()
+            show_message(page, TEXT["app_running"])
+
+    run_button.on_click = on_run
 
     toolbar = ft.Row(
         [
             ft.Button(TEXT["new_form"], on_click=on_new_form),
             open_menu,
             ft.Button(TEXT["save"], on_click=lambda e: save()),
-            ft.Button(TEXT["run"], icon=ft.Icons.PLAY_ARROW, on_click=on_run),
+            run_button,
             ft.Button(TEXT["stop"], icon=ft.Icons.STOP, on_click=lambda e: runner.stop()),
+            env_status,
         ]
     )
 
@@ -174,3 +239,4 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
     page.update()
 
     await open_form(project.main_form)
+    await prepare_env()

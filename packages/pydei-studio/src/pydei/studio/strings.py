@@ -32,4 +32,17 @@ TEXT: dict[str, str] = {
     "form_warnings": "Opened with warnings: {warnings}",
     "app_running": "App started",
     "drop_here": "drop here",
+    "preparing_env": "Preparing Python environment…",
+    "env_error_title": "Python environment",
+    "uv_not_found": (
+        "uv was not found. Install it from https://docs.astral.sh/uv/ and reopen the project."
+    ),
+    "runtime_not_found": (
+        "PyDEI Studio must run from the PyDEI source workspace to set up projects "
+        "(pydei-runtime is not on PyPI yet)."
+    ),
+    "sync_failed": "uv sync failed:\n\n{output}",
+    "recreate": "Recreate",
+    "close": "Close",
+    "source_fixed": "Updated the pydei-runtime path in pyproject.toml",
 }

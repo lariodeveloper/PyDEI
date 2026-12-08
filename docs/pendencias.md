@@ -38,7 +38,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| `uv run` não funciona dentro de um projeto gerado | O `pyproject.toml` gerado depende de `pydei-runtime`, que ainda não está no PyPI. `uv run python src/main.py` dentro do projeto falha; `python src/main.py` com o runtime instalado funciona (RF-021). | Publicação no PyPI (0.5) |
 | `main.py` gerado não passa no ruff do repositório | A regra de imports do repositório trata `pydei` como pacote próprio. Por isso `examples/` ficou fora do ruff. | 0.2 |
 
 ### Qualidade e infraestrutura
@@ -64,3 +63,15 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 | CI no Linux | O CI roda só em `windows-latest`. O core e o designer não dependem do Windows. | Com o suporte a Linux |
 | Workflow sem `permissions:` explícito | O `GITHUB_TOKEN` usa o escopo padrão do repositório. O CI só precisa de leitura (`permissions: contents: read`). | Sem prazo |
 | `uv run` do job `docs` sem `--locked` | Hoje é seguro, porque o `uv sync --locked` vem antes. Um `env: UV_LOCKED: 1` no workflow garantiria o mesmo em todos os passos. | Sem prazo |
+
+### Ambiente do projeto
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Projeto preso ao caminho do workspace | O `[tool.uv.sources]` aponta para o `pydei-runtime` do workspace do Studio (editável). O projeto só roda em máquinas com o workspace nesse caminho; o Studio corrige o caminho ao abrir. | Publicação no PyPI (0.5) |
+| Studio instalado fora do workspace não prepara ambientes | Sem o workspace, não há runtime para apontar; o Studio mostra `runtime_not_found` e desabilita o Run. | Publicação no PyPI (0.5) |
+| Fechar o Studio durante o sync espera o uv terminar | A thread do `asyncio.to_thread` não é cancelável; no primeiro download, o processo do Studio pode ficar vivo por minutos depois de fechar a janela. | 0.2, tarefa 3 |
+| Diálogo de erro do sync sem rolagem | 20 linhas longas do uv podem empurrar os botões Recreate/Close para fora da tela. Usar `scrollable=True` ou o console da tarefa 3. | 0.2, tarefa 3 |
+| `OSError` do subprocess do uv | Só `FileNotFoundError` é tratado (vira "uv not found", mesmo quando a pasta do projeto sumiu); outros `OSError` sobem sem tratamento. | 0.2, tarefa 3 |
+| `[tool.pydei] python` vazio ou começando com `-` | `""` é ignorado sem aviso, e `-x` vira argumento do uv. O arquivo é do próprio usuário. | Sem prazo |
+| `flet[desktop]` como dependência do runtime | Necessário para `python src/main.py` (RF-021). Conferir na estratégia de empacotamento se o `flet build`/`flet pack` precisa remover o `flet-desktop` do app gerado. | 0.5 |

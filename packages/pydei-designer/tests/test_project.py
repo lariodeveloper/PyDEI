@@ -1,6 +1,7 @@
 import pytest
 
 from pydei.core import load_form
+from pydei.designer.environment import SourceResult, ensure_runtime_source
 from pydei.designer.project import (
     ProjectError,
     create_form,
@@ -10,9 +11,9 @@ from pydei.designer.project import (
 )
 
 
-def test_create_and_load_project_with_spaces_and_accents(tmp_path):  # Review focus 2
+def test_create_and_load_project_with_spaces_and_accents(tmp_path, runtime):  # Review focus 2
     root = tmp_path / "Meus Projetos" / "Cadastro Ação"
-    project = create_project(root, "cadastro")
+    project = create_project(root, "cadastro", runtime)
     assert load_project(root) == project
     assert project.main_form == root / "src" / "forms" / "main_window.pydeiform"
     for rel in [
@@ -47,23 +48,23 @@ def test_user_file_content(tmp_path):
     )
 
 
-def test_generated_project_compiles(tmp_path):
+def test_generated_project_compiles(tmp_path, runtime):
     root = tmp_path / "app"
-    create_project(root, "app")
+    create_project(root, "app", runtime)
     for py in root.rglob("*.py"):
         compile(py.read_text(encoding="utf-8"), str(py), "exec")
 
 
-def test_errors(tmp_path):
+def test_errors(tmp_path, runtime):
     create_form(tmp_path, "main_window")
     with pytest.raises(ProjectError):
         create_form(tmp_path, "main_window")
     with pytest.raises(ProjectError):
         create_form(tmp_path, "MainWindow")
     with pytest.raises(ProjectError):
-        create_project(tmp_path, "x")  # folder not empty
+        create_project(tmp_path, "x", runtime)  # folder not empty
     with pytest.raises(ProjectError):
-        create_project(tmp_path / "new", "1-bad name")
+        create_project(tmp_path / "new", "1-bad name", runtime)
 
 
 def test_load_project_without_tool_pydei(tmp_path):
@@ -83,10 +84,11 @@ def test_load_project_defaults(tmp_path):
     project = load_project(tmp_path)
     assert project.name == tmp_path.name
     assert project.main_form == tmp_path / "src" / "forms" / "main_window.pydeiform"
+    assert project.python is None
 
 
-def test_list_forms(tmp_path):
-    project = create_project(tmp_path / "app", "app")
+def test_list_forms(tmp_path, runtime):
+    project = create_project(tmp_path / "app", "app", runtime)
     create_form(project.root / "src" / "forms", "about")
     assert [p.name for p in list_forms(project)] == ["about.pydeiform", "main_window.pydeiform"]
 
@@ -98,3 +100,21 @@ def test_project_name_from_folder(tmp_path):
     assert project_name_from_folder(tmp_path / "Cadastro Ação") == "Cadastro-Acao"
     assert project_name_from_folder(tmp_path / "2024 app") == "app-2024-app"
     assert project_name_from_folder(tmp_path / "###") == "app"
+
+
+def test_create_project_adds_runtime_source(tmp_path, runtime):
+    project = create_project(tmp_path / "app", "app", runtime)
+    text = (project.root / "pyproject.toml").read_text(encoding="utf-8")
+    assert '[tool.uv.sources]\npydei-runtime = { path = "../ws/packages/pydei-runtime"' in text
+    assert ensure_runtime_source(project.root, runtime) is SourceResult.PRESENT
+
+
+def test_load_project_reads_python(tmp_path):
+    (tmp_path / "pyproject.toml").write_text('[tool.pydei]\npython = "3.12"\n', encoding="utf-8")
+    assert load_project(tmp_path).python == "3.12"
+
+
+def test_load_project_rejects_non_string_python(tmp_path):
+    (tmp_path / "pyproject.toml").write_text("[tool.pydei]\npython = 3.12\n", encoding="utf-8")
+    with pytest.raises(ProjectError, match="must be a string"):
+        load_project(tmp_path)

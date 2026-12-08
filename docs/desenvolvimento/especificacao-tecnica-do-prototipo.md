@@ -49,7 +49,7 @@ O protótipo é a fundação das versões seguintes. Não é descartável: o có
 | Demais componentes da versão 1.0 | 0.4 |
 | Modo de confiança do projeto | 0.4 ou antes, quando o Studio abrir projetos de terceiros |
 | CLI e build de instalador | 0.5 |
-| Interpretador Python próprio do projeto (o protótipo usa o interpretador do Studio) | 0.2 |
+| Interpretador Python próprio do projeto (o protótipo usa o interpretador do Studio) | Feito na 0.2: `.venv` por projeto (`specs/2026-12-08-project-env-design.md`) |
 | Renomear componente atualizando o código do usuário | Pós-0.1 |
 | Tema visual do Studio próximo ao Visual Studio | Pós-0.1 |
 
@@ -655,3 +655,4 @@ Decisões técnicas que os requisitos não definiam. Revise antes da implementa�
 17. **Parar a execução encerra a árvore de processos** (`taskkill /T /F` no Windows), senão a janela do app (`flet.exe`) continuaria aberta.
 18. **`expand` falso não é repassado ao Flet** (fica `None`): o Flet 1.1.4 envolve em `Expanded` qualquer controle com `expand` diferente de `None`, o que quebra a `Row` com `wrap`.
 19. **Eventos criados pelo Studio gravam o formulário na hora**, porque o `.py` do usuário já ganhou o método.
+20. **Ambiente por projeto com `uv sync`** (0.2): o Studio sincroniza o `.venv` do projeto ao abrir e antes de cada Run, e executa o app com esse interpretador. Até a publicação no PyPI (0.5), o `pydei-runtime` vem do workspace do Studio como dependência editável em `[tool.uv.sources]`. `[tool.pydei] python` escolhe a versão do Python. Detalhes em `specs/2026-12-08-project-env-design.md`.

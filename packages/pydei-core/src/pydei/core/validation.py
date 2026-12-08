@@ -8,7 +8,8 @@ from typing import Literal
 from .model import SCHEMA_VERSION, FormDocument, Node
 from .registry import PropSpec, get_spec
 
-RESERVED_NAMES = frozenset({"components", "controls", "page"})
+# Attributes and methods of pydei.runtime.Form that a component must not shadow.
+RESERVED_NAMES = frozenset({"components", "controls", "handler", "load_event", "page"})
 
 
 @dataclass(frozen=True)

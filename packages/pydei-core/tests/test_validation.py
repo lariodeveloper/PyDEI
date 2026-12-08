@@ -38,7 +38,21 @@ def test_valid_document_has_no_issues():
 
 
 @pytest.mark.parametrize(
-    "name", ["class", "match", "_x", "on_click", "page", "controls", "components", "1a", "a-b", ""]
+    "name",
+    [
+        "class",
+        "match",
+        "_x",
+        "on_click",
+        "page",
+        "controls",
+        "components",
+        "handler",
+        "load_event",
+        "1a",
+        "a-b",
+        "",
+    ],
 )
 def test_invalid_names(name):  # Review focus 3
     assert not is_valid_name(name)

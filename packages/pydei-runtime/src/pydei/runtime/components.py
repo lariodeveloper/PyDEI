@@ -2,7 +2,7 @@
 
 import flet as ft
 
-from pydei.core import Node, check_value, get_spec
+from pydei.core import ComponentSpec, Node, check_value, get_spec
 
 from .renderer import apply_prop
 from .updates import request_update
@@ -18,6 +18,8 @@ class Component:
     name: str
     type: str
     control: ft.Control
+    _spec: ComponentSpec | None
+    _values: dict[str, object]
 
     def __init__(self, node: Node, control: ft.Control) -> None:
         spec = get_spec(node.type)

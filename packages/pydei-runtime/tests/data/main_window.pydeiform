@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "form": {
+    "id": "8f0c1b2e-6a3d-4c1e-9b7a-2d5e4f6a7b8c",
+    "type": "Form",
+    "name": "main_window",
+    "props": {
+      "title": "Main Window"
+    },
+    "events": {},
+    "children": [
+      {
+        "id": "1a2b3c4d-0000-4000-8000-000000000001",
+        "type": "Column",
+        "name": "column1",
+        "props": {
+          "expand": true,
+          "spacing": 20
+        },
+        "events": {},
+        "children": [
+          {
+            "id": "1a2b3c4d-0000-4000-8000-000000000002",
+            "type": "Label",
+            "name": "label1",
+            "props": {
+              "value": "Hello"
+            },
+            "events": {},
+            "children": []
+          },
+          {
+            "id": "1a2b3c4d-0000-4000-8000-000000000003",
+            "type": "Button",
+            "name": "button1",
+            "props": {
+              "text": "Click me"
+            },
+            "events": {
+              "on_click": "on_button1_click"
+            },
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  "metadata": {
+    "created_with": "pydei 0.1.0"
+  }
+}

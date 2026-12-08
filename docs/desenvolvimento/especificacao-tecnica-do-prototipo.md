@@ -145,9 +145,7 @@ PyDEI/
     "type": "Form",
     "name": "main_window",
     "props": {
-      "height": 600,
-      "title": "Main Window",
-      "width": 800
+      "title": "Main Window"
     },
     "events": {},
     "children": [

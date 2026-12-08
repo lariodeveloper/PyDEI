@@ -1,12 +1,13 @@
 import pytest
 
 from pydei.designer import CodeEditError, create_project, ops
+from pydei.studio.environment import find_runtime_dir
 from pydei.studio.state import StudioState
 
 
 @pytest.fixture
 def state(tmp_path):
-    project = create_project(tmp_path / "Meu App", "app")  # Review focus 2
+    project = create_project(tmp_path / "Meu App", "app", find_runtime_dir())  # Review focus 2
     s = StudioState(project)
     s.open_form(project.main_form)
     return s

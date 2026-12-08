@@ -20,14 +20,15 @@ def _kill_tree(process: subprocess.Popen) -> None:
 
 
 class AppRunner:
-    def __init__(self, project_root: Path) -> None:
+    def __init__(self, project_root: Path, python: Path) -> None:
         self.project_root = project_root
+        self.python = python
         self._process: subprocess.Popen | None = None
 
     def start(self) -> None:
         self.stop()
         self._process = subprocess.Popen(
-            [sys.executable, "src/main.py"],
+            [str(self.python), "src/main.py"],
             cwd=self.project_root,
             start_new_session=sys.platform != "win32",
         )

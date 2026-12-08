@@ -23,6 +23,7 @@ docs = ["mkdocs==1.6.1", "mkdocs-material==9.8.2"]
 [tool.pytest.ini_options]
 testpaths = ["packages"]
 addopts = "--import-mode=importlib"
+markers = ["slow: runs uv sync for real (network on first run)"]
 
 [tool.ruff]
 line-length = 100

@@ -81,10 +81,7 @@ def test_app_sees_the_project_venv(tmp_path, monkeypatch):
     (tmp_path / "src" / "main.py").write_text(
         f"import os\nopen({str(out)!r}, 'w').write(os.environ['VIRTUAL_ENV'])\n", encoding="utf-8"
     )
-    python = tmp_path / ".venv" / "Scripts" / "python.exe"
-    python.parent.mkdir(parents=True)
-    python.write_bytes(Path(sys.executable).read_bytes())
-    runner = AppRunner(tmp_path, python)
+    runner = AppRunner(tmp_path, PYTHON)  # <venv>/Scripts/python.exe -> VIRTUAL_ENV=<venv>
     runner.start()
     runner._process.wait(timeout=10)
-    assert Path(out.read_text()) == tmp_path / ".venv"
+    assert Path(out.read_text()) == PYTHON.parent.parent

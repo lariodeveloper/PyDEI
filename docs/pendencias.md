@@ -81,3 +81,8 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 | Clicar num traceback não abre o arquivo | Depende do editor. | 0.2, tarefa 8 |
 | Teste de tempo de abertura fora do CI | `test_startup_time.py` (RNF-006) é pulado no CI e quando `examples/hello/.venv` não existe. Medido em 1,97 s na máquina de desenvolvimento. | Com testes de interface no CI |
 | Restart demora quando o app trava a saída | Se o app não fecha os pipes em 2 s depois do Stop, as linhas atrasadas da execução antiga são descartadas. | Sem prazo |
+| Stop e Run param a interface por um instante | O `runner.stop()` roda no loop do Flet (`taskkill`, espera e `join` de até 2 s). Usar `asyncio.to_thread`. | Sem prazo |
+| Saída atrasada depois do separador | Se o `join` de 2 s estourar, linhas da execução antiga podem aparecer depois do separador da nova, porque o contador de execução só muda no `start()`. | Sem prazo |
+| Clear fora do loop do Flet | O handler síncrono do Clear roda numa thread enquanto o `flush_loop` mexe na lista; no pior caso, uma linha se perde. | Sem prazo |
+| Falha ao iniciar o app sem tratamento | Se o `Popen` falhar (interpretador do `.venv` sumiu depois do sync), o erro não vai para o console. | Sem prazo |
+| Stop junto com a saída natural do app | O console mostra "Process stopped" em vez do código de saída. | Sem prazo |

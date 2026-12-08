@@ -76,6 +76,7 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 | Projeto preso ao caminho do workspace | O `[tool.uv.sources]` aponta para o `pydei-runtime` do workspace do Studio (editável). O projeto só roda em máquinas com o workspace nesse caminho; o Studio corrige o caminho ao abrir. | Publicação no PyPI (0.5) |
 | Studio instalado fora do workspace não prepara ambientes | Sem o workspace, não há runtime para apontar; o Studio mostra `runtime_not_found` e desabilita o Run. | Publicação no PyPI (0.5) |
 | `[tool.pydei] python` vazio ou começando com `-` | `""` é ignorado sem aviso, e `-x` vira argumento do uv. O arquivo é do próprio usuário. | Sem prazo |
+| `test_sync_creates_working_venv` falha na suíte completa | Passa sozinho, mas falha quando roda com os outros testes: o `uv sync` recebe `VIRTUAL_ENV=C:PyDEI.venv` e diz que o `.venv` temporário "não é um ambiente Python válido". Provável vazamento de estado entre testes ou do `VIRTUAL_ENV` herdado. Visto em 2026-12-08, sem mudança de código no branch. | 0.2 |
 | `flet[desktop]` como dependência do runtime | Necessário para `python src/main.py` (RF-021). Conferir na estratégia de empacotamento se o `flet build`/`flet pack` precisa remover o `flet-desktop` do app gerado. | 0.5 |
 
 ### Execução e console
@@ -92,3 +93,13 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 | Clear fora do loop do Flet | O handler síncrono do Clear roda numa thread enquanto o `flush_loop` mexe na lista; no pior caso, uma linha se perde. | Sem prazo |
 | Falha ao iniciar o app sem tratamento | Se o `Popen` falhar (interpretador do `.venv` sumiu depois do sync), o erro não vai para o console. | Sem prazo |
 | Stop junto com a saída natural do app | O console mostra "Process stopped" em vez do código de saída. | Sem prazo |
+
+### Validação técnica do editor
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Leitor de tela no editor não testado | A sonda UIA não enxerga nem um `TextField` do Flet (só `FLUTTERVIEW`), nem com o Narrador ligado; o WebView2 em textura também não aparece. Falta um teste de escuta com Narrador ou NVDA, primeiro num app Flet puro e depois no Monaco. | 0.2, tarefa 4.1 |
+| WebView no Linux e no macOS | O `webview_flutter_windows` só existe para Windows. A etapa Linux precisa de outro WebView para Flutter, ou do plano B (`code_forge`). | Etapa Linux |
+| Memória do WebView2 não medida | O WebView2 roda em processos próprios; medir o consumo do Studio com o editor aberto. | 0.2, tarefa 4.1 |
+| Atraso visível da tecla no Monaco | A medição (p95 de 4,4 ms) é interna ao JavaScript e não inclui a cópia da textura para o quadro do Flutter. | 0.2, tarefa 6 |
+| Testes de interface automatizados precisam de DPI e scan code | Um roteiro de teste precisa chamar `SetProcessDPIAware` e mandar o scan code das teclas, senão cliques e Ctrl não chegam ao Flutter. Teclas dentro do WebView vão para o Monaco, não para o Flutter. | Com testes de interface |

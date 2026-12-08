@@ -3,6 +3,15 @@
 from . import ops
 from .code import CodeEditError, ensure_method
 from .codegen import generate_ui_module, ui_path, user_path, write_ui_module
+from .environment import (
+    RUNTIME_PACKAGE,
+    SourceResult,
+    ensure_runtime_source,
+    is_runtime_dir,
+    runtime_source_path,
+    sync_command,
+    venv_python,
+)
 from .names import (
     default_handler_name,
     is_valid_form_name,
@@ -24,6 +33,13 @@ from .project import (
 )
 
 __all__ = [
+    "RUNTIME_PACKAGE",
+    "SourceResult",
+    "ensure_runtime_source",
+    "is_runtime_dir",
+    "runtime_source_path",
+    "sync_command",
+    "venv_python",
     "CodeEditError",
     "OperationError",
     "Project",

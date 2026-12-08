@@ -49,6 +49,7 @@ class Project:
     root: Path
     name: str
     main_form: Path
+    python: str | None = None
 
 
 class ProjectError(Exception):
@@ -82,7 +83,10 @@ def load_project(path: Path) -> Project | None:
     if config is None:
         return None
     name = data.get("project", {}).get("name", root.name)
-    return Project(root, name, root / config.get("main_form", _DEFAULT_MAIN_FORM))
+    python = config.get("python")
+    if python is not None and not isinstance(python, str):
+        raise ProjectError('[tool.pydei] python must be a string, e.g. "3.12"')
+    return Project(root, name, root / config.get("main_form", _DEFAULT_MAIN_FORM), python)
 
 
 def new_form_document(form_name: str) -> FormDocument:
@@ -117,14 +121,20 @@ def create_form(folder: Path, form_name: str) -> Path:
     return form_path
 
 
-def create_project(path: Path, name: str) -> Project:
-    """Create a "Desktop App" project in `path`, which must be empty or not exist."""
+def create_project(path: Path, name: str, runtime_dir: Path) -> Project:
+    """Create a "Desktop App" project in `path`, which must be empty or not exist.
+
+    `runtime_dir` is the pydei-runtime package folder the project depends on (editable).
+    """
+    from .environment import ensure_runtime_source  # environment imports this module
+
     if not _PROJECT_NAME.fullmatch(name):
         raise ProjectError(f"Invalid project name {name!r}")
     root = path.resolve()
     if root.exists() and any(root.iterdir()):
         raise ProjectError(f"Folder is not empty: {root}")
     _write(root / "pyproject.toml", _PYPROJECT.format(name=name, main_form=_DEFAULT_MAIN_FORM))
+    ensure_runtime_source(root, runtime_dir)
     _write(root / ".gitignore", ".venv/\n__pycache__/\ndist/\nbuild/\n")
     _write(root / "README.md", f"# {name}\n")
     _write(root / "src" / "main.py", _MAIN)

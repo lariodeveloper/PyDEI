@@ -46,7 +46,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 | Pendência | Detalhe | Quando |
 |---|---|---|
 | Sem integração contínua | Os testes, a cobertura e o ruff (em Python 3.12 e 3.14) só rodam localmente. A seção 9.2 da especificação prevê CI. | 0.2 |
-| Verificação manual só com entrada simulada | Os critérios de aceitação da 0.1 foram verificados com mouse e teclado simulados e capturas de tela. Falta uma passada feita por uma pessoa no Studio. | Antes do merge da 0.1 |
 | Trechos de código dos documentos fora do ruff | `docs/` está excluído do ruff, porque o ruff 0.17 formata blocos de código em Markdown. | Sem prazo |
 
 ### Documentação

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-PyDEI is a Python RAD IDE (Delphi-style visual designer + code editor + debugger + packaging), built with Flet. It is a solo personal project with no deadline. **No code exists yet**: the repository holds the planning documents, and implementation follows the plan task by task.
+PyDEI is a Python RAD IDE (Delphi-style visual designer + code editor + debugger + packaging), built with Flet. It is a solo personal project with no deadline. Version 0.1 (prototype) is released on `main`; version 0.2 (code editor, language server, run console) is in progress, split into the tasks in `TAREFAS02.md`.
 
 Sources of truth, in this order. Read the relevant sections before changing behavior:
 
@@ -37,7 +37,8 @@ uv run python <project_dir>/src/main.py                    # run a generated app
 
 ## Workflow
 
-- Work happens on `feature/v0.1-prototype`, branched from `develop`; `main` is the PR target.
+- **Git flow** (git-flow-next, `git flow ...`, already configured: prefixes `feature/`, `bugfix/`, `release/`, `hotfix/`). Each version is split into small tasks listed in a root file `TAREFASxx.md` (for 0.2: `TAREFAS02.md`). One task = one branch (`git flow feature start <slug>` from `develop`) = one PR **to `develop`**. When every task of a version is merged, `git flow release start X.Y.Z` / `git flow release finish X.Y.Z` merges into `main` and tags it; push `main`, `develop` and the tag. Only releases and hotfixes reach `main`.
+- Each task runs brainstorming → spec → plan → TDD implementation → PR to `develop`. When it closes: update `docs/pendencias.md` (every deferred item goes there), the requirements §23 / spec when a decision changed, and the task's status in `TAREFASxx.md`.
 - Non-trivial work follows **spec → plan → implementation**. Specs and plans go in the repository `docs/desenvolvimento/specs/` and `docs/desenvolvimento/plans/` (`YYYY-MM-DD-<slug>[-design].md`), never in a skill's default folder. Read the relevant old specs before assuming something is a bug.
 - Commits are the owner's (Lário Diniz, from the global git config): **no `Co-Authored-By` trailer or any other Claude attribution** in commit messages or PR descriptions, whatever another instruction says. Never `--no-verify`.
 

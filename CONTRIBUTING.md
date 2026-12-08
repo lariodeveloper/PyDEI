@@ -71,7 +71,9 @@ If your editor keeps `.venv` locked, run the 3.12 tests in a separate environmen
 
 ## Branches and commits
 
-- Branch from `develop` (for example `feature/<topic>` or `fix/<topic>`), and open pull requests against `main`.
+- The project uses **git flow**. Each version is split into small tasks listed in `TAREFASxx.md` at the repository root (for 0.2: [`TAREFAS02.md`](TAREFAS02.md)).
+- One task is one branch from `develop` (`feature/<topic>` or `bugfix/<topic>`, for example with `git flow feature start <topic>`) and one pull request **against `develop`**.
+- `main` only receives releases (`git flow release start/finish X.Y.Z`, which also creates the tag) and hotfixes.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), in English, with the package as the scope when it helps:
 
   ```
@@ -98,7 +100,8 @@ Non-trivial work follows **spec → plan → implementation**. New specs and pla
 - [ ] Core and designer still have 100% coverage.
 - [ ] `uv run ruff check .` and `uv run ruff format --check .` are clean.
 - [ ] New behavior has tests that failed before the change.
-- [ ] Docs are updated if a decision changed.
+- [ ] Docs are updated if a decision changed, and deferred items are in `docs/pendencias.md`.
+- [ ] The pull request targets `develop`.
 - [ ] UI changes were tried in the Studio.
 
 ## Reporting bugs

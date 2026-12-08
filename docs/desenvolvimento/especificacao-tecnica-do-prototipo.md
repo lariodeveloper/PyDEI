@@ -1,0 +1,646 @@
+# PyDEI
+## Especificação Técnica do Protótipo (versão 0.1)
+
+**Versão do documento:** 1.0  
+**Status:** Proposta para revisão  
+**Base:** [Requisitos do Projeto](requisitos-do-projeto.md), versão 1.5 (seções 20 e 21.8)  
+**Plataforma do protótipo:** Windows
+
+---
+
+# 1. Objetivo
+
+Este documento define **como** a versão 0.1 do PyDEI será construída. O **quê** e o **porquê** estão no documento de requisitos.
+
+A versão 0.1 é o protótipo da seção 20 dos requisitos. Ela deve provar que:
+
+1. É possível desenhar um formulário visualmente, salvá-lo em `.pydeiform` e executá-lo.
+2. O Core funciona sem o Flet.
+3. A lógica em Python fica separada do formulário e nunca é danificada pela IDE.
+4. Eventos síncronos e assíncronos funcionam sem congelar a interface.
+
+O protótipo é a fundação das versões seguintes. Não é descartável: o código do Core, do Runtime e do Designer deve ter qualidade de produção. A interface do Studio pode ser simples.
+
+---
+
+# 2. Escopo
+
+## 2.1. Dentro do escopo
+
+| Item | Requisitos relacionados |
+|---|---|
+| Repositório, workspace, licenças, testes e lint | Fase de fundação (21.8) |
+| Modelo do formulário, registro de componentes, validação, serialização e JSON Schema | RF-012, RF-027, RNF-015 |
+| Componentes: Form, Column, Row, Label, Button, TextField | RF-011 (parcial) |
+| Operações do designer: adicionar, mover, reordenar, remover, editar propriedades, renomear | RF-004, RF-005, RF-007 |
+| Geração do `_ui.py` | RF-025 (parcial: ao salvar) |
+| Criação de métodos de evento preservando formatação | RF-013, RF-014 |
+| Runtime em Flet com eventos síncronos e assíncronos | RF-013, RF-021 |
+| Studio mínimo: paleta, área de design, árvore, Object Inspector, salvar, abrir, novo formulário, executar | RF-004 a RF-007 |
+| Criação de projeto a partir do template "Desktop App" | RF-001 (parcial), RF-026 |
+
+## 2.2. Fora do escopo
+
+| Item | Versão prevista |
+|---|---|
+| Editor de código, language server e console | 0.2 |
+| Debugger | 0.3 |
+| Undo/redo, copy/paste, preview em tamanhos de janela | 0.4 |
+| Demais componentes da versão 1.0 | 0.4 |
+| Modo de confiança do projeto | 0.4 ou antes, quando o Studio abrir projetos de terceiros |
+| CLI e build de instalador | 0.5 |
+| Interpretador Python próprio do projeto (o protótipo usa o interpretador do Studio) | 0.2 |
+| Renomear componente atualizando o código do usuário | Pós-0.1 |
+| Tema visual do Studio próximo ao Visual Studio | Pós-0.1 |
+
+---
+
+# 3. Arquitetura
+
+## 3.1. Pacotes
+
+O repositório será um workspace do `uv` com quatro pacotes na versão 0.1:
+
+| Pacote | Módulo Python | Licença | Depende de | Responsabilidade |
+|---|---|---|---|---|
+| `pydei-core` | `pydei.core` | MIT-0 | `pydantic` | Modelo do formulário, registro de componentes, validação, serialização, JSON Schema. Sem nenhum framework de interface. |
+| `pydei-runtime` | `pydei.runtime` | MIT-0 | `pydei-core`, `flet` | Componentes PyDEI, renderizador Flet, classe base `Form`, despacho de eventos, função `run()`. |
+| `pydei-designer` | `pydei.designer` | MIT | `pydei-core`, `parso` | Lógica do designer sem interface: operações no formulário, nomes, geração do `_ui.py`, edição de código, criação de projetos e formulários. |
+| `pydei-studio` | `pydei.studio` | MIT | `pydei-designer`, `pydei-runtime`, `flet` | Interface do Studio em Flet. |
+
+Dependências entre pacotes:
+
+```text
+pydei-studio ──► pydei-designer ──► pydei-core
+      │                                 ▲
+      └────────► pydei-runtime ─────────┘
+```
+
+Regras:
+
+- `pydei.core` não pode importar `flet` nem qualquer framework de interface (seção 4.5 dos requisitos).
+- `pydei.designer` não pode importar `flet`. Toda lógica do designer deve ser testável sem abrir janelas.
+- `pydei.runtime` e `pydei.core` são distribuídos com as aplicações e, por isso, são MIT-0 (seção 2.1 dos requisitos).
+- A CLI da versão 0.5 dependerá de `pydei-designer`, reaproveitando a geração do `_ui.py` e a criação de projetos.
+
+## 3.2. Diferenças em relação à seção 18 dos requisitos
+
+A seção 18 prevê os pacotes `pydei-components` e `pydei-renderer-flet` separados. Na versão 0.1:
+
+- Os componentes e o renderizador Flet ficam dentro de `pydei-runtime`, porque existe um único renderizador. A separação será feita quando surgir um segundo renderizador ou componentes de terceiros.
+- `pydei-sdk` e `pydei-cli` ainda não existem.
+
+## 3.3. Estrutura do repositório
+
+```text
+PyDEI/
+├── pyproject.toml                 # raiz do workspace uv; ferramentas de desenvolvimento
+├── uv.lock
+├── .gitignore
+├── LICENSE                        # MIT (texto geral do repositório)
+├── THIRD_PARTY_LICENSES.md
+├── README.md
+├── mkdocs.yml                     # site de documentação (MkDocs + Material)
+├── docs/                          # fontes do site; docs/desenvolvimento/ = planejamento
+├── packages/
+│   ├── pydei-core/
+│   │   ├── pyproject.toml
+│   │   ├── LICENSE                # MIT-0
+│   │   ├── src/pydei/core/
+│   │   └── tests/
+│   ├── pydei-runtime/             # mesma estrutura; LICENSE MIT-0
+│   ├── pydei-designer/            # mesma estrutura; LICENSE MIT
+│   └── pydei-studio/              # mesma estrutura; LICENSE MIT
+├── examples/
+│   └── hello/                     # projeto de exemplo usado na aceitação
+└── docs/
+```
+
+`pydei` é um namespace package implícito: não existe `pydei/__init__.py` em nenhum pacote. Cada pacote fornece apenas o seu subpacote (`pydei/core/`, `pydei/runtime/` etc.).
+
+## 3.4. Ferramentas
+
+| Item | Escolha |
+|---|---|
+| Python | `requires-python = ">=3.12"` em todos os pacotes. Desenvolvimento e testes em 3.12 e 3.14. |
+| Workspace e dependências | `uv` |
+| Build backend dos pacotes | `hatchling` |
+| Testes | `pytest`, `pytest-cov` |
+| Lint e formatação | `ruff` |
+| Flet | Versão fixada (`flet==1.1.4` e `flet-desktop==1.1.4` no momento da escrita) |
+| parso | Versão fixada |
+| Pydantic | v2, versão fixada |
+
+---
+
+# 4. Formato `.pydeiform` (versão de esquema 1)
+
+## 4.1. Exemplo
+
+```json
+{
+  "schema_version": 1,
+  "form": {
+    "id": "8f0c1b2e-6a3d-4c1e-9b7a-2d5e4f6a7b8c",
+    "type": "Form",
+    "name": "main_window",
+    "props": {
+      "height": 600,
+      "title": "Main Window",
+      "width": 800
+    },
+    "events": {},
+    "children": [
+      {
+        "id": "1a2b3c4d-0000-4000-8000-000000000001",
+        "type": "Column",
+        "name": "column1",
+        "props": {
+          "expand": true,
+          "spacing": 20
+        },
+        "events": {},
+        "children": [
+          {
+            "id": "1a2b3c4d-0000-4000-8000-000000000002",
+            "type": "Label",
+            "name": "label1",
+            "props": {
+              "value": "Hello"
+            },
+            "events": {},
+            "children": []
+          },
+          {
+            "id": "1a2b3c4d-0000-4000-8000-000000000003",
+            "type": "Button",
+            "name": "button1",
+            "props": {
+              "text": "Click me"
+            },
+            "events": {
+              "on_click": "on_button1_click"
+            },
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  "metadata": {
+    "created_with": "pydei 0.1.0"
+  }
+}
+```
+
+## 4.2. Estrutura
+
+**Documento:**
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `schema_version` | inteiro | Versão do esquema. Na 0.1, sempre `1`. |
+| `form` | nó | Nó raiz, obrigatoriamente do tipo `Form`. |
+| `metadata` | objeto | Informações livres. O PyDEI preserva o que não reconhece. |
+
+**Nó (componente):**
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | UUID (texto) | Identificador estável. Nunca muda, mesmo ao renomear. |
+| `type` | texto | Tipo do componente, conforme o registro (seção 5). |
+| `name` | texto | Nome do componente. Vira atributo Python: deve ser um identificador válido, não pode ser palavra reservada e deve ser único no formulário. |
+| `props` | objeto | Propriedades. Só aparecem as que diferem do valor padrão. |
+| `events` | objeto | Evento → nome do método Python. |
+| `children` | lista de nós | Filhos, em ordem. Só containers podem ter filhos. |
+
+Regras:
+
+- O layout é representado pela hierarquia de containers e por propriedades (seção 9 dos requisitos). Não há coordenadas na versão 0.1, porque o container `Canvas` está fora do escopo.
+- O nome do formulário é o nome base do arquivo (`main_window.pydeiform` → `main_window`). Se o campo `form.name` divergir (por exemplo, após renomear o arquivo fora do Studio), vale o nome do arquivo: o Core emite um aviso e corrige o campo no próximo salvamento.
+
+## 4.3. Serialização determinística
+
+O mesmo formulário deve sempre gerar exatamente os mesmos bytes:
+
+- JSON com indentação de 2 espaços, UTF-8 sem BOM, sem escapar caracteres não ASCII.
+- Quebras de linha LF e uma quebra de linha no fim do arquivo.
+- Campos do documento e dos nós sempre na ordem das tabelas acima.
+- Chaves de `props`, `events` e `metadata` em ordem alfabética.
+- Campos desconhecidos (de versões futuras ou de ferramentas externas) são preservados e gravados depois dos campos conhecidos, em ordem alfabética.
+- Propriedades com valor igual ao padrão não são gravadas.
+
+## 4.4. Validação
+
+Ao abrir um arquivo, o Core deve informar erros com o caminho do nó (por exemplo, `form.children[0].children[1].name`):
+
+| Situação | Tratamento |
+|---|---|
+| JSON inválido | Erro. O arquivo não abre. |
+| `schema_version` maior que a suportada | Erro com mensagem clara ("criado por versão mais nova do PyDEI"). |
+| Nome inválido, repetido ou palavra reservada | Erro. |
+| Filhos em componente que não é container | Erro. |
+| Propriedade com tipo errado | Erro. |
+| Tipo de componente desconhecido | Aviso. O nó é preservado e exibido no designer como uma caixa genérica com o nome do tipo. |
+| Propriedade ou evento desconhecido | Aviso. O valor é preservado. |
+
+## 4.5. JSON Schema
+
+O JSON Schema é gerado a partir dos modelos Pydantic do Core e publicado em `packages/pydei-core/src/pydei/core/schema/pydeiform-1.schema.json`. Um teste garante que o arquivo publicado é igual ao gerado, para que nunca fique desatualizado.
+
+---
+
+# 5. Registro de componentes (Core)
+
+## 5.1. Descrição de um componente
+
+Cada componente é descrito por dados, sem código de interface:
+
+```python
+@dataclass(frozen=True)
+class PropSpec:
+    name: str
+    type: type          # str, int, float, bool
+    default: object
+    choices: tuple[str, ...] | None = None   # para propriedades de lista fixa
+
+@dataclass(frozen=True)
+class ComponentSpec:
+    type: str
+    category: str
+    is_container: bool
+    props: tuple[PropSpec, ...]
+    events: tuple[str, ...]
+```
+
+O registro é um dicionário `type → ComponentSpec`, interno na versão 0.1 (o registro público fica para o SDK, após a 1.0).
+
+## 5.2. Componentes da versão 0.1
+
+| Tipo | Categoria | Container | Propriedades | Eventos |
+|---|---|---|---|---|
+| `Form` | Containers | Sim | `title` (str), `width` (int, 800), `height` (int, 600) | `on_load` |
+| `Column` | Layouts | Sim | `spacing` (int, 10), `alignment` (lista), `horizontal_alignment` (lista), `expand` (bool), `scroll` (bool) | — |
+| `Row` | Layouts | Sim | `spacing` (int, 10), `alignment` (lista), `vertical_alignment` (lista), `expand` (bool), `wrap` (bool) | — |
+| `Label` | Basic Controls | Não | `value` (str), `size` (int), `bold` (bool), `expand` (bool) | — |
+| `Button` | Buttons | Não | `text` (str), `disabled` (bool), `expand` (bool) | `on_click` |
+| `TextField` | Inputs | Não | `value` (str), `label` (str), `hint` (str), `password` (bool), `disabled` (bool), `expand` (bool) | `on_change`, `on_submit` |
+
+Os valores de `alignment` e similares usam nomes próprios do PyDEI (`start`, `center`, `end`, `space_between`, `space_around`, `space_evenly`), traduzidos para o Flet pelo renderizador.
+
+---
+
+# 6. Designer (lógica, sem interface)
+
+## 6.1. Operações sobre o formulário
+
+Funções puras em `pydei.designer.ops`, que recebem o documento e devolvem o resultado ou um erro claro:
+
+| Operação | Regras |
+|---|---|
+| `add_component(doc, type, parent_id, index)` | O pai deve ser container. Gera UUID e nome automático (`button1`, `button2`…), o menor número livre. |
+| `move_component(doc, id, new_parent_id, index)` | Serve para reordenar e para mover entre containers. Proibido mover para dentro de si mesmo ou de um descendente. O `Form` não pode ser movido. |
+| `remove_component(doc, id)` | Remove o nó e seus filhos. O `Form` não pode ser removido. |
+| `set_prop(doc, id, name, value)` | Converte e valida o valor conforme o `PropSpec`. Valor igual ao padrão remove a chave. |
+| `rename_component(doc, id, new_name)` | Valida o nome. Na 0.1, não altera o código do usuário. |
+| `set_event(doc, id, event, method_name)` | O método deve ser um identificador válido. Valor vazio remove a associação. |
+
+Nome padrão de método de evento: `on_<nome do componente>_<evento sem o prefixo on_>`. Exemplo: `button1` + `on_click` → `on_button1_click`.
+
+## 6.2. Geração do `_ui.py`
+
+Para `main_window.pydeiform`, o designer gera `main_window_ui.py`:
+
+```python
+# Generated by PyDEI from main_window.pydeiform. Do not edit.
+from pydei.runtime import Form
+from pydei.runtime.components import Button, Column, Label
+
+
+class MainWindowUI(Form):
+    __pydeiform__ = "main_window.pydeiform"
+
+    column1: Column
+    label1: Label
+    button1: Button
+```
+
+Regras:
+
+- Classe do usuário: nome do arquivo em PascalCase (`main_window` → `MainWindow`). Classe gerada: o mesmo nome com o sufixo `UI`.
+- Atributos na ordem do documento (percurso em profundidade). Imports em ordem alfabética.
+- O nome base do arquivo deve gerar um identificador Python válido, senão a criação do formulário é recusada.
+- Saída determinística: mesmo `.pydeiform` → mesmos bytes.
+- O arquivo é sempre regravado por inteiro.
+
+## 6.3. Edição do código do usuário
+
+`pydei.designer.code.ensure_method(path, class_name, method_name, is_async)`:
+
+1. Lê o arquivo, detectando a quebra de linha usada (LF ou CRLF) e a indentação do corpo da classe.
+2. Analisa o código com o `parso` e localiza a classe.
+3. Se o método já existe, não faz nada.
+4. Se não existe, insere ao final do corpo da classe:
+
+   ```python
+
+       def on_button1_click(self, event):
+           pass
+   ```
+
+   ou `async def`, conforme a escolha do usuário.
+5. Grava o arquivo. Todo o restante do conteúdo permanece idêntico, byte a byte.
+
+Erros (classe não encontrada, arquivo com erro de sintaxe que impede localizar a classe) são informados ao usuário, e o arquivo não é alterado.
+
+Casos que os testes devem cobrir: comentários dentro e depois da classe, linhas em branco no fim, decorators, classes aninhadas, docstrings, indentação com tabs, CRLF, arquivo sem quebra de linha final, outras classes antes e depois.
+
+## 6.4. Criação de projetos e formulários
+
+`create_project(path, name)` gera a estrutura da seção 5.2 dos requisitos, com um formulário `main_window` contendo um `Column` raiz com `expand = true`.
+
+`pyproject.toml` gerado:
+
+```toml
+[project]
+name = "my_project"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["pydei-runtime"]
+
+[tool.pydei]
+main_form = "src/forms/main_window.pydeiform"
+```
+
+`src/main.py` gerado:
+
+```python
+from pydei.runtime import run
+
+from forms.main_window import MainWindow
+
+if __name__ == "__main__":
+    run(MainWindow)
+```
+
+`create_form(project, folder, name)` gera os três arquivos: o `.pydeiform` (Form com `Column` raiz), o `_ui.py` e o `.py` do usuário:
+
+```python
+from .main_window_ui import MainWindowUI
+
+
+class MainWindow(MainWindowUI):
+    pass
+```
+
+A pasta `src/forms/` não tem `__init__.py` (namespace package). `python src/main.py` funciona porque o Python coloca `src/` no caminho de importação, e o import relativo `from .main_window_ui` funciona dentro do pacote `forms`.
+
+A leitura do `pyproject.toml` usa `tomllib`, da biblioteca padrão. Escrita de TOML só acontece na criação do projeto, a partir de um template de texto, sem dependência extra.
+
+---
+
+# 7. Runtime
+
+## 7.1. Componentes PyDEI
+
+O código do usuário não manipula controles do Flet diretamente. Cada componente é uma classe PyDEI (`pydei.runtime.components`) que:
+
+- Expõe as propriedades do `ComponentSpec` como atributos Python tipados (`self.label1.value = "Hi"`).
+- Atualiza a tela automaticamente ao alterar uma propriedade, sem `page.update()`.
+- Traduz nomes e valores do PyDEI para o Flet (`text` → conteúdo do botão, `alignment` → enum do Flet etc.).
+- Oferece o controle Flet original em `.control`, como saída de emergência documentada.
+
+Motivos:
+
+- A lógica do usuário não depende do Flet (seção 10.4 dos requisitos), o que permite trocar o renderizador sem quebrar projetos.
+- O autocomplete mostra só as propriedades documentadas do PyDEI.
+- A experiência fica próxima à do Delphi: alterar a propriedade já reflete na tela.
+
+## 7.2. Classe base `Form`
+
+Ao instanciar `MainWindow()`:
+
+1. Localiza o `.pydeiform` pelo atributo `__pydeiform__`, relativo ao arquivo onde a classe `UI` foi definida.
+2. Carrega e valida o documento com o Core.
+3. Constrói os componentes PyDEI e os controles Flet correspondentes.
+4. Atribui cada componente ao atributo de mesmo nome (`self.button1`).
+5. Liga os eventos: para cada `events` do documento, procura o método na instância. Método inexistente gera um aviso no log, não um erro.
+
+## 7.3. `run()`
+
+`run(form_class)`:
+
+1. Inicia o Flet (`ft.run`) com uma função principal assíncrona.
+2. Guarda o loop de eventos em execução.
+3. Instancia o formulário, aplica `title`, `width` e `height` na janela e adiciona os filhos do `Form` à página.
+4. Dispara `on_load`, se associado.
+
+## 7.4. Despacho de eventos
+
+O objeto de evento é um tipo do PyDEI, não do Flet:
+
+```python
+@dataclass
+class Event:
+    name: str            # "on_click"
+    sender: Component    # componente que disparou
+    data: object | None  # dado do evento, quando houver (por exemplo, o texto em on_change)
+```
+
+| Tipo do método | Execução |
+|---|---|
+| `async def` | `await` no loop de eventos do Flet. |
+| `def` | Executado numa thread de trabalho (`asyncio.to_thread`), para não congelar a interface. |
+
+Atualizações de tela feitas a partir de uma thread de trabalho são repassadas ao loop principal (`loop.call_soon_threadsafe`). Assim, o código do usuário pode alterar propriedades em métodos síncronos sem se preocupar com threads.
+
+Exceções em métodos de evento:
+
+- São capturadas pelo Runtime.
+- O traceback completo vai para o `stderr`.
+- Uma mensagem curta aparece na janela (SnackBar) com o nome do método e o erro.
+- A aplicação continua rodando.
+
+---
+
+# 8. Studio (interface)
+
+## 8.1. Abertura
+
+O Studio é iniciado com o caminho de um projeto:
+
+```text
+uv run pydei-studio examples/hello
+```
+
+- Se a pasta tem um `pyproject.toml` com `[tool.pydei]`, o projeto é aberto.
+- Se a pasta está vazia ou não existe, o Studio oferece criar um projeto ali (`create_project`).
+- Ao abrir, o formulário indicado em `main_form` é carregado.
+
+## 8.2. Layout da janela
+
+```text
+┌──────────────────────────────────────────────────────────────────────┐
+│ [New Form] [Open Form ▾] [Save]  [Run ▶] [Stop ■]      main_window   │
+├──────────────┬────────────────────────────────────┬──────────────────┤
+│ PALETTE      │ DESIGN AREA                        │ OBJECT INSPECTOR │
+│  Layouts     │ ┌─ Form ─────────────────────────┐ │ button1 : Button │
+│   Column     │ │┌─ column1 ────────────────────┐│ │ [Props][Events]  │
+│   Row        │ ││ Hello                        ││ │ name   [button1] │
+│  Controls    │ ││ ─────── drop here ─────────  ││ │ text   [Click me]│
+│   Label      │ ││ [ Click me ]  ◄ selected     ││ │ disabled [ ]     │
+│   Button     │ │└──────────────────────────────┘│ │ expand   [ ]     │
+│   TextField  │ └────────────────────────────────┘ │                  │
+├──────────────┤                                    │                  │
+│ TREE         │                                    │                  │
+│ ▾ main_window│                                    │                  │
+│  ▾ column1   │                                    │                  │
+│     label1   │                                    │                  │
+│     button1  │                                    │                  │
+└──────────────┴────────────────────────────────────┴──────────────────┘
+```
+
+Todos os textos da interface ficam em inglês, num único módulo de textos separado do código (RNF-012).
+
+## 8.3. Área de design
+
+- O formulário é desenhado pelo mesmo renderizador do Runtime, em **modo design**, garantindo fidelidade entre design e execução.
+- No modo design, cada componente é envolvido por um invólucro que:
+  - desenha a borda de seleção;
+  - seleciona ao clicar;
+  - bloqueia a interação real (o botão não dispara, o campo não recebe texto);
+  - torna o componente arrastável, para mover e reordenar.
+- Cada container mostra **faixas de inserção** entre os filhos (e uma faixa quando está vazio). A faixa sob o cursor fica destacada durante o arraste. É o indicador de inserção do RF-004.
+- Soltar um item da paleta numa faixa chama `add_component`. Soltar um componente existente chama `move_component`.
+- A tecla Delete remove o componente selecionado.
+- Após cada operação, a área de design é reconstruída a partir do documento.
+
+Limitações conhecidas, aceitas na 0.1:
+
+- As faixas de inserção ocupam espaço e alteram levemente o layout no modo design.
+- Reconstruir a área inteira a cada operação é simples, mas pode ficar lento em formulários grandes. A meta de 50 ms com 200 componentes (RNF-003) será tratada na 0.4, com atualização parcial.
+
+## 8.4. Árvore de componentes
+
+- Mostra a hierarquia do formulário, com indentação.
+- Clicar seleciona o componente, sincronizado com a área de design e o Object Inspector.
+
+## 8.5. Object Inspector
+
+**Aba Properties:**
+
+- Campo `name`, validado ao confirmar.
+- Um editor por propriedade, conforme o tipo no `PropSpec`: texto, número (com validação), caixa de seleção para `bool` e lista para `choices`.
+- Valor inválido mostra o erro no próprio campo e não altera o documento.
+
+**Aba Events:**
+
+- Uma linha por evento do componente, com o nome do método associado.
+- Botão **Create**: sugere o nome padrão (seção 6.1), pergunta "sync" ou "async", associa o evento no documento, salva o formulário, regenera o `_ui.py` e chama `ensure_method` no `.py` do usuário.
+
+## 8.6. Salvar, abrir e criar formulários
+
+- **Save** (Ctrl+S): grava o `.pydeiform` e regenera o `_ui.py`.
+- **Open Form**: lista os arquivos `.pydeiform` do projeto.
+- **New Form**: pede o nome (identificador válido em snake_case) e chama `create_form` na pasta `src/forms/`.
+- Alterações não salvas ficam indicadas no título. O Studio pergunta antes de trocar de formulário ou fechar.
+
+## 8.7. Executar
+
+- **Run** salva tudo e executa `python src/main.py` num processo separado, com o diretório do projeto como diretório de trabalho.
+- Na 0.1, o interpretador é o mesmo do Studio (`sys.executable`). O interpretador próprio do projeto é escopo da 0.2.
+- A saída do processo vai para o terminal que iniciou o Studio. O console integrado é escopo da 0.2.
+- **Stop** encerra o processo.
+
+---
+
+# 9. Testes
+
+## 9.1. Estratégia
+
+| Pacote | Testes | Cobertura |
+|---|---|---|
+| `pydei-core` | Unitários: modelo, validação, serialização determinística, ida e volta, campos desconhecidos, JSON Schema publicado igual ao gerado. | 100% de linhas e branches (RNF-015) |
+| `pydei-designer` | Unitários: operações, nomes, geração do `_ui.py` com arquivos de referência, `ensure_method` com arquivos de referência para todos os casos da seção 6.3, criação de projeto e formulário. | 100% de linhas e branches |
+| `pydei-runtime` | Unitários sem janela: tradução de propriedades para controles Flet, ligação de eventos, despacho síncrono e assíncrono, tratamento de exceções. | Melhor esforço |
+| `pydei-studio` | Roteiro de aceitação manual (seção 10). | — |
+
+Testes de fronteira:
+
+- Um teste executa `python -c "import pydei.core"` em processo separado e verifica que `flet` não aparece em `sys.modules`. O mesmo vale para `pydei.designer`.
+
+## 9.2. Integração contínua
+
+Quando houver repositório remoto: um workflow em `windows-latest` executa `ruff check`, `ruff format --check` e `pytest` com cobertura, em Python 3.12 e 3.14.
+
+---
+
+# 10. Critérios de aceitação
+
+Correspondência com a seção 20.4 dos requisitos. A aceitação usa o projeto `examples/hello`, criado pelo próprio Studio.
+
+| # | Critério (requisitos 20.4) | Como verificar |
+|---|---|---|
+| 1 | Formulário criado sem editar o JSON | Manual: New Form e montagem pelo designer. |
+| 2 | Adicionar, reordenar e mover entre containers | Manual. Testes de `add_component` e `move_component`. |
+| 3 | Propriedades alteradas pelo Object Inspector | Manual. Testes de `set_prop`. |
+| 4 | Salvar e reabrir sem perda | Teste automatizado de ida e volta, mais manual. |
+| 5 | Botão com método síncrono e outro com assíncrono, sem congelar | Manual: um método `def` com `time.sleep(3)` e um `async def` com `await asyncio.sleep(3)`; durante a espera, o campo de texto continua aceitando digitação. Testes de despacho. |
+| 6 | Formulário executado pelo runtime Flet | Manual: Run. |
+| 7 | Alterações visuais não apagam código manual | Manual mais testes de `ensure_method`. |
+| 8 | Criação de método preserva o arquivo byte a byte | Testes de referência da seção 6.3. |
+| 9 | Formulário se reorganiza ao redimensionar a janela | Manual: Row com `expand` e `wrap`, janela redimensionada. |
+| 10 | Core testável sem Flet | Teste de fronteira da seção 9.1. |
+
+Critério adicional (RF-021): o projeto `examples/hello` executa com `python src/main.py` fora do Studio.
+
+---
+
+# 11. Plano de entrega
+
+| Etapa | Conteúdo | Pronto quando |
+|---|---|---|
+| 1. Fundação | Workspace `uv`, quatro pacotes vazios, licenças, `ruff`, `pytest`, teste de fronteira. | `uv run pytest` passa. |
+| 2. Validações técnicas | Testes descartáveis de três riscos (seção 12). | Riscos confirmados ou especificação ajustada. |
+| 3. Core | Modelo, registro, validação, serialização, JSON Schema. | Testes com 100% de cobertura. |
+| 4. Designer (lógica) | Operações, nomes, `_ui.py`, `ensure_method`, criação de projeto e formulário. | Testes com 100% de cobertura. |
+| 5. Runtime | Componentes, renderizador, `Form`, eventos, `run()`. | Projeto criado pela etapa 4 executa com `python src/main.py`. |
+| 6. Studio | Janela, paleta, área de design, árvore, Inspector, salvar, abrir, novo formulário, Run. | Roteiro manual funciona. |
+| 7. Aceitação | Projeto `examples/hello` e os critérios da seção 10. | Todos os critérios atendidos. |
+
+---
+
+# 12. Riscos técnicos a validar na etapa 2
+
+| Risco | Validação | Plano B | O que a documentação do Flet 1.1 já respondeu |
+|---|---|---|---|
+| Arrastar e soltar aninhado no Flet: componentes arrastáveis dentro de containers que também recebem itens. | Teste mínimo com `Draggable` e `DragTarget` aninhados. | Arrastar só da paleta, e mover ou reordenar com botões e atalhos (subir, descer, mover para container). | **Parcial.** No `on_accept`, o `Draggable` solto chega em `e.src`, e o `data` dele (`"new:<tipo>"`, `"move:<id>"`) identifica a operação. O evento não tem `e.data`, `e.x` nem `e.y`. Destaque da faixa: `on_will_accept` e `on_leave`. **Falta validar** o comportamento com `Draggable` e `DragTarget` aninhados. |
+| Atualizar controles Flet a partir de métodos síncronos executados em thread de trabalho. | Teste mínimo com `asyncio.to_thread` e `call_soon_threadsafe`. | Executar métodos síncronos no loop e documentar o uso de `async def` para tarefas demoradas. | **Confirmado o desenho.** No Flet 1.x, handlers síncronos rodam no próprio loop e congelam a interface, o que justifica o `asyncio.to_thread`. Alterar propriedades de outra thread é permitido; o `update()` explícito precisa rodar na thread do loop (`call_soon_threadsafe` ou `page.run_task`). `control.update()` gera erro se o controle ainda não está na página. `ft.run` aceita `main` assíncrona. O teste mínimo continua recomendado, para confirmar na prática. |
+| Suporte do `parso` à sintaxe do Python 3.13 e 3.14. | Analisar arquivos com sintaxe recente e verificar a localização correta de classes e métodos. | Inserção textual guiada pelo `ast` da biblioteca padrão, que localiza a classe; a inserção é feita por texto, sem reescrever o arquivo. | Não se aplica. |
+
+Outros fatos da documentação do Flet 1.1 que afetam a implementação:
+
+- Diálogos e SnackBar abrem com `page.show_dialog(...)` e fecham com `page.pop_dialog()`; `page.open` e `page.close` não existem mais.
+- O título da janela é `page.title`; o tamanho é `page.window.width` e `page.window.height`. A confirmação de fechamento usa `page.window.prevent_close` e `page.window.on_event`.
+- O Flet chama `update()` automaticamente ao fim de cada handler.
+
+Para consultas sobre a API do Flet durante a implementação, use o agente `flet-specialist`.
+
+---
+
+# 13. Decisões tomadas nesta especificação
+
+Decisões técnicas que os requisitos não definiam. Revise antes da implementação:
+
+1. **Quatro pacotes na 0.1** (`core`, `runtime`, `designer`, `studio`). Componentes e renderizador Flet ficam dentro do `runtime` até existir um segundo renderizador.
+2. **`pydei-designer` como pacote MIT sem interface**, com toda a lógica de design, para ser testável sem janelas e reaproveitado pela CLI na 0.5.
+3. **Pydantic no Core**, como previsto na seção 4.4 dos requisitos. Ele também gera o JSON Schema (RF-027).
+4. **Componentes PyDEI como camada sobre o Flet**, com atualização automática da tela e acesso ao controle Flet em `.control`.
+5. **Propriedades com valor padrão não são gravadas** no `.pydeiform`, deixando os arquivos menores e os diffs mais limpos.
+6. **Métodos síncronos rodam em thread de trabalho**, com as atualizações de tela repassadas ao loop principal.
+7. **Faixas de inserção** como indicador visual de onde o componente vai entrar.
+8. **Área de design reconstruída por inteiro a cada operação**, com a otimização adiada para a 0.4.
+9. **Na 0.1, o Studio executa o projeto com o próprio interpretador** e mostra a saída no terminal.
+10. **Renomear um componente não altera o código do usuário** na 0.1.
+11. **Ligação entre a classe gerada e o `.pydeiform` pelo atributo `__pydeiform__`** no `_ui.py`, além da convenção de nomes.
+12. **Documentação em MkDocs 1.6.1 + mkdocs-material 9.8.2**, no grupo de dependências `docs` da raiz; a Tarefa 1 verifica `mkdocs build --strict`.

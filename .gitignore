@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+dist/
+build/
+
+# Tests and tools
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# MkDocs output
+site/
+
+# Throwaway spikes (plan, Task 2)
+spikes/
+
+# Claude Code (agents, skills, settings) stays local
+.claude/

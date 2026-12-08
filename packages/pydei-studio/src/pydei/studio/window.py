@@ -7,13 +7,16 @@ import flet as ft
 
 from pydei.core import FormError
 from pydei.designer import (
+    OperationError,
     ProjectError,
     create_project,
     list_forms,
     load_project,
+    ops,
     project_name_from_folder,
 )
 
+from .design_area import build_design_area, build_palette
 from .runner import AppRunner
 from .state import StudioState
 from .strings import TEXT
@@ -185,9 +188,9 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
         ]
     )
 
-    palette_slot = ft.Container(expand=True)
+    palette_slot = build_palette(state)
     tree_slot = ft.Container(expand=True)
-    design_slot = ft.Container(expand=True)
+    design_slot = build_design_area(state)
     inspector_slot = ft.Container(expand=True)
 
     page.add(
@@ -222,6 +225,13 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
     def on_keyboard(e: ft.KeyboardEvent) -> None:
         if e.ctrl and e.key.upper() == "S":
             save()
+        elif e.key == "Delete" and state.doc is not None:
+            if state.selected_id not in (None, state.doc.form.id):
+                try:
+                    state.apply(ops.remove_component, state.selected_id)
+                except OperationError as exc:
+                    show_message(page, str(exc))
+                state.select(None)
 
     page.on_keyboard_event = on_keyboard
 

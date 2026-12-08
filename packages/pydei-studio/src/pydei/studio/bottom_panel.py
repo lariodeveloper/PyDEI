@@ -20,7 +20,7 @@ def _line(kind: str, text: str) -> ft.Text:
         "err": {"color": ft.Colors.ERROR},
         "info": {"color": ft.Colors.ON_SURFACE_VARIANT, "italic": True},
     }.get(kind, {})
-    return ft.Text(text, selectable=True, font_family="Consolas", size=12, **style)
+    return ft.Text(text, font_family="Consolas", size=12, **style)
 
 
 class BottomPanel:
@@ -32,7 +32,9 @@ class BottomPanel:
         self._buffer = ConsoleBuffer()
         self._console = ft.ListView(auto_scroll=True, spacing=0, expand=True)
         # A new tab is one more Tab here and one more control in the TabBarView.
-        self._view = ft.TabBarView(controls=[self._console], expand=True)
+        # SelectionArea lets one drag select (and Ctrl+C copy) many lines at once.
+        console_tab = ft.SelectionArea(content=self._console, expand=True)
+        self._view = ft.TabBarView(controls=[console_tab], expand=True)
         self._toggle = ft.IconButton(
             ft.Icons.EXPAND_MORE, on_click=lambda e: self._set_open(not self._open)
         )

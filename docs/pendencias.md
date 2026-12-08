@@ -77,7 +77,7 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 | Pendência | Detalhe | Quando |
 |---|---|---|
 | Painel inferior sem redimensionar | A altura do painel aberto é fixa (200 px). Falta arrastar a borda. | 0.4 |
-| Copiar várias linhas do console | Cada linha é um texto selecionável à parte; não dá para selecionar e copiar um traceback inteiro de uma vez. | 0.4 |
+| Copiar o console inteiro | A seleção (`SelectionArea`) só alcança as linhas já desenhadas, porque a lista é montada sob demanda. Falta um botão "Copy all". | 0.4 |
 | Clicar num traceback não abre o arquivo | Depende do editor. | 0.2, tarefa 8 |
 | Teste de tempo de abertura fora do CI | `test_startup_time.py` (RNF-006) é pulado no CI e quando `examples/hello/.venv` não existe. Medido em 1,97 s na máquina de desenvolvimento. | Com testes de interface no CI |
 | Restart demora quando o app trava a saída | Se o app não fecha os pipes em 2 s depois do Stop, as linhas atrasadas da execução antiga são descartadas. | Sem prazo |

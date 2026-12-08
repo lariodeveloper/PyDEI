@@ -168,3 +168,7 @@ def test_load_form_replaces_invalid_name_from_file(tmp_path: Path):
     d.form.name = "class"
     save_form(d, path)
     assert load_form(path)[0].form.name == "main_window"
+
+
+def test_valid_props_have_no_issues():
+    assert validate(doc_with(node("Label", "label1", props={"value": "Hi", "size": 20}))) == []

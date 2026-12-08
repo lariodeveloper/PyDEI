@@ -2,6 +2,7 @@
 
 import asyncio
 import queue
+import traceback
 from collections.abc import Callable
 
 import flet as ft
@@ -77,22 +78,33 @@ class BottomPanel:
         self._console.controls.clear()
         self._console.update()
 
+    def _drain(self) -> tuple[bool, bool]:
+        """Move queued lines to the buffer and the list; returns (lines added, exit seen)."""
+        fresh: list[tuple[str, str]] = []
+        exited = False
+        while not self._queue.empty():
+            kind, text = self._queue.get()
+            if kind == _EXIT:
+                exited = True
+                continue
+            self._buffer.append(kind, text)
+            fresh.append((kind, text))
+        # A flood can queue far more lines than the console keeps: build controls only for those.
+        fresh = fresh[-self._buffer.max_lines :]
+        controls = self._console.controls
+        controls.extend(_line(kind, text) for kind, text in fresh)
+        del controls[: max(0, len(controls) - self._buffer.max_lines)]
+        return bool(fresh), exited
+
     async def flush_loop(self) -> None:
         while True:
             await asyncio.sleep(_FLUSH_SECONDS)
-            exited = added = False
-            while not self._queue.empty():
-                kind, text = self._queue.get()
-                if kind == _EXIT:
-                    exited = True
-                    continue
-                self._buffer.append(kind, text)
-                self._console.controls.append(_line(kind, text))
-                added = True
-            if added:
-                extra = len(self._console.controls) - len(self._buffer.lines)
-                if extra > 0:
-                    del self._console.controls[:extra]
-                self._console.update()
-            if exited:
-                self._on_exit_flushed()
+            try:
+                added, exited = self._drain()
+                if added:
+                    self._console.update()
+                if exited:
+                    self._on_exit_flushed()
+            except Exception:
+                # One bad batch must not end the console for the rest of the session.
+                traceback.print_exc()

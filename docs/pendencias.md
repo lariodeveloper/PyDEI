@@ -17,7 +17,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 | Inspector perde o foco depois de cada edição | O Inspector é reconstruído a cada mudança no estado. Depois de aplicar um valor, o usuário precisa clicar de novo no próximo campo. | 0.4 |
 | Studio nem sempre abre maximizado | O `page.window.maximized = True` às vezes não tem efeito na primeira abertura. | 0.4 |
 | Paleta sem rolagem | Uma coluna com rolagem em volta dos `Draggable` impedia o arrasto de começar, então a paleta ficou sem rolagem. Ela vai transbordar quando houver mais componentes. | 0.4 |
-| Janela do app abre atrás do Studio | Ao clicar em Run, a janela do app às vezes aparece atrás da janela do Studio. | 0.2 |
 | Alterações não salvas: só "descartar?" | O diálogo pergunta Sim/Não para descartar. Falta a opção Salvar/Descartar/Cancelar das IDEs comuns. | 0.2 |
 | Formulário não pode ser renomeado pelo Studio | O nome do formulário é o nome do arquivo, e o campo fica desabilitado no Inspector. Renomear exige renomear os três arquivos e a classe do usuário. | 0.4 |
 
@@ -59,7 +58,7 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Testes de interface com `flet test` | O CI não testa a interface. Os testes de integração do Flet exigem o Flutter SDK e um build do app, e não está provado que a janela abre no runner Windows do GitHub. | 0.2, tarefas 3 ou 6 |
+| Testes de interface com `flet test` | O CI não testa a interface. Os testes de integração do Flet exigem o Flutter SDK e um build do app, e não está provado que a janela abre no runner Windows do GitHub. | 0.2, tarefa 6 |
 | CI no Linux | O CI roda só em `windows-latest`. O core e o designer não dependem do Windows. | Com o suporte a Linux |
 | Workflow sem `permissions:` explícito | O `GITHUB_TOKEN` usa o escopo padrão do repositório. O CI só precisa de leitura (`permissions: contents: read`). | Sem prazo |
 | `uv run` do job `docs` sem `--locked` | Hoje é seguro, porque o `uv sync --locked` vem antes. Um `env: UV_LOCKED: 1` no workflow garantiria o mesmo em todos os passos. | Sem prazo |
@@ -70,8 +69,20 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 |---|---|---|
 | Projeto preso ao caminho do workspace | O `[tool.uv.sources]` aponta para o `pydei-runtime` do workspace do Studio (editável). O projeto só roda em máquinas com o workspace nesse caminho; o Studio corrige o caminho ao abrir. | Publicação no PyPI (0.5) |
 | Studio instalado fora do workspace não prepara ambientes | Sem o workspace, não há runtime para apontar; o Studio mostra `runtime_not_found` e desabilita o Run. | Publicação no PyPI (0.5) |
-| Fechar o Studio durante o sync espera o uv terminar | A thread do `asyncio.to_thread` não é cancelável; no primeiro download, o processo do Studio pode ficar vivo por minutos depois de fechar a janela. | 0.2, tarefa 3 |
-| Diálogo de erro do sync sem rolagem | 20 linhas longas do uv podem empurrar os botões Recreate/Close para fora da tela. Usar `scrollable=True` ou o console da tarefa 3. | 0.2, tarefa 3 |
-| `OSError` do subprocess do uv | Só `FileNotFoundError` é tratado (vira "uv not found", mesmo quando a pasta do projeto sumiu); outros `OSError` sobem sem tratamento. | 0.2, tarefa 3 |
 | `[tool.pydei] python` vazio ou começando com `-` | `""` é ignorado sem aviso, e `-x` vira argumento do uv. O arquivo é do próprio usuário. | Sem prazo |
 | `flet[desktop]` como dependência do runtime | Necessário para `python src/main.py` (RF-021). Conferir na estratégia de empacotamento se o `flet build`/`flet pack` precisa remover o `flet-desktop` do app gerado. | 0.5 |
+
+### Execução e console
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Painel inferior sem redimensionar | A altura do painel aberto é fixa (200 px). Falta arrastar a borda. | 0.4 |
+| Copiar o console inteiro | A seleção (`SelectionArea`) só alcança as linhas já desenhadas, porque a lista é montada sob demanda. Falta um botão "Copy all". | 0.4 |
+| Clicar num traceback não abre o arquivo | Depende do editor. | 0.2, tarefa 8 |
+| Teste de tempo de abertura fora do CI | `test_startup_time.py` (RNF-006) é pulado no CI e quando `examples/hello/.venv` não existe. Medido em 1,97 s na máquina de desenvolvimento. | Com testes de interface no CI |
+| Restart demora quando o app trava a saída | Se o app não fecha os pipes em 2 s depois do Stop, as linhas atrasadas da execução antiga são descartadas. | Sem prazo |
+| Stop e Run param a interface por um instante | O `runner.stop()` roda no loop do Flet (`taskkill`, espera e `join` de até 2 s). Usar `asyncio.to_thread`. | Sem prazo |
+| Saída atrasada depois do separador | Se o `join` de 2 s estourar, linhas da execução antiga podem aparecer depois do separador da nova, porque o contador de execução só muda no `start()`. | Sem prazo |
+| Clear fora do loop do Flet | O handler síncrono do Clear roda numa thread enquanto o `flush_loop` mexe na lista; no pior caso, uma linha se perde. | Sem prazo |
+| Falha ao iniciar o app sem tratamento | Se o `Popen` falhar (interpretador do `.venv` sumiu depois do sync), o erro não vai para o console. | Sem prazo |
+| Stop junto com a saída natural do app | O console mostra "Process stopped" em vez do código de saída. | Sem prazo |

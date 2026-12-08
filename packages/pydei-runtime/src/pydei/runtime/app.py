@@ -1,6 +1,7 @@
 """Entry point of a PyDEI application (spec 7.3)."""
 
 import asyncio
+import os
 
 import flet as ft
 
@@ -9,6 +10,15 @@ from pydei.core import get_spec
 from .events import dispatch, report_error
 from .form import Form
 from .updates import set_loop
+
+
+async def bring_to_front(page: ft.Page) -> None:
+    """Show the app over the Studio when the Studio runs it (PYDEI_STUDIO=1).
+
+    Shipped apps don't set the variable, so they don't take the focus when they start.
+    """
+    if os.environ.get("PYDEI_STUDIO") == "1":
+        await page.window.to_front()
 
 
 def run(form_class: type[Form]) -> None:
@@ -26,6 +36,7 @@ def run(form_class: type[Form]) -> None:
         page.window.height = prop("height")
         form.page = page
         page.add(*form.controls)
+        await bring_to_front(page)
         event = form.load_event()
         method = form.handler(root.events["on_load"]) if event else None
         if method is not None:

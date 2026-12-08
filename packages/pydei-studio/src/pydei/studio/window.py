@@ -1,6 +1,8 @@
 """Main window of the Studio (spec 8.2): toolbar and panels."""
 
 import asyncio
+import subprocess
+import time
 from pathlib import Path
 
 import flet as ft
@@ -18,11 +20,12 @@ from pydei.designer import (
     venv_python,
 )
 
+from .bottom_panel import BottomPanel
 from .design_area import build_design_area, build_palette
 from .dialogs import ask, ask_text, show_error, show_message
 from .environment import SyncError, UvNotFoundError, find_runtime_dir, recreate, run_sync
 from .inspector import build_inspector
-from .runner import AppRunner
+from .runner import AppRunner, kill_tree
 from .state import StudioState
 from .strings import TEXT
 from .tree import build_tree
@@ -77,7 +80,21 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
             env_usable = False
 
     state = StudioState(project)
-    runner = AppRunner(project.root, venv_python(project.root))
+
+    def on_output(stream: str, line: str) -> None:
+        bottom.write("err" if stream == "stderr" else "out", line)
+
+    def on_exit(code: int | None) -> None:
+        if code is None:
+            bottom.write("info", TEXT["process_stopped"])
+        else:
+            bottom.write("info", TEXT["process_exited"].format(code=code))
+        bottom.write("exit")
+
+    runner = AppRunner(project.root, venv_python(project.root), on_output, on_exit)
+    # The exit marker is flushed after the run's last lines; the controls read the runner's state
+    # then, because a new run may have started since.
+    bottom = BottomPanel(on_exit_flushed=lambda: refresh_run_controls())
 
     async def open_form(path: Path) -> None:
         try:
@@ -129,49 +146,79 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
         [ft.ProgressRing(width=16, height=16), ft.Text(TEXT["preparing_env"])], visible=False
     )
     run_button = ft.Button(TEXT["run"], icon=ft.Icons.PLAY_ARROW, disabled=True)
+    stop_button = ft.Button(TEXT["stop"], icon=ft.Icons.STOP, disabled=True)
+    restart_button = ft.Button(TEXT["restart"], icon=ft.Icons.RESTART_ALT, disabled=True)
+    running_status = ft.Row(
+        [ft.Icon(ft.Icons.CIRCLE, color=ft.Colors.GREEN, size=12), ft.Text(TEXT["running"])],
+        visible=False,
+    )
 
     preparing = False
+    closing = False
+    sync_process: subprocess.Popen | None = None
 
-    def show_preparing(busy: bool) -> None:
+    def refresh_run_controls() -> None:
         # Run stays enabled after a failed sync: clicking it syncs again (and shows the error).
-        env_status.visible = busy
-        run_button.disabled = busy or not env_usable
+        running = runner.is_running()
+        env_status.visible = preparing
+        run_button.disabled = preparing or running or not env_usable
+        stop_button.disabled = restart_button.disabled = not running
+        running_status.visible = running
         page.update()
+
+    def keep_sync_process(process: subprocess.Popen) -> None:
+        nonlocal sync_process
+        sync_process = process
 
     async def prepare_env() -> bool:
         """Sync the project's .venv; True when it is ready to run the app."""
-        nonlocal preparing
+        nonlocal preparing, sync_process
         if not env_usable or preparing:
             return False
         preparing = True
-        show_preparing(True)
+        refresh_run_controls()
         ready = False
         sync = run_sync
         while True:
+            bottom.write("info", TEXT["preparing_env"])
             try:
-                await asyncio.to_thread(sync, project)
+                await asyncio.to_thread(sync, project, on_start=keep_sync_process)
                 ready = True
             except UvNotFoundError:
                 await show_error(page, TEXT["env_error_title"], TEXT["uv_not_found"])
             except SyncError as exc:
-                message = TEXT["sync_failed"].format(output=exc.output)
+                if closing:
+                    break
+                for line in exc.output.splitlines():
+                    bottom.write("err", line)
+                bottom.expand()
                 title = TEXT["env_error_title"]
-                if await ask(page, title, message, yes=TEXT["recreate"], no=TEXT["close"]):
+                no = TEXT["close"]
+                if await ask(page, title, TEXT["sync_failed"], yes=TEXT["recreate"], no=no):
                     sync = recreate
                     continue
             break
+        sync_process = None
         preparing = False
-        show_preparing(False)
+        refresh_run_controls()
         return ready
 
     async def on_run(e: ft.Event) -> None:
         save()
         runner.stop()  # a running app locks files in .venv that uv may need to replace
+        bottom.expand()
+        bottom.write("info", TEXT["run_separator"].format(time=time.strftime("%H:%M:%S")))
         if await prepare_env():
             runner.start()
-            show_message(page, TEXT["app_running"])
+            refresh_run_controls()
+
+    def on_stop(e: ft.Event) -> None:
+        runner.stop()
+        refresh_run_controls()
 
     run_button.on_click = on_run
+    restart_button.on_click = on_run
+    stop_button.on_click = on_stop
 
     toolbar = ft.Row(
         [
@@ -179,7 +226,9 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
             open_menu,
             ft.Button(TEXT["save"], on_click=lambda e: save()),
             run_button,
-            ft.Button(TEXT["stop"], icon=ft.Icons.STOP, on_click=lambda e: runner.stop()),
+            stop_button,
+            restart_button,
+            running_status,
             env_status,
         ]
     )
@@ -206,6 +255,7 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
             expand=True,
             vertical_alignment=ft.CrossAxisAlignment.STRETCH,
         ),
+        bottom.control,
     )
 
     def refresh_title() -> None:
@@ -230,7 +280,11 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
     page.on_keyboard_event = on_keyboard
 
     async def on_window_event(e: ft.WindowEvent) -> None:
+        nonlocal closing
         if e.type == ft.WindowEventType.CLOSE and await can_discard():
+            closing = True
+            if sync_process is not None and sync_process.poll() is None:
+                kill_tree(sync_process)  # don't keep the Studio alive waiting for uv
             runner.stop()
             await page.window.destroy()
 
@@ -238,5 +292,6 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
     page.window.on_event = on_window_event
     page.update()
 
+    page.run_task(bottom.flush_loop)
     await open_form(project.main_form)
     await prepare_env()

@@ -26,4 +26,12 @@ def request_update(control: ft.Control) -> None:
     if _loop is None or running is _loop:
         control.update()
     else:
-        _loop.call_soon_threadsafe(control.update)
+        _loop.call_soon_threadsafe(_update_if_open, control)
+
+
+def _update_if_open(control: ft.Control) -> None:
+    # A sync handler can finish after the window closed; there is no screen left to update.
+    try:
+        control.update()
+    except RuntimeError:
+        pass

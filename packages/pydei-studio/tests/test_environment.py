@@ -27,13 +27,27 @@ def test_run_sync_uv_missing(tmp_path):
         run_sync(Project(tmp_path, "x", tmp_path / "f"), uv="uv-does-not-exist-xyz")
 
 
+def test_missing_project_folder_is_sync_error(tmp_path):
+    with pytest.raises(SyncError):
+        run_sync(Project(tmp_path / "gone", "x", tmp_path / "f"))
+
+
 @needs_uv
-def test_run_sync_failure_reports_stderr_tail(tmp_path):
+def test_run_sync_failure_reports_full_stderr(tmp_path):
     (tmp_path / "pyproject.toml").write_text("[project\n", encoding="utf-8")
     with pytest.raises(SyncError) as info:
         run_sync(Project(tmp_path, "x", tmp_path / "f"))
-    lines = info.value.output.splitlines()
-    assert 0 < len(lines) <= 20
+    assert info.value.output.strip()
+
+
+@needs_uv
+def test_on_start_receives_process(tmp_path):
+    (tmp_path / "pyproject.toml").write_text("[project\n", encoding="utf-8")
+    seen = []
+    with pytest.raises(SyncError):
+        run_sync(Project(tmp_path, "x", tmp_path / "f"), on_start=seen.append)
+    assert len(seen) == 1
+    assert seen[0].poll() is not None
 
 
 @pytest.mark.slow

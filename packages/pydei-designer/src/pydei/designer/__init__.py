@@ -20,6 +20,7 @@ from .project import (
     list_forms,
     load_project,
     new_form_document,
+    project_name_from_folder,
 )
 
 __all__ = [
@@ -39,6 +40,7 @@ __all__ = [
     "next_component_name",
     "ops",
     "pascal_case",
+    "project_name_from_folder",
     "ui_class_name",
     "ui_path",
     "user_class_name",

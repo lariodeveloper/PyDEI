@@ -2,6 +2,7 @@
 
 import re
 import tomllib
+import unicodedata
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -57,6 +58,15 @@ class ProjectError(Exception):
 def _write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8", newline="")
+
+
+def project_name_from_folder(path: Path) -> str:
+    """A valid project name derived from the folder name ("Cadastro Ação" -> "Cadastro-Acao")."""
+    ascii_name = unicodedata.normalize("NFKD", path.name).encode("ascii", "ignore").decode()
+    name = re.sub(r"[^A-Za-z0-9_-]+", "-", ascii_name).strip("-_")
+    if not name:
+        return "app"
+    return name if name[0].isalpha() else f"app-{name}"
 
 
 def load_project(path: Path) -> Project | None:

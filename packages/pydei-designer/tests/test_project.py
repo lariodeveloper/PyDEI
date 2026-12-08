@@ -89,3 +89,12 @@ def test_list_forms(tmp_path):
     project = create_project(tmp_path / "app", "app")
     create_form(project.root / "src" / "forms", "about")
     assert [p.name for p in list_forms(project)] == ["about.pydeiform", "main_window.pydeiform"]
+
+
+def test_project_name_from_folder(tmp_path):
+    from pydei.designer.project import project_name_from_folder
+
+    assert project_name_from_folder(tmp_path / "Studio Teste") == "Studio-Teste"
+    assert project_name_from_folder(tmp_path / "Cadastro Ação") == "Cadastro-Acao"
+    assert project_name_from_folder(tmp_path / "2024 app") == "app-2024-app"
+    assert project_name_from_folder(tmp_path / "###") == "app"

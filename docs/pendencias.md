@@ -52,6 +52,12 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 | Assinatura de `create_form` desatualizada na especificação | A seção 6.4 diz `create_form(project, folder, name)`, mas a implementação segue o plano: `create_form(folder, name)`. | Próxima revisão da especificação |
 | Guia do usuário em inglês | Previsto nos requisitos a partir da 0.2. | 0.2 |
 
+### Idioma do Studio
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Traduções do Studio | O formato está decidido (seção 21.6 dos requisitos): `pydei/studio/locales/<idioma>.json`, com as chaves de `strings.py` e o inglês como padrão. Faltam o carregamento, a escolha do idioma (que depende de uma tela de configurações), o teste das chaves e dos campos, e a primeira tradução (pt-BR). | Pós-1.0 |
+
 ## Versão 0.2
 
 ### Integração contínua

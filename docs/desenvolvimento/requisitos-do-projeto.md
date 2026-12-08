@@ -1366,6 +1366,12 @@ A interface do PyDEI Studio, as mensagens da CLI e a documentação da versão 1
 
 Os textos da interface deverão ficar separados do código desde o início, para permitir traduções futuras sem alterações estruturais.
 
+As traduções serão arquivos JSON em `pydei/studio/locales/<idioma>.json` (por exemplo, `pt-BR.json`), um por idioma, para que a comunidade possa contribuir com novas traduções sem mexer no código:
+
+- **As chaves são as mesmas de `strings.py`, e não a frase em inglês.** Assim, corrigir um texto em inglês não quebra as traduções, e a mesma palavra pode ser traduzida de formas diferentes em contextos diferentes.
+- **O inglês de `strings.py` é o padrão.** Uma chave ausente na tradução aparece em inglês.
+- **Os campos de cada texto (`{name}`, `{code}`) são os mesmos do inglês.** Um teste verifica as chaves e os campos de cada arquivo de tradução.
+
 ## 21.7. Assinatura de código
 
 Os instaladores do Studio e das aplicações geradas não serão assinados na versão 1.0.
@@ -1537,7 +1543,7 @@ Os principais resultados esperados são:
 | Equipe | Projeto pessoal, uma pessoa, sem prazo |
 | Versão 1.0 | Ciclo completo desenhar, codificar, executar, depurar e empacotar, para Windows (seção 21) |
 | Ordem das plataformas desktop | Windows, depois Linux, depois macOS |
-| Idioma do Studio | Inglês, com textos separados do código para tradução futura |
+| Idioma do Studio | Inglês, com textos separados do código (`strings.py`, por chave); traduções futuras em `pydei/studio/locales/<idioma>.json`, com as mesmas chaves e o inglês como padrão (seção 21.6) |
 | Assinatura de código | Não na versão 1.0 |
 | Versões de Python | Studio com 3.14 embutido; projetos com 3.12 ou superior, acompanhando o Flet |
 | Telemetria | Nenhuma |

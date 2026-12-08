@@ -19,3 +19,4 @@ spikes/
 
 # Claude Code (agents, skills, settings) stays local
 .claude/
+graphify-out/

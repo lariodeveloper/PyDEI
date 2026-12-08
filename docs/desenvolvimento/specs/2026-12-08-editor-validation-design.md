@@ -254,3 +254,56 @@ Mesma máquina da etapa 3.
 - O roteiro de teste precisa chamar `SetProcessDPIAware` e mandar o código de varredura (scan code) das teclas. Sem isso, cliques e Ctrl não chegam ao Flutter (corrige o "achado lateral" da etapa 3).
 
 **Classificação final (candidato 2):** C1 N · C2 V · C3 V · C4 N com LSP dele, D sem · C5 N · C6 N · C7 V · C8 V · C9 N com LSP dele · C10 N · C11 N · C12 N (`GutterBuilder`, pela documentação) · C13 N · C17 ? (provavelmente ruim) · C18 V.
+
+### Etapa 2 — Monaco em WebView2 próprio (2026-12-08)
+
+**Protótipo** (`spikes/editor-monaco/`):
+- Extensão Flet `MonacoEditor` sobre o `webview_flutter_windows` **1.3.2** (BSD-3, WebView2 desenhado em textura) e o Monaco **0.58.0** (MIT, carregador AMD `vs/loader.js`, 18 MB minificado).
+- O Monaco é servido de uma pasta local pelo host virtual `https://pydei.monaco/` (`addVirtualHostNameMapping`), sem rede nem CDN, com CSP `default-src 'self'`.
+- A ponte é JSON: JavaScript → `chrome.webview.postMessage` → Dart → evento Flet → Python. No caminho inverso, Python → método Flet → `postWebMessage` → JavaScript. As requisições levam um `id` e são respondidas com `reply`.
+- Build: 253 s.
+
+| Teste | Resultado |
+|---|---|
+| T1 (C2) sugestões junto ao cursor | **Passou.** `registerCompletionItemProvider` com `triggerCharacters: ['.']` devolve uma *promise* resolvida pela resposta do Python. A lista abre junto ao cursor, com ícones; setas, Enter (`self.center`) e Esc funcionam. Ctrl+Espaço é nativo. Por padrão o Monaco também pede sugestões a cada letra (`quickSuggestions`), o que é configurável. |
+| T2 (C3) atalhos com foco no editor | **Passou, com ressalva.** F12, Ctrl+S e Alt+← registrados com `editor.addCommand` chegam ao Python. **Com o foco no WebView, o Flutter não recebe nenhuma tecla** (nem `page.on_keyboard_event`, nem `HardwareKeyboard`): os atalhos globais do Studio precisam ser registrados também dentro do Monaco. Clicar num controle Flet devolve o foco ao Flutter. **O Tab a partir de um controle Flet não entra no editor**: o percurso de foco do Flutter pula o WebView, e a extensão precisa de um `Focus` que chame `focus()` do controlador. |
+| T3 (C4) diagnósticos | **Passou.** `setModelMarkers` desenha o sublinhado ondulado, as marcas na régua e no minimapa, e mostra a mensagem ao passar o mouse ("spike error on line 10", com "View Problem"). |
+| T4 (C5) selecionar e rolar | **Passou.** `setSelection` mais `revealLineInCenter` centraliza a linha 1500. |
+| T5 (C6) desempenho | **Passou.** 2 000 linhas: `setValue` em 25 ms, pronto para o Python em 44 ms. 10 000 linhas: 31 ms e 42 ms. Tecla (do `keydown` ao `requestAnimationFrame`, medido dentro do JavaScript): mediana de 2,4 ms e p95 de 4,4 ms com 2 000 linhas; p95 de 3,8 ms com 10 000. **Não inclui** a cópia da textura do WebView2 para o quadro do Flutter, que essa medição não alcança (não houve atraso visível). |
+| T6 (C6/C7) colar 2 000 linhas | **Passou.** Digitar depois de colar: p95 de 4 ms, máximo de 41 ms. C7 nativo: `onDidChangeModelContent` entrega as mudanças. |
+| T7 (C8) CRLF, BOM e tabs | **Passou.** O modelo detectou `crlf` e `getValue` devolveu CRLF; faltou só o BOM, que é tratado no Python. |
+| T8 (C17) leitor de tela | **Inconclusivo.** Com o Narrador ligado, a árvore UIA continua mostrando só `FLUTTERVIEW`, a mesma situação do Flet puro. O WebView2 em textura não aparece como filho na árvore. **Falta o teste de escuta manual.** |
+| T9 ponte e rede | **Passou.** Ida e volta Python → Dart → JavaScript → Dart → Python, 100 mensagens: p50 de 0,35 ms, p95 de 0,53 ms e máximo de 0,67 ms. Funciona sem rede por construção (host virtual local). |
+| T10 (C18) tema | **Passou.** `monaco.editor.setTheme('vs')` troca tudo (texto, margem e minimapa) junto com o tema do Flet. |
+| T11 | Vários cursores, hover, minimapa, *sticky scroll*, busca (Ctrl+F abre o *find widget* nativo) e diff são nativos no Monaco. Margem com breakpoints: *glyph margin* nativa (não prototipada). |
+
+**Classificação final (candidato 4):** C1 N · C2 N · C3 V · C4 N · C5 N · C6 N · C7 N · C8 V (BOM) · C9 N · C10 N · C11 N · C12 N · C13 N · C14 N · C15 N · C16 N · C17 ? · C18 N.
+
+### Decisão
+
+**Base escolhida: Monaco num WebView2, dentro de uma extensão Flet própria do PyDEI. Plano B: `code_forge`, também em extensão própria.**
+
+**Aplicação da regra:**
+- **"Por dentro" em C1–C13:** nenhum nos dois finalistas. Para o `code_forge`, isso vale só com o cliente LSP **dele**: sem ele, a mensagem dos diagnósticos e o hover (C4 e C9) passam a "Por dentro".
+- **C17 (desempate forte):** inconclusivo para os dois. A sonda automática não enxerga nem um `TextField` do Flet, e o teste de escuta fica pendente. Pela leitura do código, o `code_forge` não tem nenhuma semântica de acessibilidade. O Monaco tem suporte a leitor de tela no navegador, mas não se sabe se ele atravessa a textura. **Não desempata.**
+- **C19 (manutenção):** decide a favor do Monaco.
+  - O Monaco é o editor do VS Code, mantido pela Microsoft, com API estável, e cobre nativamente C14–C16, inclusive o diff que o `code_forge` não tem.
+  - O `code_forge` tem um mantenedor, versões *major* toda semana, e já exige um Dart mais novo que o do Flet. O PyDEI ficaria preso a versões antigas ou num fork.
+  - Com o Monaco, o cliente LSP continua em Python, sem Flet e testável (tarefa 9 como planejada): os *providers* do Monaco pedem os dados ao Python. Com o `code_forge`, hover e mensagens exigiriam o cliente LSP em Dart.
+
+**O que fica "em volta" (trabalho da 0.2):**
+- A ponte JSON entre Python e JavaScript.
+- Os atalhos globais do Studio espelhados como *keybindings* do Monaco, porque o Flutter não vê teclas com o WebView em foco.
+- A entrada no editor pelo Tab.
+- O BOM, tratado no Python.
+- O Monaco empacotado dentro do Studio.
+
+**Riscos aceitos (ver `docs/pendencias.md`):**
+1. A acessibilidade do conteúdo do WebView2 em textura é desconhecida.
+2. O `webview_flutter_windows` só existe para Windows. Linux e macOS precisarão de outro WebView para Flutter, o que é risco na etapa Linux; o plano B (`code_forge`, Flutter puro) não tem esse problema.
+3. O WebView2 Runtime é necessário: vem no Windows 11 e em quase todo Windows 10 atualizado.
+4. O processo do WebView2 consome memória à parte (não medido).
+
+**Consequências:**
+- O Studio passa a ser executado com um cliente Flet compilado pelo `flet build` (etapa 3). O ciclo `uv run pydei-studio` continua, recompilando o cliente só quando o Dart muda.
+- As tarefas 6, 7, 11 e 12 são reescritas sobre o Monaco, e entra uma tarefa nova antes da 6: "Cliente do Studio com extensões próprias".

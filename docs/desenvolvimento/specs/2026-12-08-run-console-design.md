@@ -69,14 +69,13 @@ Hoje o Run abre `python src/main.py` sem capturar a saída. Os `print` e os trac
   - *Decisão do redator.*
 - Uma execução encerrada por `stop()` ou por `start()` (que chama `stop()` antes) não pode chamar o `on_exit` da execução nova. Cada execução tem seu próprio processo e suas próprias threads, e os callbacks devem saber a qual execução pertencem: por exemplo, um contador de execução que a janela compara.
 
-### Modelo do console (`pydei/studio/console.py`, sem Flet)
+### Modelo do console
 
-- `ConsoleBuffer(max_lines=5000)` guarda linhas `(kind, text)`, com `kind` igual a `"out"`, `"err"` ou `"info"`.
-- Quando passa do limite, as linhas mais antigas saem.
-- Operações:
-  - `append(kind, text)`;
-  - `clear()`;
-  - `lines`, a lista atual.
+- Cada linha tem um tipo: `"out"`, `"err"` ou `"info"`.
+- O console guarda no máximo 5 000 linhas. Quando passa do limite, as mais antigas saem.
+- **Revisão depois do teste manual:** o modelo separado (`ConsoleBuffer`) foi retirado. Com uma linha por `ft.Text`, um app que imprime sem parar travava o Studio, porque cada ciclo criava 5 000 controles.
+  - Agora o próprio painel guarda as linhas em blocos de até 100 linhas seguidas do mesmo tipo, e cada bloco é um único `ft.Text`.
+  - O intervalo entre os desenhos cresce para 3 vezes o tempo gasto no último ciclo, quando esse ciclo foi lento.
 - Linhas `info` são do próprio Studio, com texto fixo de `strings.py`:
   - separador de execução, por exemplo `▶ Run 14:32:05`;
   - `Process exited with code N`;

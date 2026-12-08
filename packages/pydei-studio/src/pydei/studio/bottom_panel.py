@@ -2,25 +2,28 @@
 
 import asyncio
 import queue
+import time
 import traceback
 from collections.abc import Callable
 
 import flet as ft
 
-from .console import ConsoleBuffer
 from .strings import TEXT
 
 _HEIGHT = 200
 _FLUSH_SECONDS = 0.1
+_MAX_LINES = 5000
+# Consecutive lines of one kind share one Text: a flood makes ~50 controls, not 5 000.
+_BLOCK_LINES = 100
 _EXIT = "exit"
 
 
-def _line(kind: str, text: str) -> ft.Text:
+def _block(kind: str) -> ft.Text:
     style = {
         "err": {"color": ft.Colors.ERROR},
         "info": {"color": ft.Colors.ON_SURFACE_VARIANT, "italic": True},
     }.get(kind, {})
-    return ft.Text(text, font_family="Consolas", size=12, **style)
+    return ft.Text("", font_family="Consolas", size=12, **style)
 
 
 class BottomPanel:
@@ -29,7 +32,9 @@ class BottomPanel:
     def __init__(self, on_exit_flushed: Callable[[], None]) -> None:
         self._on_exit_flushed = on_exit_flushed
         self._queue: queue.SimpleQueue[tuple[str, str]] = queue.SimpleQueue()
-        self._buffer = ConsoleBuffer()
+        # (kind, lines) of each Text in the console, oldest first.
+        self._blocks: list[tuple[str, list[str]]] = []
+        self._total = 0
         self._console = ft.ListView(auto_scroll=True, spacing=0, expand=True)
         # A new tab is one more Tab here and one more control in the TabBarView.
         # SelectionArea lets one drag select (and Ctrl+C copy) many lines at once.
@@ -76,31 +81,52 @@ class BottomPanel:
         self._queue.put((kind, text))
 
     def clear(self) -> None:
-        self._buffer.clear()
+        self._blocks.clear()
+        self._total = 0
         self._console.controls.clear()
         self._console.update()
 
     def _drain(self) -> tuple[bool, bool]:
-        """Move queued lines to the buffer and the list; returns (lines added, exit seen)."""
+        """Move queued lines to the console; returns (lines added, exit seen)."""
         fresh: list[tuple[str, str]] = []
         exited = False
         while not self._queue.empty():
             kind, text = self._queue.get()
             if kind == _EXIT:
                 exited = True
-                continue
-            self._buffer.append(kind, text)
-            fresh.append((kind, text))
-        # A flood can queue far more lines than the console keeps: build controls only for those.
-        fresh = fresh[-self._buffer.max_lines :]
-        controls = self._console.controls
-        controls.extend(_line(kind, text) for kind, text in fresh)
-        del controls[: max(0, len(controls) - self._buffer.max_lines)]
+            else:
+                fresh.append((kind, text))
+        blocks, controls = self._blocks, self._console.controls
+        changed: set[int] = set()  # indexes into blocks, counted from the end
+        for kind, text in fresh[-_MAX_LINES:]:
+            if not blocks or blocks[-1][0] != kind or len(blocks[-1][1]) >= _BLOCK_LINES:
+                blocks.append((kind, []))
+                controls.append(_block(kind))
+                changed = {i + 1 for i in changed}
+            blocks[-1][1].append(text)
+            changed.add(0)
+            self._total += 1
+        while self._total > _MAX_LINES:
+            excess = self._total - _MAX_LINES
+            lines = blocks[0][1]
+            if len(lines) <= excess:
+                blocks.pop(0)
+                controls.pop(0)
+                self._total -= len(lines)
+            else:
+                del lines[:excess]
+                self._total -= excess
+                changed.add(len(blocks) - 1)
+        for back in changed:
+            if back < len(blocks):
+                controls[-1 - back].value = "\n".join(blocks[-1 - back][1])
         return bool(fresh), exited
 
     async def flush_loop(self) -> None:
+        delay = _FLUSH_SECONDS
         while True:
-            await asyncio.sleep(_FLUSH_SECONDS)
+            await asyncio.sleep(delay)
+            started = time.perf_counter()
             try:
                 added, exited = self._drain()
                 if added:
@@ -110,3 +136,5 @@ class BottomPanel:
             except Exception:
                 # One bad batch must not end the console for the rest of the session.
                 traceback.print_exc()
+            # A slow batch (a flood of output) waits longer, so the UI always has time left.
+            delay = max(_FLUSH_SECONDS, 3 * (time.perf_counter() - started))

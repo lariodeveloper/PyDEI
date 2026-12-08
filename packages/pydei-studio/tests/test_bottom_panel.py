@@ -1,28 +1,26 @@
 import asyncio
 
+import flet as ft
 import pytest
 
 from pydei.studio import bottom_panel
 from pydei.studio.bottom_panel import BottomPanel
 
 
-def test_flood_builds_only_the_kept_lines(monkeypatch):
-    created = []
-    real_line = bottom_panel._line
-    monkeypatch.setattr(bottom_panel, "_line", lambda k, t: created.append(t) or real_line(k, t))
+def shown_lines(panel: BottomPanel) -> list[str]:
+    return "\n".join(c.value for c in panel._console.controls).split("\n")
+
+
+def test_flood_uses_few_controls():
     panel = BottomPanel(on_exit_flushed=lambda: None)
     for i in range(20000):
         panel.write("out", str(i))
-    added, exited = panel._drain()
-    assert (added, exited) == (True, False)
-    assert len(created) == 5000
-    controls = panel._console.controls
-    assert len(controls) == 5000
-    assert controls[0].value == "15000"
-    assert controls[-1].value == "19999"
+    assert panel._drain() == (True, False)
+    assert len(panel._console.controls) <= 50
+    assert shown_lines(panel) == [str(i) for i in range(15000, 20000)]
 
 
-def test_drain_trims_old_controls():
+def test_drain_trims_old_lines_and_keeps_colors():
     panel = BottomPanel(on_exit_flushed=lambda: None)
     for i in range(4000):
         panel.write("out", str(i))
@@ -31,8 +29,18 @@ def test_drain_trims_old_controls():
         panel.write("err", str(i))
     panel.write("exit")
     assert panel._drain() == (True, True)
-    assert [c.value for c in panel._console.controls[:1]] == ["1000"]
-    assert len(panel._console.controls) == 5000
+    assert shown_lines(panel) == [str(i) for i in range(1000, 6000)]
+    assert panel._console.controls[0].color is None
+    assert panel._console.controls[-1].color == ft.Colors.ERROR
+
+
+def test_small_writes_extend_the_last_block():
+    panel = BottomPanel(on_exit_flushed=lambda: None)
+    panel.write("out", "a")
+    panel._drain()
+    panel.write("out", "b")
+    panel._drain()
+    assert [c.value for c in panel._console.controls] == ["a\nb"]
 
 
 def test_flush_loop_survives_errors(monkeypatch):

@@ -6,6 +6,7 @@ from pydei.core import REGISTRY, Node, get_spec
 from pydei.designer import OperationError, ops
 from pydei.runtime.renderer import build_control
 
+from .dialogs import show_message
 from .state import StudioState
 from .strings import TEXT
 
@@ -50,9 +51,6 @@ def build_design_area(state: StudioState) -> ft.Control:
     """Rebuilt from `state.doc` whenever the state notifies its listeners."""
     host = ft.Column(expand=True)
 
-    def show_error(page: ft.Page, message: str) -> None:
-        page.show_dialog(ft.SnackBar(ft.Text(message)))
-
     def slot(parent: Node, index: int, horizontal: bool, empty: bool) -> ft.Control:
         box = ft.Container(
             content=ft.Text(TEXT["drop_here"], size=11) if empty else None,
@@ -81,7 +79,7 @@ def build_design_area(state: StudioState) -> ft.Control:
                     state.apply(ops.move_component, value, parent.id, index)
             except OperationError as exc:
                 box.update()
-                show_error(e.page, str(exc))
+                show_message(e.page, str(exc))
 
         return ft.DragTarget(
             group=_GROUP,

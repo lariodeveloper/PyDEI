@@ -1,6 +1,5 @@
 """Main window of the Studio (spec 8.2): toolbar and panels."""
 
-import asyncio
 from pathlib import Path
 
 import flet as ft
@@ -17,83 +16,12 @@ from pydei.designer import (
 )
 
 from .design_area import build_design_area, build_palette
+from .dialogs import ask, ask_text, show_error, show_message
+from .inspector import build_inspector
 from .runner import AppRunner
 from .state import StudioState
 from .strings import TEXT
-
-
-def show_message(page: ft.Page, message: str) -> None:
-    page.show_dialog(ft.SnackBar(ft.Text(message)))
-
-
-async def ask(page: ft.Page, title: str, message: str) -> bool:
-    """Yes/No question; True for Yes."""
-    future: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
-
-    def answer(value: bool):
-        def handler(e: ft.Event) -> None:
-            page.pop_dialog()
-            if not future.done():
-                future.set_result(value)
-
-        return handler
-
-    page.show_dialog(
-        ft.AlertDialog(
-            modal=True,
-            title=ft.Text(title),
-            content=ft.Text(message),
-            actions=[
-                ft.TextButton(TEXT["yes"], on_click=answer(True)),
-                ft.TextButton(TEXT["no"], on_click=answer(False)),
-            ],
-        )
-    )
-    return await future
-
-
-async def ask_text(page: ft.Page, title: str, label: str) -> str | None:
-    """Ask for a line of text; None if cancelled."""
-    future: asyncio.Future[str | None] = asyncio.get_running_loop().create_future()
-    field = ft.TextField(label=label, autofocus=True)
-
-    def finish(value: str | None) -> None:
-        page.pop_dialog()
-        if not future.done():
-            future.set_result(value)
-
-    field.on_submit = lambda e: finish(field.value.strip())
-    page.show_dialog(
-        ft.AlertDialog(
-            modal=True,
-            title=ft.Text(title),
-            content=field,
-            actions=[
-                ft.TextButton(TEXT["create"], on_click=lambda e: finish(field.value.strip())),
-                ft.TextButton(TEXT["cancel"], on_click=lambda e: finish(None)),
-            ],
-        )
-    )
-    return await future
-
-
-async def show_error(page: ft.Page, title: str, message: str) -> None:
-    future: asyncio.Future[None] = asyncio.get_running_loop().create_future()
-
-    def close(e: ft.Event) -> None:
-        page.pop_dialog()
-        if not future.done():
-            future.set_result(None)
-
-    page.show_dialog(
-        ft.AlertDialog(
-            modal=True,
-            title=ft.Text(title),
-            content=ft.Text(message, selectable=True),
-            actions=[ft.TextButton(TEXT["ok"], on_click=close)],
-        )
-    )
-    await future
+from .tree import build_tree
 
 
 def panel(title: str, content: ft.Control, **kwargs) -> ft.Container:
@@ -189,9 +117,9 @@ async def studio_main(page: ft.Page, project_path: Path) -> None:
     )
 
     palette_slot = build_palette(state)
-    tree_slot = ft.Container(expand=True)
+    tree_slot = build_tree(state)
     design_slot = build_design_area(state)
-    inspector_slot = ft.Container(expand=True)
+    inspector_slot = build_inspector(state)
 
     page.add(
         toolbar,

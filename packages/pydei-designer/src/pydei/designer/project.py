@@ -1,0 +1,138 @@
+"""Creation and loading of PyDEI projects and forms (spec 6.4)."""
+
+import re
+import tomllib
+import unicodedata
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+
+from pydei.core import SCHEMA_VERSION, FormDocument, Node, save_form
+
+from .codegen import user_path, write_ui_module
+from .names import is_valid_form_name, ui_class_name, user_class_name
+
+_PROJECT_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
+_DEFAULT_MAIN_FORM = "src/forms/main_window.pydeiform"
+
+_PYPROJECT = """\
+[project]
+name = "{name}"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["pydei-runtime"]
+
+[tool.pydei]
+main_form = "{main_form}"
+"""
+
+_MAIN = """\
+from pydei.runtime import run
+
+from forms.main_window import MainWindow
+
+if __name__ == "__main__":
+    run(MainWindow)
+"""
+
+_USER_CLASS = """\
+from .{form}_ui import {ui}
+
+
+class {user}({ui}):
+    pass
+"""
+
+
+@dataclass(frozen=True)
+class Project:
+    root: Path
+    name: str
+    main_form: Path
+
+
+class ProjectError(Exception):
+    pass
+
+
+def _write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="")
+
+
+def project_name_from_folder(path: Path) -> str:
+    """A valid project name derived from the folder name ("Cadastro Ação" -> "Cadastro-Acao")."""
+    ascii_name = unicodedata.normalize("NFKD", path.name).encode("ascii", "ignore").decode()
+    name = re.sub(r"[^A-Za-z0-9_-]+", "-", ascii_name).strip("-_")
+    if not name:
+        return "app"
+    return name if name[0].isalpha() else f"app-{name}"
+
+
+def load_project(path: Path) -> Project | None:
+    """The project in `path`, or None if it has no pyproject.toml with [tool.pydei]."""
+    root = path.resolve()
+    try:
+        data = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        raise ProjectError(f"Invalid pyproject.toml: {exc}") from exc
+    config = data.get("tool", {}).get("pydei")
+    if config is None:
+        return None
+    name = data.get("project", {}).get("name", root.name)
+    return Project(root, name, root / config.get("main_form", _DEFAULT_MAIN_FORM))
+
+
+def new_form_document(form_name: str) -> FormDocument:
+    title = " ".join(part.capitalize() for part in form_name.split("_"))
+    column = Node(id=str(uuid.uuid4()), type="Column", name="column1", props={"expand": True})
+    form = Node(
+        id=str(uuid.uuid4()),
+        type="Form",
+        name=form_name,
+        props={"title": title},
+        children=[column],
+    )
+    return FormDocument(schema_version=SCHEMA_VERSION, form=form)
+
+
+def create_form(folder: Path, form_name: str) -> Path:
+    """Create `<form>.pydeiform`, `<form>_ui.py` and `<form>.py` in `folder`."""
+    if not is_valid_form_name(form_name):
+        raise ProjectError(f"Invalid form name {form_name!r}: use snake_case, e.g. customer_form")
+    form_path = folder / f"{form_name}.pydeiform"
+    for path in (form_path, user_path(form_path), folder / f"{form_name}_ui.py"):
+        if path.exists():
+            raise ProjectError(f"{path.name} already exists")
+    folder.mkdir(parents=True, exist_ok=True)
+    doc = new_form_document(form_name)
+    save_form(doc, form_path)
+    write_ui_module(form_path, doc)
+    user_code = _USER_CLASS.format(
+        form=form_name, ui=ui_class_name(form_name), user=user_class_name(form_name)
+    )
+    _write(user_path(form_path), user_code)
+    return form_path
+
+
+def create_project(path: Path, name: str) -> Project:
+    """Create a "Desktop App" project in `path`, which must be empty or not exist."""
+    if not _PROJECT_NAME.fullmatch(name):
+        raise ProjectError(f"Invalid project name {name!r}")
+    root = path.resolve()
+    if root.exists() and any(root.iterdir()):
+        raise ProjectError(f"Folder is not empty: {root}")
+    _write(root / "pyproject.toml", _PYPROJECT.format(name=name, main_form=_DEFAULT_MAIN_FORM))
+    _write(root / ".gitignore", ".venv/\n__pycache__/\ndist/\nbuild/\n")
+    _write(root / "README.md", f"# {name}\n")
+    _write(root / "src" / "main.py", _MAIN)
+    for keep in ("src/assets", "src/models", "src/services", "tests"):
+        _write(root / keep / ".gitkeep", "")
+    create_form(root / "src" / "forms", "main_window")
+    return Project(root, name, root / _DEFAULT_MAIN_FORM)
+
+
+def list_forms(project: Project) -> list[Path]:
+    return sorted((project.root / "src").rglob("*.pydeiform"))

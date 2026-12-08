@@ -1,0 +1,40 @@
+site_name: PyDEI
+site_description: IDE RAD open source para Python (designer visual, editor, depurador e empacotamento)
+docs_dir: docs
+strict: true
+
+theme:
+  name: material
+  language: pt-BR
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+  palette:
+    - scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Tema escuro
+    - scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Tema claro
+
+plugins:
+  - search
+
+markdown_extensions:
+  - tables
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - toc:
+      permalink: true
+
+nav:
+  - Início: index.md
+  - Desenvolvimento:
+      - Requisitos do projeto: desenvolvimento/requisitos-do-projeto.md
+      - Especificação técnica do protótipo: desenvolvimento/especificacao-tecnica-do-prototipo.md
+      - Plano de implementação: desenvolvimento/plano-de-implementacao.md
+  - Pendências: pendencias.md

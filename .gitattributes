@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# Byte-exact test fixtures (CRLF, BOM, no final newline cases)
+packages/*/tests/data/** -text

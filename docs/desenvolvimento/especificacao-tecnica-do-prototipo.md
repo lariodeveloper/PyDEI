@@ -569,7 +569,13 @@ Testes de fronteira:
 
 ## 9.2. Integração contínua
 
-Quando houver repositório remoto: um workflow em `windows-latest` executa `ruff check`, `ruff format --check` e `pytest` com cobertura, em Python 3.12 e 3.14.
+O workflow `.github/workflows/ci.yml` roda em cada PR e push para `develop` e `main`, sempre em `windows-latest`. Ele tem três jobs:
+
+- `test`, em Python 3.12 e 3.14: `pytest` completo e cobertura de 100% (linhas e branches) em `pydei.core` e `pydei.designer`;
+- `lint`: `ruff check` e `ruff format --check`;
+- `docs`: `mkdocs build --strict`.
+
+Os quatro checks são obrigatórios para mesclar em `develop` e `main`. O dono pode passar por cima da exigência, o que é necessário para o push do `git flow release finish`. Os detalhes estão em `specs/2026-12-08-ci-design.md`.
 
 ---
 

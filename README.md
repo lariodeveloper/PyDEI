@@ -4,6 +4,7 @@
 
 **A visual RAD IDE for Python: design forms by dragging components, write the logic in Python.**
 
+[![CI](https://github.com/lariodeveloper/PyDEI/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/lariodeveloper/PyDEI/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Flet](https://img.shields.io/badge/Flet-1.1.4-0175C2?logo=flutter&logoColor=white)](https://flet.dev/)
 [![Status](https://img.shields.io/badge/status-prototype%200.1-orange)](#roadmap)

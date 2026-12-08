@@ -222,3 +222,35 @@ Executada antes da etapa 2, porque os dois finalistas exigem extensão própria.
 **Distribuição do Studio:** passaria a ser o executável do `flet build` (85 MB ou mais, com Python embutido), no lugar de `uv run` com o cliente baixado. Isso antecipa uma parte da decisão de empacotamento (§23.2).
 
 **Achado lateral:** cliques sintéticos (`mouse_event` do Win32) não chegaram nem ao botão do Flet nem ao controle próprio, mas teclas sintéticas (`keybd_event`) chegaram. Isso importa para testes automáticos de interface do Studio.
+
+### Etapa 2 — `code_forge` em extensão própria (2026-12-08)
+
+Mesma máquina da etapa 3.
+
+**Protótipo** (`spikes/editor-codeforge/`):
+- Extensão Flet `CodeForgeEditor` sobre o `code_forge` **11.7.1**. A 12.x exige Dart 3.14, e o Flutter 3.47.9 do Flet 1.1.4 traz Dart 3.13.7.
+- O app roda a partir do código-fonte com o cliente compilado (ciclo da etapa 3).
+- O build com o `code_forge` passou na primeira tentativa: 191 s.
+- O lado Dart mede o atraso de cada tecla: do `KeyDownEvent` ao quadro seguinte depois da mudança de texto (`addPostFrameCallback`).
+
+| Teste | Resultado |
+|---|---|
+| T1 (C2) sugestões junto ao cursor | **Passou.** `.` dispara um evento para o Python, e o Python responde com o método `suggest(items)`, que preenche `suggestionsNotifier`. A lista abre junto ao cursor (acima dele quando falta espaço embaixo), as setas navegam, Enter aceita (`self.` + `center` → `self.center`) e Esc fecha. Com `enableLocalSuggestions=false` e sem LSP, as sugestões vêm só do Python. |
+| T2 (C3) atalhos com foco no editor | **Passou.** Um `HardwareKeyboard.instance.addHandler` na extensão recebe Ctrl+Espaço, F12, Ctrl+F, Ctrl+S e Alt+← e os repassa ao Python, podendo consumi-los. O `page.on_keyboard_event` do Flet também vê todas as teclas. Tab e Enter ficam no editor. Clicar no `TextField` do Flet leva o foco e as teclas para ele. |
+| T3 (C4) diagnósticos | **Parcial.** Sublinhado ondulado (vermelho para erro, amarelo para aviso), número da linha colorido e marca no minimapa: tudo nativo via `DiagnosticLine`. **A mensagem ao passar o mouse só aparece com o LSP do próprio `code_forge` configurado** (`_fetchHoverContent` retorna se `lspConfig == null`). Armadilha: o desenho só escuta mudanças de `diagnosticsNotifier` e ignora o valor que já estava lá quando o editor foi criado. |
+| T4 (C5) selecionar e rolar até a linha | **Passou.** `scrollToLine(1499)` mais `controller.selection` selecionou `"  # ===="` na linha 1500 e a trouxe para a tela. |
+| T5 (C6) desempenho | **Passou com folga.** 2 000 linhas (73 KB): abre em 78–87 ms, tecla com mediana de 12,0 ms, p95 de 16,5 ms e máximo de 64 ms (69 teclas). 10 000 linhas (372 KB): abre em 61 ms, p95 de 16,0 ms no meio e 14,8 ms no fim. |
+| T6 (C6/C7) colar 2 000 linhas | **Passou.** Depois de colar (146 128 caracteres), a resposta seguinte chegou ao Python e digitar continuou com p95 de 15,3 ms. C7: o controlador só avisa "mudou"; a diferença (prefixo e sufixo comuns) é calculada no Dart antes de enviar. Fica "Em volta". |
+| T7 (C8) CRLF, BOM e tabs | **Passou.** CRLF e tabs voltaram intactos; só faltou o BOM, que o Python tira ao ler e repõe ao salvar. |
+| T8 (C17) leitor de tela | **Inconclusivo, com indício negativo.** O NVDA não está instalado. Com o Narrador ligado, a árvore UIA da janela mostra só um painel `FLUTTERVIEW`, **inclusive num app Flet mínimo com `TextField` no cliente padrão**, então a sonda não mede nem o Flet. O código do `code_forge` 11.7.1 não usa `Semantics` (0 ocorrências): o conteúdo do editor não deve ser lido. **Falta um teste de escuta manual** (dono, com Narrador ou NVDA). |
+| T9 | Não se aplica (só Monaco). |
+| T10 (C18) tema | **Passou parcialmente.** Trocar `editorTheme` em tempo de execução muda o texto, mas a margem continua escura: precisa de `gutterStyle` próprio. A fonte padrão não é monoespaçada: precisa de `textStyle`. |
+| T11 (C10) vários cursores | **Passou.** Alt+clique em três linhas e digitar inseriu o texto nas três. |
+| T11 (C9) hover e assinatura | Exigem o LSP do `code_forge` (ver T3). |
+
+**Outros achados:**
+- O `code_forge` lança versões várias vezes por semana (11.x de outubro a novembro, 12.x em dezembro de 2026) e acompanha o Dart mais novo. Como o Flet fixa o Flutter, o PyDEI ficaria algumas versões atrás e precisaria fixar a versão exata ou manter um fork.
+- Os dados de eventos da extensão vão como texto JSON: com `ControlEventHandler`, um dicionário vira evento "personalizado", e as chaves desconhecidas se perdem.
+- O roteiro de teste precisa chamar `SetProcessDPIAware` e mandar o código de varredura (scan code) das teclas. Sem isso, cliques e Ctrl não chegam ao Flutter (corrige o "achado lateral" da etapa 3).
+
+**Classificação final (candidato 2):** C1 N · C2 V · C3 V · C4 N com LSP dele, D sem · C5 N · C6 N · C7 V · C8 V · C9 N com LSP dele · C10 N · C11 N · C12 N (`GutterBuilder`, pela documentação) · C13 N · C17 ? (provavelmente ruim) · C18 V.

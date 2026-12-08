@@ -547,8 +547,9 @@ Limitações conhecidas, aceitas na 0.1:
 
 - **Run** salva tudo e executa `python src/main.py` num processo separado, com o diretório do projeto como diretório de trabalho.
 - Na 0.1, o interpretador é o mesmo do Studio (`sys.executable`). O interpretador próprio do projeto é escopo da 0.2.
-- A saída do processo vai para o terminal que iniciou o Studio. O console integrado é escopo da 0.2.
-- **Stop** encerra o processo.
+- A saída do processo vai para a aba Console do painel inferior (0.2): stdout e stderr chegam separados, e o stderr aparece destacado. O console guarda até 5 000 linhas.
+- O app roda com `PYTHONUNBUFFERED=1`, `PYTHONIOENCODING=utf-8` e `PYDEI_STUDIO=1`. Com `PYDEI_STUDIO=1`, o runtime traz a janela do app para a frente.
+- **Stop** encerra o processo; **Restart** encerra e executa de novo. Os detalhes estão em `specs/2026-12-08-run-console-design.md`.
 
 ---
 

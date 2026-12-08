@@ -102,6 +102,8 @@ Non-trivial work follows **spec → plan → implementation**. New specs and pla
 - [ ] New behavior has tests that failed before the change.
 - [ ] Docs are updated if a decision changed, and deferred items are in `docs/pendencias.md`.
 - [ ] The pull request targets `develop`.
+
+CI runs these checks (tests on Python 3.12 and 3.14, coverage, ruff, `mkdocs build --strict`) on every pull request, and they must be green to merge.
 - [ ] UI changes were tried in the Studio.
 
 ## Reporting bugs

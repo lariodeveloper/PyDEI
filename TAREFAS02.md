@@ -30,7 +30,7 @@ git push origin main develop --tags
 
 | # | Tarefa | Requisitos | Depende de | Situação |
 |---|---|---|---|---|
-| 1 | Integração contínua | §9.2 da spec 0.1, RNF-015 | — | Pendente |
+| 1 | Integração contínua | §9.2 da spec 0.1, RNF-015 | — | Concluída |
 | 2 | Ambiente Python do projeto | RF-017, RF-021, spec 0.1 §2.2 | 1 | Pendente |
 | 3 | Execução e console | RF-017, RNF-006 | 2 | Pendente |
 | 4 | Validação técnica do editor | RF-015, RF-016, §23.2 | 1 | Pendente |

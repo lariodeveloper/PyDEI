@@ -45,7 +45,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Sem integração contínua | Os testes, a cobertura e o ruff (em Python 3.12 e 3.14) só rodam localmente. A seção 9.2 da especificação prevê CI. | 0.2 |
 | Trechos de código dos documentos fora do ruff | `docs/` está excluído do ruff, porque o ruff 0.17 formata blocos de código em Markdown. | Sem prazo |
 
 ### Documentação
@@ -54,3 +53,12 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 |---|---|---|
 | Assinatura de `create_form` desatualizada na especificação | A seção 6.4 diz `create_form(project, folder, name)`, mas a implementação segue o plano: `create_form(folder, name)`. | Próxima revisão da especificação |
 | Guia do usuário em inglês | Previsto nos requisitos a partir da 0.2. | 0.2 |
+
+## Versão 0.2
+
+### Integração contínua
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Testes de interface com `flet test` | O CI não testa a interface. O integration testing do Flet exige o Flutter SDK e um build do app, e não está provado que a janela abre no runner Windows do GitHub. | 0.2, tarefas 3 ou 6 |
+| CI no Linux | O CI roda só em `windows-latest`. O core e o designer não dependem do Windows. | Com o suporte a Linux |

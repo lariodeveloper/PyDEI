@@ -207,7 +207,7 @@ PyDEI/
 |---|---|---|
 | `id` | UUID (texto) | Identificador estável. Nunca muda, mesmo ao renomear. |
 | `type` | texto | Tipo do componente, conforme o registro (seção 5). |
-| `name` | texto | Nome do componente. Vira atributo Python: deve ser um identificador válido, não pode ser palavra reservada e deve ser único no formulário. |
+| `name` | texto | Nome do componente. Vira atributo Python: deve ser um identificador válido, não pode ser palavra reservada nem começar com `_` ou `on_`, não pode ser um nome usado pela classe `Form` (`components`, `controls`, `handler`, `load_event`, `page`) e deve ser único no formulário. |
 | `props` | objeto | Propriedades. Só aparecem as que diferem do valor padrão. |
 | `events` | objeto | Evento → nome do método Python. |
 | `children` | lista de nós | Filhos, em ordem. Só containers podem ter filhos. |
@@ -642,3 +642,10 @@ Decisões técnicas que os requisitos não definiam. Revise antes da implementa�
 10. **Renomear um componente não altera o código do usuário** na 0.1.
 11. **Ligação entre a classe gerada e o `.pydeiform` pelo atributo `__pydeiform__`** no `_ui.py`, além da convenção de nomes.
 12. **Documentação em MkDocs 1.6.1 + mkdocs-material 9.8.2**, no grupo de dependências `docs` da raiz; a Tarefa 1 verifica `mkdocs build --strict`.
+13. **Nomes reservados pela classe `Form`**: `components`, `controls`, `handler`, `load_event` e `page` não podem ser nomes de componentes, porque o atributo gerado esconderia o membro da classe.
+14. **`check_value(prop, value)` no Core**, compartilhado por `validate`, `ops.set_prop` e pelos componentes do runtime, que não podem importar o designer.
+15. **O nome do formulário é o nome do arquivo**: `load_form` usa o nome-base do arquivo antes de validar, e o Studio não renomeia formulários na 0.1.
+16. **`TextField.value` é lido do controle Flet**, porque o usuário altera o valor digitando.
+17. **Parar a execução encerra a árvore de processos** (`taskkill /T /F` no Windows), senão a janela do app (`flet.exe`) continuaria aberta.
+18. **`expand` falso não é repassado ao Flet** (fica `None`): o Flet 1.1.4 envolve em `Expanded` qualquer controle com `expand` diferente de `None`, o que quebra a `Row` com `wrap`.
+19. **Eventos criados pelo Studio gravam o formulário na hora**, porque o `.py` do usuário já ganhou o método.

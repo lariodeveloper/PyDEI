@@ -1,0 +1,8 @@
+[project]
+name = "hello"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["pydei-runtime"]
+
+[tool.pydei]
+main_form = "src/forms/main_window.pydeiform"

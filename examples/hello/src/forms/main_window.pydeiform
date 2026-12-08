@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "form": {
+    "id": "74861375-6a18-4d61-9eb0-30064119fe7f",
+    "type": "Form",
+    "name": "main_window",
+    "props": {
+      "title": "Main Window"
+    },
+    "events": {},
+    "children": [
+      {
+        "id": "56a11204-10ec-430d-8a03-533b5db53aa6",
+        "type": "Column",
+        "name": "column1",
+        "props": {
+          "expand": true
+        },
+        "events": {},
+        "children": [
+          {
+            "id": "1056daa6-8a7a-4fca-9391-0d1dfbe495f6",
+            "type": "TextField",
+            "name": "text_field1",
+            "props": {
+              "label": "Type here"
+            },
+            "events": {
+              "on_change": "on_text_field1_change"
+            },
+            "children": []
+          },
+          {
+            "id": "9bef4dff-4867-4138-a265-4ef5441f7944",
+            "type": "Row",
+            "name": "row1",
+            "props": {
+              "wrap": true
+            },
+            "events": {},
+            "children": [
+              {
+                "id": "85831760-ade3-4866-aa12-4a5b93ff8ce9",
+                "type": "Button",
+                "name": "sync_button",
+                "props": {
+                  "text": "Sync 3s"
+                },
+                "events": {
+                  "on_click": "on_sync_button_click"
+                },
+                "children": []
+              },
+              {
+                "id": "33b0a149-3055-4134-a116-f2e20766dcbe",
+                "type": "Button",
+                "name": "async_button",
+                "props": {
+                  "text": "Async 3s"
+                },
+                "events": {
+                  "on_click": "on_async_button_click"
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "f2d485cf-55a3-4863-a51f-cfef9d867a2a",
+            "type": "Label",
+            "name": "status",
+            "props": {
+              "value": "Ready"
+            },
+            "events": {},
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  "metadata": {}
+}

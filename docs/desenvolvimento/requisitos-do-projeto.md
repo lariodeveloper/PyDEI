@@ -1549,6 +1549,7 @@ Os principais resultados esperados são:
 | Eventos | Métodos síncronos e assíncronos |
 | Segurança ao abrir projetos | Modo de confiança do projeto |
 | Documentação do projeto | Site MkDocs + Material (`mkdocs.yml` na raiz, fontes em `docs/`); documentos de desenvolvimento em português em `docs/desenvolvimento/`; guia do usuário em inglês a partir da versão 0.2 |
+| Nomes de componentes | Identificador Python único, sem palavras reservadas, sem prefixos `_` e `on_`, e sem os nomes usados pela classe `Form` (`components`, `controls`, `handler`, `load_event`, `page`) |
 
 ## 23.2. Pontos que precisam de validação
 

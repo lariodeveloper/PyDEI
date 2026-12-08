@@ -1546,6 +1546,7 @@ Os principais resultados esperados são:
 | Modelo de layout | Layouts responsivos como padrão; posicionamento absoluto apenas no container `Canvas` |
 | Inteligência de código | python-lsp-server com Jedi e pyflakes (Python puro); Pyright descartado |
 | Edição automática de código | Preserva formatação e comentários; implementada com parso |
+| Ambiente do projeto | `.venv` próprio, sincronizado com `uv sync` pelo Studio ao abrir o projeto e antes do Run; `[tool.pydei] python` escolhe a versão; até a 0.5, o `pydei-runtime` vem do workspace como dependência editável (spec `2026-12-08-project-env-design.md`) |
 | Eventos | Métodos síncronos e assíncronos |
 | Segurança ao abrir projetos | Modo de confiança do projeto |
 | Documentação do projeto | Site MkDocs + Material (`mkdocs.yml` na raiz, fontes em `docs/`); documentos de desenvolvimento em português em `docs/desenvolvimento/`; guia do usuário em inglês a partir da versão 0.2 |

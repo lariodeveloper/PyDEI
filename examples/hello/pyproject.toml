@@ -6,3 +6,6 @@ dependencies = ["pydei-runtime"]
 
 [tool.pydei]
 main_form = "src/forms/main_window.pydeiform"
+
+[tool.uv.sources]
+pydei-runtime = { path = "../../packages/pydei-runtime", editable = true }

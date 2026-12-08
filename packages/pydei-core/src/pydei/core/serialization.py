@@ -1,12 +1,14 @@
 """Deterministic .pydeiform serialization (spec 4.3)."""
 
 import json
+from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
 
 from .model import FormDocument, Node
 from .registry import get_spec
+from .validation import Issue, validate
 
 
 class FormError(Exception):
@@ -62,3 +64,24 @@ def loads(text: str) -> FormDocument:
         raise FormError(f"Invalid JSON: {exc}") from exc
     except ValidationError as exc:
         raise FormError(f"Invalid form structure: {exc}") from exc
+
+
+def load_form(path: Path) -> tuple[FormDocument, list[Issue]]:
+    """Read and validate a form. Raises FormError on errors; returns the warnings."""
+    try:
+        doc = loads(path.read_text(encoding="utf-8"))
+    except UnicodeDecodeError as exc:
+        raise FormError(f"{path.name} is not UTF-8: {exc}") from exc
+    warnings = []
+    if doc.form.name != path.stem:
+        message = f"Form name {doc.form.name!r} does not match the file; using {path.stem!r}"
+        warnings.append(Issue("warning", "form.name", message))
+        doc.form.name = path.stem
+    issues = validate(doc, form_name=path.stem) + warnings
+    if any(i.severity == "error" for i in issues):
+        raise FormError(issues)
+    return doc, issues
+
+
+def save_form(doc: FormDocument, path: Path) -> None:
+    path.write_text(dumps(doc), encoding="utf-8", newline="")

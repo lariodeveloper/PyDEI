@@ -2,8 +2,11 @@
 
 import os
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+
+from send2trash import send2trash
 
 from .project import Project
 
@@ -130,3 +133,84 @@ def is_protected(project: Project, path: Path) -> bool:
     root = project.root
     needed = [root / "pyproject.toml", root / "src" / "main.py", *form_files(project.main_form)]
     return any(item == path or item.is_relative_to(path) for item in needed)
+
+
+class FileOpError(Exception):
+    pass
+
+
+_INVALID_CHARS = set('<>:"|?*')
+_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"{p}{n}" for p in ("COM", "LPT") for n in range(1, 10))}
+
+
+def check_name(folder: Path, name: str, current: Path | None = None) -> None:
+    """Raise FileOpError unless `name` is a valid, free name in `folder`.
+
+    `current` is the item being renamed: it may keep its name with other letter case.
+    """
+    if not name.strip():
+        raise FileOpError("Enter a name")
+    if "/" in name or "\\" in name:
+        raise FileOpError("Names cannot contain / or \\")
+    if _INVALID_CHARS & set(name) or any(ord(c) < 32 for c in name):
+        raise FileOpError('Names cannot contain < > : " | ? *')
+    if name[-1] in " .":
+        raise FileOpError("Names cannot end with a space or a dot")
+    if name.split(".")[0].upper() in _RESERVED:
+        raise FileOpError(f"{name} is a reserved name on Windows")
+    key = name.casefold()
+    for item in folder.iterdir():
+        if item.name.casefold() == key and item != current:
+            raise FileOpError(f"{name} already exists")
+
+
+def create_file(folder: Path, name: str) -> Path:
+    check_name(folder, name)
+    if name.casefold().endswith(".pydeiform"):
+        raise FileOpError("Use File → New Form to create forms")
+    path = folder / name
+    with open(path, "xb"):
+        pass
+    return path
+
+
+def create_folder(folder: Path, name: str) -> Path:
+    check_name(folder, name)
+    path = folder / name
+    path.mkdir()
+    return path
+
+
+def _check_change(project: Project, path: Path) -> None:
+    if not path.exists():
+        raise FileOpError(f"{path.name} no longer exists")
+    if is_protected(project, path):
+        raise FileOpError(
+            f"{path.name} is needed to run the project and cannot be renamed or deleted"
+        )
+
+
+def rename(project: Project, path: Path, new_name: str) -> Path:
+    _check_change(project, path)
+    if form_files(path):
+        raise FileOpError("Renaming forms comes in 0.4")
+    check_name(path.parent, new_name, current=path)
+    return path.rename(path.with_name(new_name))
+
+
+def delete_targets(project: Project, path: Path) -> list[Path]:
+    """What deleting `path` removes: the whole form for a form file, else `path` itself."""
+    _check_change(project, path)
+    return form_files(path) or [path]
+
+
+def count_files(folder: Path) -> int:
+    return sum(1 for p in folder.rglob("*") if p.is_file())
+
+
+def delete(project: Project, path: Path, trash: Callable[[str], None] = send2trash) -> list[Path]:
+    """Move `path` (or its whole form) to the Recycle Bin; returns what was removed."""
+    targets = delete_targets(project, path)
+    for target in targets:
+        trash(str(target))
+    return targets

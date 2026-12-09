@@ -5,11 +5,19 @@ import pytest
 
 from pydei.designer import create_form, create_project
 from pydei.designer.files import (
+    FileOpError,
     IgnoreRules,
+    check_name,
+    count_files,
+    create_file,
+    create_folder,
+    delete,
+    delete_targets,
     form_files,
     is_protected,
     list_tree,
     load_ignore,
+    rename,
 )
 
 
@@ -156,3 +164,130 @@ def test_is_protected(project):
         assert is_protected(project, path), path
     for path in (root / "README.md", forms / "other.py", forms / "other.pydeiform", root / "tests"):
         assert not is_protected(project, path), path
+
+
+@pytest.mark.parametrize(
+    "name, message",
+    [
+        ("", "Enter a name"),
+        ("  ", "Enter a name"),
+        ("a/b", "Names cannot contain / or \\"),
+        (r"a\b", "Names cannot contain / or \\"),
+        ("a:b", 'Names cannot contain < > : " | ? *'),
+        ("a?", 'Names cannot contain < > : " | ? *'),
+        ("CON", "CON is a reserved name on Windows"),
+        ("nul.txt", "nul.txt is a reserved name on Windows"),
+        ("a.", "Names cannot end with a space or a dot"),
+        ("a ", "Names cannot end with a space or a dot"),
+    ],
+)
+def test_check_name_rejects(tmp_path, name, message):
+    with pytest.raises(FileOpError) as err:
+        check_name(tmp_path, name)
+    assert str(err.value) == message
+
+
+def test_check_name_rejects_existing_case_insensitive(tmp_path):
+    (tmp_path / "a.py").write_text("")
+    with pytest.raises(FileOpError, match="A.py already exists"):
+        check_name(tmp_path, "A.py")
+
+
+def test_check_name_allows_case_only_rename(tmp_path):  # Review focus 1
+    (tmp_path / "a.py").write_text("")
+    check_name(tmp_path, "A.py", current=tmp_path / "a.py")
+
+
+def test_create_file_and_folder(tmp_path):
+    file = create_file(tmp_path, "notes.txt")
+    folder = create_folder(tmp_path, "pkg")
+    assert file == tmp_path / "notes.txt" and file.read_bytes() == b""
+    assert folder == tmp_path / "pkg" and folder.is_dir()
+
+
+def test_create_refuses_existing(tmp_path):
+    create_folder(tmp_path, "pkg")
+    with pytest.raises(FileOpError, match="pkg already exists"):
+        create_file(tmp_path, "pkg")
+
+
+def test_create_file_rejects_pydeiform(tmp_path):
+    with pytest.raises(FileOpError) as err:
+        create_file(tmp_path, "x.pydeiform")
+    assert str(err.value) == "Use File → New Form to create forms"
+
+
+def _names_on_disk(folder):
+    return sorted(p.name for p in folder.iterdir())
+
+
+def test_rename_file(project):
+    new = rename(project, project.root / "README.md", "notes.md")
+    assert new == project.root / "notes.md" and new.read_text() == "# app\n"
+
+
+def test_rename_case_only(project):  # Review focus 1
+    folder = project.root / "src" / "models"
+    (folder / "a.py").write_text("x = 1\n")
+    rename(project, folder / "a.py", "A.py")
+    assert _names_on_disk(folder) == [".gitkeep", "A.py"]
+
+
+def test_rename_refuses_form_members(project):
+    forms = project.root / "src" / "forms"
+    create_form(forms, "other")
+    for name in ("other.pydeiform", "other.py", "other_ui.py"):
+        with pytest.raises(FileOpError) as err:
+            rename(project, forms / name, "x.py")
+        assert str(err.value) == "Renaming forms comes in 0.4"
+
+
+def test_rename_refuses_protected(project):
+    for path in (project.root / "src" / "main.py", project.root / "src"):
+        with pytest.raises(FileOpError) as err:
+            rename(project, path, "x")
+        message = f"{path.name} is needed to run the project and cannot be renamed or deleted"
+        assert str(err.value) == message
+
+
+def test_rename_validates_new_name(project):
+    with pytest.raises(FileOpError, match="Enter a name"):
+        rename(project, project.root / "README.md", "")
+
+
+def test_delete_targets_form_trio(project):
+    forms = project.root / "src" / "forms"
+    create_form(forms, "other")
+    expected = [forms / "other.pydeiform", forms / "other.py", forms / "other_ui.py"]
+    assert delete_targets(project, forms / "other_ui.py") == expected
+    assert delete_targets(project, project.root / "README.md") == [project.root / "README.md"]
+
+
+def test_delete_uses_trash_and_returns_paths(project):
+    forms = project.root / "src" / "forms"
+    create_form(forms, "other")
+    trashed = []
+    deleted = delete(project, forms / "other.py", trash=trashed.append)
+    assert deleted == [forms / "other.pydeiform", forms / "other.py", forms / "other_ui.py"]
+    assert trashed == [str(p) for p in deleted]
+
+
+def test_delete_refuses_protected(project):
+    with pytest.raises(FileOpError, match="needed to run the project"):
+        delete(project, project.root / "pyproject.toml", trash=lambda p: None)
+
+
+def test_count_files(tmp_path):
+    (tmp_path / "a" / "b").mkdir(parents=True)
+    for rel in ("x", "a/y", "a/b/z"):
+        (tmp_path / rel).write_text("")
+    assert count_files(tmp_path) == 3
+
+
+def test_missing_path_raises(project):  # Review focus 4
+    gone = project.root / "gone.py"
+    with pytest.raises(FileOpError) as err:
+        rename(project, gone, "x.py")
+    assert str(err.value) == "gone.py no longer exists"
+    with pytest.raises(FileOpError, match="gone.py no longer exists"):
+        delete(project, gone, trash=lambda p: None)

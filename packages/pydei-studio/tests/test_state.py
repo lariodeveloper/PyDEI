@@ -1,6 +1,6 @@
 import pytest
 
-from pydei.designer import CodeEditError, create_project, ops
+from pydei.designer import CodeEditError, FileOpError, create_form, create_project, ops
 from pydei.studio.environment import find_runtime_dir
 from pydei.studio.state import StudioState
 
@@ -97,3 +97,58 @@ def test_delete_selected_ignores_form_and_empty_selection(state):
     state.select(state.doc.form.id)
     state.delete_selected()
     assert state.doc.form.children and state.selected_id == state.doc.form.id
+
+
+def test_close_form(state):
+    calls = []
+    state.listeners.append(lambda: calls.append(1))
+    state.dirty = True
+    state.close_form()
+    assert state.doc is None and state.form_path is None and state.selected_id is None
+    assert not state.dirty and calls
+
+
+def _extra_form(state):
+    """A form outside the protected src/forms folder, open in the designer."""
+    path = create_form(state.project.root / "src" / "extra", "other")
+    state.open_form(path)
+    return path
+
+
+def test_rename_folder_moves_open_form(state):
+    _extra_form(state)
+    state.rename_path(state.project.root / "src" / "extra", "screens")
+    assert state.form_path == state.project.root / "src" / "screens" / "other.pydeiform"
+    assert state.form_path.is_file()
+
+
+def test_rename_folder_with_unsaved_form_refuses(state):
+    _extra_form(state)
+    state.dirty = True
+    with pytest.raises(FileOpError, match="Save the form first"):
+        state.rename_path(state.project.root / "src" / "extra", "screens")
+    assert (state.project.root / "src" / "extra").is_dir()
+
+
+def test_rename_other_file_keeps_form(state):
+    path = _extra_form(state)
+    state.rename_path(state.project.root / "README.md", "notes.md")
+    assert state.form_path == path
+
+
+def test_delete_open_form_closes_it(state):
+    path = _extra_form(state)
+    deleted = state.delete_path(path.with_suffix(".py"), trash=lambda p: None)
+    assert path in deleted and state.doc is None
+
+
+def test_delete_folder_with_open_form_closes_it(state):
+    _extra_form(state)
+    state.delete_path(state.project.root / "src" / "extra", trash=lambda p: None)
+    assert state.doc is None
+
+
+def test_delete_other_file_keeps_form(state):
+    path = _extra_form(state)
+    state.delete_path(state.project.root / "README.md", trash=lambda p: None)
+    assert state.form_path == path

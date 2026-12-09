@@ -2,7 +2,7 @@
 name = "pydei-workspace"
 version = "0.0.0"
 requires-python = ">=3.12"
-dependencies = ["pydei-core", "pydei-designer", "pydei-runtime", "pydei-studio"]
+dependencies = ["pydei-core", "pydei-designer", "pydei-editor", "pydei-runtime", "pydei-studio"]
 
 [tool.uv]
 package = false
@@ -13,6 +13,7 @@ members = ["packages/*"]
 [tool.uv.sources]
 pydei-core = { workspace = true }
 pydei-designer = { workspace = true }
+pydei-editor = { workspace = true }
 pydei-runtime = { workspace = true }
 pydei-studio = { workspace = true }
 

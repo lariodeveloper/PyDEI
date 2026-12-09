@@ -20,3 +20,7 @@ spikes/
 # Claude Code (agents, skills, settings) stays local
 .claude/
 graphify-out/
+
+# Monaco download and generated client project (task 4.1)
+packages/pydei-editor/src/pydei/editor/monaco/
+packages/pydei-editor/client/pyproject.toml

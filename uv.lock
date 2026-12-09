@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 members = [
     "pydei-core",
     "pydei-designer",
+    "pydei-editor",
     "pydei-runtime",
     "pydei-studio",
     "pydei-workspace",
@@ -949,6 +950,17 @@ requires-dist = [
 ]
 
 [[package]]
+name = "pydei-editor"
+version = "0.1.0"
+source = { editable = "packages/pydei-editor" }
+dependencies = [
+    { name = "flet" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "flet", specifier = "==1.1.4" }]
+
+[[package]]
 name = "pydei-runtime"
 version = "0.1.0"
 source = { editable = "packages/pydei-runtime" }
@@ -971,6 +983,7 @@ dependencies = [
     { name = "flet" },
     { name = "flet-desktop" },
     { name = "pydei-designer" },
+    { name = "pydei-editor" },
     { name = "pydei-runtime" },
 ]
 
@@ -979,6 +992,7 @@ requires-dist = [
     { name = "flet", specifier = "==1.1.4" },
     { name = "flet-desktop", specifier = "==1.1.4" },
     { name = "pydei-designer", editable = "packages/pydei-designer" },
+    { name = "pydei-editor", editable = "packages/pydei-editor" },
     { name = "pydei-runtime", editable = "packages/pydei-runtime" },
 ]
 
@@ -989,6 +1003,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "pydei-core" },
     { name = "pydei-designer" },
+    { name = "pydei-editor" },
     { name = "pydei-runtime" },
     { name = "pydei-studio" },
 ]
@@ -1008,6 +1023,7 @@ docs = [
 requires-dist = [
     { name = "pydei-core", editable = "packages/pydei-core" },
     { name = "pydei-designer", editable = "packages/pydei-designer" },
+    { name = "pydei-editor", editable = "packages/pydei-editor" },
     { name = "pydei-runtime", editable = "packages/pydei-runtime" },
     { name = "pydei-studio", editable = "packages/pydei-studio" },
 ]

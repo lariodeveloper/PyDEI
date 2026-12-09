@@ -98,9 +98,8 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Leitor de tela no editor não testado na tela de teste | O Narrador já lê um app Flet puro e o Monaco com `accessibilitySupport: 'on'` (teste do dono no protótipo, 2026-12-08). Falta repetir na tela de teste do `pydei-editor` e confirmar o rótulo "Code editor". | 0.2, tarefa 4.1 (dono) |
+| Leitor de tela ao entrar no editor | O Narrador lê as linhas ao mover pelo editor, mas ao entrar não anunciava "Code editor" e lia um bloco longo de código (provável `accessibilityPageSize` de 500 linhas). Corrigido com `accessibilityPageSize: 10` e `role="application"` + `aria-label` no contêiner; falta o dono confirmar com o Narrador. | 0.2, tarefa 4.1 (dono) |
 | WebView no Linux e no macOS | O `webview_flutter_windows` só existe para Windows. A etapa Linux precisa de outro WebView para Flutter, ou do plano B (`code_forge`). | Etapa Linux |
-| Monaco sem rede não testado | Inferido dos hosts virtuais locais e da CSP; abrir a tela de teste com a rede desligada. | 0.2, tarefa 4.1 (dono) |
 | Avisos de terceiros do editor na distribuição | O Monaco (MIT, com `ThirdPartyNotices.txt`) e o `webview_flutter_windows` (BSD-3) vão junto com o Studio. O instalador precisa levar as licenças e os avisos. | 0.5 |
 | Cliente do Studio baixado de uma release | Hoje quem desenvolve compila o cliente com `scripts/build_client.py` (cerca de 5 min na primeira vez). Publicar o cliente compilado numa release e baixá-lo. | 0.5 |
 | Monaco obsoleto no build AMD | A página usa `min/vs/loader.js`, que o Monaco marcou como obsoleto. Migrar para o build ESM quando o AMD sumir (ver `docs/operacao/monaco.md`). | Quando o Monaco remover o AMD |

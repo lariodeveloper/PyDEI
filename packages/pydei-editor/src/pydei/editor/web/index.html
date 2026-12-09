@@ -4,7 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://pydei.monaco 'unsafe-inline' 'unsafe-eval' blob: data:">
 <style>html,body,#ed{margin:0;height:100%;overflow:hidden;background:#1e1e1e}</style>
 <link rel="stylesheet" href="https://pydei.monaco/vs/editor/editor.main.css">
-</head><body><div id="ed"></div>
+</head><body><div id="ed" role="application" aria-label="Code editor"></div>
 <script src="https://pydei.monaco/vs/loader.js"></script>
 <script>
 // Bridge: messages are JSON text both ways. Dart -> page: init, config, set_value, request.
@@ -14,7 +14,9 @@ require.config({ paths: { vs: 'https://pydei.monaco/vs' } });
 require(['vs/editor/editor.main'], function () {
   const ed = monaco.editor.create(document.getElementById('ed'), {
     value: '', language: 'python', theme: 'vs-dark', automaticLayout: true,
-    fontFamily: 'Consolas', fontSize: 14, accessibilitySupport: 'on', ariaLabel: 'Code editor'
+    fontFamily: 'Consolas', fontSize: 14, accessibilitySupport: 'on', ariaLabel: 'Code editor',
+    // 'on' raises the default to 500 lines, which Narrator reads out on focus.
+    accessibilityPageSize: 10
   });
 
   const K = monaco.KeyCode, M = monaco.KeyMod;
@@ -51,6 +53,7 @@ require(['vs/editor/editor.main'], function () {
     monaco.editor.setTheme(m.dark ? 'vs-dark' : 'vs');
     document.body.style.background = m.dark ? '#1e1e1e' : '#fffffe';
     ed.updateOptions({ readOnly: m.read_only, ariaLabel: m.aria_label });
+    document.getElementById('ed').setAttribute('aria-label', m.aria_label);
     setShortcuts(m.shortcuts || []);
   }
 

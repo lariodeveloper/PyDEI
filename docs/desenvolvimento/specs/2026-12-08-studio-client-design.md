@@ -174,8 +174,8 @@ Medidos em 2026-12-09, Windows 11, com o cliente compilado por `scripts/build_cl
 | Tela de teste | Destaque de sintaxe, troca de tema, "Read back" (543 caracteres, sem CRLF), Tab do "Flet field" passando pelos dois botões e entrando no editor, Ctrl+S chegando ao Python ("ctrl+s received"). Arquivo que não é UTF-8 ou que não existe: mensagem de erro na tela. |
 | Redesenho ao redimensionar | 900×600 → 1400×850 → 900×600: sem faixa com desenho antigo nas capturas. O problema da tarefa 4 não se repetiu. |
 | Memória do WebView2 | Tela de teste com `sample_2000.py`: `flet.exe` 193 MB, `msedgewebview2.exe` 454 MB em 6 processos, `python.exe` 64 MB em 2 processos; total 711 MB (`WorkingSet64`). Registrado; não reabre a decisão. |
-| Leitor de tela | Aguardando o teste do dono com o Narrador na tela de teste. |
-| Monaco sem rede | Aguardando o teste do dono com a rede desligada. A página só carrega `https://pydei.editor` e `https://pydei.monaco` (hosts virtuais servidos do disco) e a CSP não permite outras origens. |
+| Leitor de tela | Teste do dono com o Narrador na tela de teste (2026-12-09): o `TextField` do Flet é lido normalmente; ao mover pelo editor, o Narrador lê as linhas. Mas ao entrar no editor ele **não anuncia "Code editor"** e fala por muito tempo palavras de código. Causa provável: com `accessibilitySupport: 'on'`, o Monaco 0.58 sobe o `accessibilityPageSize` para 500 linhas, e o Narrador lê esse bloco ao receber o foco. Correção: `accessibilityPageSize: 10` e `role="application"` com `aria-label` no contêiner do editor. Aguardando novo teste do dono. |
+| Monaco sem rede | Teste do dono com a rede desligada (2026-12-09): o editor abriu e funcionou normalmente. |
 
 ## Pronto quando
 

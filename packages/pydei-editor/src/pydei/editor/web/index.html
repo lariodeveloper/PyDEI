@@ -16,7 +16,6 @@ require(['vs/editor/editor.main'], function () {
     value: '', language: 'python', theme: 'vs-dark', automaticLayout: true,
     fontFamily: 'Consolas', fontSize: 14, accessibilitySupport: 'on', ariaLabel: 'Code editor'
   });
-  ed.onDidChangeModelContent(() => post({ type: 'change', version: ed.getModel().getVersionId() }));
 
   const K = monaco.KeyCode, M = monaco.KeyMod;
   const MODS = { ctrl: M.CtrlCmd, shift: M.Shift, alt: M.Alt };
@@ -57,7 +56,12 @@ require(['vs/editor/editor.main'], function () {
 
   window.chrome.webview.addEventListener('message', ev => {
     const m = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
-    if (m.type === 'init') { configure(m); ed.setValue(m.text); post({ type: 'ready' }); }
+    if (m.type === 'init') {
+      configure(m); ed.setValue(m.text);
+      // Registered after the initial text, so opening a file is not reported as a change.
+      ed.onDidChangeModelContent(() => post({ type: 'change', version: ed.getModel().getVersionId() }));
+      post({ type: 'ready' });
+    }
     else if (m.type === 'config') configure(m);
     else if (m.type === 'set_value') ed.setValue(m.text);
     else if (m.type === 'focus') ed.focus();

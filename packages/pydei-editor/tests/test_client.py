@@ -15,7 +15,9 @@ from pydei.editor.client import (
     verify_integrity,
 )
 
-PIN = MonacoPin(version="0.58.0", integrity="sha512-AAAA", tarball="https://x/m.tgz")
+PIN = MonacoPin(
+    version="0.58.0", integrity="sha512-AAAA", tarball="https://x/monaco-editor-0.58.0.tgz"
+)
 
 
 def _sri(data: bytes) -> str:
@@ -74,3 +76,11 @@ def test_pinned_monaco_json_is_valid():
     pin = read_pin(PACKAGE_DIR / "monaco.json")
     assert pin.version == "0.58.0"
     assert pin.integrity.startswith("sha512-")
+
+
+def test_read_pin_rejects_tarball_of_other_version(tmp_path):
+    path = tmp_path / "monaco.json"
+    stale = {**PIN.__dict__, "version": "0.59.0", "tarball": "https://x/monaco-editor-0.58.0.tgz"}
+    path.write_text(json.dumps(stale), encoding="utf-8")
+    with pytest.raises(ValueError, match="0.59.0"):
+        read_pin(path)

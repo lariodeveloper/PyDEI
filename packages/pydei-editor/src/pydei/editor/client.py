@@ -26,7 +26,10 @@ class MonacoPin:
 
 def read_pin(path: Path) -> MonacoPin:
     data = json.loads(path.read_text(encoding="utf-8"))
-    return MonacoPin(data["version"], data["integrity"], data["tarball"])
+    pin = MonacoPin(data["version"], data["integrity"], data["tarball"])
+    if not pin.tarball.endswith(f"-{pin.version}.tgz"):  # half-done update: old tarball
+        raise ValueError(f"{path}: tarball {pin.tarball} is not Monaco {pin.version}")
+    return pin
 
 
 def verify_integrity(data: bytes, pin: MonacoPin) -> None:

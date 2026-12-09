@@ -17,7 +17,6 @@ from pydei.editor.client import (
     CLIENT_DIR_NAME,
     MONACO_DIR,
     PACKAGE_DIR,
-    IntegrityError,
     MonacoPin,
     fingerprint,
     monaco_installed,
@@ -84,13 +83,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pin", type=Path, default=PACKAGE_DIR / "monaco.json")
     args = parser.parse_args(argv)
 
-    pin = read_pin(args.pin)
-    if not monaco_installed(MONACO_DIR, pin):
-        try:
+    try:
+        pin = read_pin(args.pin)
+        if not monaco_installed(MONACO_DIR, pin):
             install_monaco(pin, MONACO_DIR)
-        except (IntegrityError, OSError) as error:
-            print(f"error: {error}", file=sys.stderr)
-            return 1
+    except (ValueError, OSError) as error:  # IntegrityError is a ValueError
+        print(f"error: {error}", file=sys.stderr)
+        return 1
 
     write_client_pyproject()
     out = workspace_root() / "build" / CLIENT_DIR_NAME

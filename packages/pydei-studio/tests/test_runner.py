@@ -176,3 +176,16 @@ def test_app_env(tmp_path):
     runner.start()
     wait_until(lambda: exits)
     assert result.read_text() == "1,utf-8,1"
+
+
+def test_app_does_not_inherit_the_studio_client(tmp_path, monkeypatch):
+    monkeypatch.setenv("FLET_VIEW_PATH", str(tmp_path / "studio-client"))
+    result = tmp_path / "view.txt"
+    write_main(
+        tmp_path,
+        f"import os\nopen({str(result)!r}, 'w').write(os.environ.get('FLET_VIEW_PATH', '-'))\n",
+    )
+    runner, out, exits = recording_runner(tmp_path)
+    runner.start()
+    wait_until(lambda: exits)
+    assert result.read_text() == "-"

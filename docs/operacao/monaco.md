@@ -55,7 +55,7 @@ Os arquivos do Monaco **não entram no git**. O script `scripts/build_client.py`
    curl -s https://registry.npmjs.org/monaco-editor/<versão> | python -c "import json,sys;print(json.load(sys.stdin)['dist']['integrity'])"
    ```
 
-2. Em `packages/pydei-editor/monaco.json`, troque `version`, `integrity` e a versão dentro de `tarball`. Troque os três juntos: se a versão mudar e o hash não, o download é recusado com uma mensagem que cita a versão.
+2. Em `packages/pydei-editor/monaco.json`, troque `version`, `integrity` e a versão dentro de `tarball`. Troque os três juntos: se o `tarball` não terminar em `-<versão>.tgz`, o script recusa o `monaco.json`; se o hash não bater com o arquivo baixado, o download é recusado. As duas mensagens citam a versão.
 3. Rode o script:
 
    ```bash

@@ -27,7 +27,11 @@ def configure_client(
     if client is None:
         return strings.CLIENT_MISSING
     env["FLET_VIEW_PATH"] = str(client)
-    if not monaco_installed(monaco_dir, pin or read_pin(PACKAGE_DIR / "monaco.json")):
+    try:
+        installed = monaco_installed(monaco_dir, pin or read_pin(PACKAGE_DIR / "monaco.json"))
+    except ValueError:  # broken monaco.json: the build script reports the details
+        installed = False
+    if not installed:
         return strings.MONACO_MISSING
     # flet_desktop prefers ./build/windows/*.exe over FLET_VIEW_PATH
     if any((cwd / "build" / "windows").glob("*.exe")):

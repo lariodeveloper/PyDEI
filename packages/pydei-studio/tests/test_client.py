@@ -46,3 +46,14 @@ def test_warns_when_cwd_build_windows_shadows_client(tmp_path):
     (cwd / "build" / "windows" / "app.exe").write_bytes(b"")
     warning = configure_client({}, tmp_path, cwd, _monaco(tmp_path), PIN)
     assert warning == strings.CLIENT_SHADOWED
+
+
+def test_warns_when_pin_file_is_invalid(tmp_path, monkeypatch):
+    import pydei.studio.client as module
+
+    def broken(_path):
+        raise ValueError("tarball is not Monaco 0.59.0")
+
+    monkeypatch.setattr(module, "read_pin", broken)
+    _client(tmp_path)
+    assert configure_client({}, tmp_path, tmp_path, _monaco(tmp_path)) == strings.MONACO_MISSING

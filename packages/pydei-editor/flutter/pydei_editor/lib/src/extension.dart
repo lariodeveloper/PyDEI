@@ -27,6 +27,7 @@ class _CodeEditorState extends State<_CodeEditor> {
   String? _sentConfig;
   int _nextId = 0;
   final Map<int, Completer<String>> _pending = {};
+  final List<String> _queue = []; // messages sent by Python before the page loaded
 
   @override
   void initState() {
@@ -69,6 +70,10 @@ class _CodeEditorState extends State<_CodeEditor> {
           "type": "init",
           "text": widget.control.getString("value", "")!,
         }));
+        for (final queued in _queue) {
+          _wv.postWebMessage(queued);
+        }
+        _queue.clear();
       case "reply":
         _pending.remove(msg["id"])?.complete(jsonEncode(msg["result"]));
       case "ready":
@@ -80,13 +85,21 @@ class _CodeEditorState extends State<_CodeEditor> {
     }
   }
 
+  Future<void> _send(String message) async {
+    if (_loaded) {
+      await _wv.postWebMessage(message);
+    } else {
+      _queue.add(message);
+    }
+  }
+
   Future<dynamic> _invoke(String name, dynamic args) async {
     switch (name) {
       case "post":
-        await _wv.postWebMessage(args["json"] as String);
+        await _send(args["json"] as String);
       case "focus":
         await _wv.focus();
-        await _wv.postWebMessage(jsonEncode({"type": "focus"}));
+        await _send(jsonEncode({"type": "focus"}));
       case "request":
         final id = _nextId++;
         final c = Completer<String>();
@@ -94,7 +107,7 @@ class _CodeEditorState extends State<_CodeEditor> {
         final req = jsonDecode(args["json"] as String) as Map;
         req["type"] = "request";
         req["id"] = id;
-        await _wv.postWebMessage(jsonEncode(req));
+        await _send(jsonEncode(req));
         return await c.future;
     }
     return null;
@@ -112,6 +125,10 @@ class _CodeEditorState extends State<_CodeEditor> {
   @override
   void dispose() {
     widget.control.removeInvokeMethodListener(_invoke);
+    for (final c in _pending.values) {
+      c.completeError(StateError("code editor disposed"));
+    }
+    _pending.clear();
     _wv.dispose();
     super.dispose();
   }

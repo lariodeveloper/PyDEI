@@ -98,10 +98,11 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Leitor de tela no editor não testado | A sonda UIA não enxerga nem um `TextField` do Flet (só `FLUTTERVIEW`), nem com o Narrador ligado; o WebView2 em textura também não aparece. Falta um teste de escuta com Narrador ou NVDA, primeiro num app Flet puro e depois no Monaco. | 0.2, tarefa 4.1 |
+| Leitor de tela no editor não testado na tela de teste | O Narrador já lê um app Flet puro e o Monaco com `accessibilitySupport: 'on'` (teste do dono no protótipo, 2026-12-08). Falta repetir na tela de teste do `pydei-editor` e confirmar o rótulo "Code editor". | 0.2, tarefa 4.1 (dono) |
 | WebView no Linux e no macOS | O `webview_flutter_windows` só existe para Windows. A etapa Linux precisa de outro WebView para Flutter, ou do plano B (`code_forge`). | Etapa Linux |
-| Monaco sem rede não testado | Inferido do host virtual local e da CSP; abrir o editor com a rede desligada. | 0.2, tarefa 4.1 |
-| Redimensionar com o Monaco | Ao aumentar a janela, uma faixa do editor ficou com o desenho antigo na captura. Verificar se o WebView2 redesenha. | 0.2, tarefa 4.1 |
-| Memória do WebView2 não medida | O WebView2 roda em processos próprios; medir o consumo do Studio com o editor aberto. | 0.2, tarefa 4.1 |
+| Monaco sem rede não testado | Inferido dos hosts virtuais locais e da CSP; abrir a tela de teste com a rede desligada. | 0.2, tarefa 4.1 (dono) |
+| Avisos de terceiros do editor na distribuição | O Monaco (MIT, com `ThirdPartyNotices.txt`) e o `webview_flutter_windows` (BSD-3) vão junto com o Studio. O instalador precisa levar as licenças e os avisos. | 0.5 |
+| Cliente do Studio baixado de uma release | Hoje quem desenvolve compila o cliente com `scripts/build_client.py` (cerca de 5 min na primeira vez). Publicar o cliente compilado numa release e baixá-lo. | 0.5 |
+| Monaco obsoleto no build AMD | A página usa `min/vs/loader.js`, que o Monaco marcou como obsoleto. Migrar para o build ESM quando o AMD sumir (ver `docs/operacao/monaco.md`). | Quando o Monaco remover o AMD |
 | Atraso visível da tecla no Monaco | A medição (p95 de 4,4 ms) é interna ao JavaScript e não inclui a cópia da textura para o quadro do Flutter. | 0.2, tarefa 6 |
 | Testes de interface automatizados precisam de DPI e scan code | Um roteiro de teste precisa chamar `SetProcessDPIAware` e mandar o scan code das teclas, senão cliques e Ctrl não chegam ao Flutter. Teclas dentro do WebView vão para o Monaco, não para o Flutter. | Com testes de interface |

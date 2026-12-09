@@ -162,6 +162,21 @@ Em português, no menu "Operação" do `mkdocs.yml`. Conteúdo:
 - Se o script usa `subprocess` com o `uv run flet build` ou chama o `flet-cli` de outra forma.
 - O exemplo embutido da tela de teste.
 
+## Resultados
+
+Medidos em 2026-12-09, Windows 11, com o cliente compilado por `scripts/build_client.py` e a tela de teste.
+
+| Item | Resultado |
+|---|---|
+| Build do cliente | Primeira vez (com download do Monaco): 333 s. Depois de mudar o Dart: 113 s. Sem mudanças: "client up to date" em 0,8 s. |
+| Integridade | `integrity` com 1 caractere trocado: erro citando `0.58.0`, retorno 1, pasta do Monaco intacta e sem `VERSION` (conta como ausente). |
+| Studio no cliente | `uv run pydei-studio examples/hello` abre em `build/studio-client/flet.exe`. Sem o cliente, abre no cliente padrão do Flet e imprime o aviso `CLIENT_MISSING`. |
+| Tela de teste | Destaque de sintaxe, troca de tema, "Read back" (543 caracteres, sem CRLF), Tab do "Flet field" passando pelos dois botões e entrando no editor, Ctrl+S chegando ao Python ("ctrl+s received"). Arquivo que não é UTF-8 ou que não existe: mensagem de erro na tela. |
+| Redesenho ao redimensionar | 900×600 → 1400×850 → 900×600: sem faixa com desenho antigo nas capturas. O problema da tarefa 4 não se repetiu. |
+| Memória do WebView2 | Tela de teste com `sample_2000.py`: `flet.exe` 193 MB, `msedgewebview2.exe` 454 MB em 6 processos, `python.exe` 64 MB em 2 processos; total 711 MB (`WorkingSet64`). Registrado; não reabre a decisão. |
+| Leitor de tela | Aguardando o teste do dono com o Narrador na tela de teste. |
+| Monaco sem rede | Aguardando o teste do dono com a rede desligada. A página só carrega `https://pydei.editor` e `https://pydei.monaco` (hosts virtuais servidos do disco) e a CSP não permite outras origens. |
+
 ## Pronto quando
 
 - `uv run python scripts/build_client.py` baixa o Monaco (com o hash conferido) e gera `build/studio-client/`. Rodado de novo sem mudanças, termina em segundos.

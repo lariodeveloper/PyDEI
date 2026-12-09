@@ -1,7 +1,11 @@
 """Project files for the Studio explorer: listing, hiding, creating, renaming, deleting."""
 
+import os
 import re
+from dataclasses import dataclass
 from pathlib import Path
+
+from .project import Project
 
 ALWAYS_HIDDEN = frozenset({".venv", "__pycache__", ".git"})
 
@@ -61,3 +65,68 @@ def load_ignore(root: Path) -> IgnoreRules:
     if not path.is_file():
         return IgnoreRules([])
     return IgnoreRules(path.read_text(encoding="utf-8-sig", errors="replace").splitlines())
+
+
+@dataclass(frozen=True)
+class Entry:
+    path: Path
+    is_dir: bool
+    generated: bool = False
+    children: tuple["Entry", ...] = ()
+
+
+def _is_generated(path: Path) -> bool:
+    name = path.name
+    return (
+        name.endswith("_ui.py") and path.with_name(name[: -len("_ui.py")] + ".pydeiform").is_file()
+    )
+
+
+def _list(folder: Path, prefix: str, rules: IgnoreRules) -> list[Entry]:
+    try:
+        with os.scandir(folder) as it:
+            items = list(it)
+    except OSError:  # unreadable folder: shown empty
+        return []
+    entries = []
+    for item in items:
+        is_dir = item.is_dir()
+        rel = prefix + item.name
+        if item.name in ALWAYS_HIDDEN or rules.ignored(rel, is_dir):
+            continue
+        path = Path(item.path)
+        if not is_dir:
+            entries.append(Entry(path, False, _is_generated(path)))
+        elif item.is_symlink() or item.is_junction():  # never follow links: they can loop
+            entries.append(Entry(path, True))
+        else:
+            entries.append(Entry(path, True, children=tuple(_list(path, rel + "/", rules))))
+    entries.sort(key=lambda e: (not e.is_dir, e.path.name.casefold()))
+    return entries
+
+
+def list_tree(root: Path) -> list[Entry]:
+    """The project's files and folders, without the hidden ones; folders first."""
+    return _list(root, "", load_ignore(root))
+
+
+def form_files(path: Path) -> list[Path]:
+    """The existing files of the form `path` belongs to, or [] when it is not a form file."""
+    name = path.name
+    for suffix in ("_ui.py", ".pydeiform", ".py"):
+        if name.endswith(suffix):
+            base = name[: -len(suffix)]
+            break
+    else:
+        return []
+    if not path.with_name(base + ".pydeiform").is_file():
+        return []
+    trio = [path.with_name(base + s) for s in (".pydeiform", ".py", "_ui.py")]
+    return [p for p in trio if p.exists()]
+
+
+def is_protected(project: Project, path: Path) -> bool:
+    """Files the project needs to run, and the folders that hold them."""
+    root = project.root
+    needed = [root / "pyproject.toml", root / "src" / "main.py", *form_files(project.main_form)]
+    return any(item == path or item.is_relative_to(path) for item in needed)

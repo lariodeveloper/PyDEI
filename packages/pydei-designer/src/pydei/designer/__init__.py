@@ -12,6 +12,7 @@ from .environment import (
     sync_command,
     venv_python,
 )
+from .files import Entry, form_files, is_protected, list_tree
 from .names import (
     default_handler_name,
     is_valid_form_name,
@@ -33,6 +34,10 @@ from .project import (
 )
 
 __all__ = [
+    "Entry",
+    "form_files",
+    "is_protected",
+    "list_tree",
     "RUNTIME_PACKAGE",
     "SourceResult",
     "ensure_runtime_source",

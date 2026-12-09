@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>PyDEI editor</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https://pydei.monaco 'unsafe-inline' 'unsafe-eval' blob: data:">
+<style>html,body,#ed{margin:0;height:100%;overflow:hidden;background:#1e1e1e}</style>
+<link rel="stylesheet" href="https://pydei.monaco/vs/editor/editor.main.css">
+</head><body><div id="ed" role="application" aria-label="Code editor"></div>
+<script src="https://pydei.monaco/vs/loader.js"></script>
+<script>
+// Bridge: messages are JSON text both ways. Dart -> page: init, config, set_value, request.
+// Page -> Dart: loaded, ready, change, shortcut, reply.
+const post = m => window.chrome.webview.postMessage(m);
+require.config({ paths: { vs: 'https://pydei.monaco/vs' } });
+require(['vs/editor/editor.main'], function () {
+  const ed = monaco.editor.create(document.getElementById('ed'), {
+    value: '', language: 'python', theme: 'vs-dark', automaticLayout: true,
+    fontFamily: 'Consolas', fontSize: 14, accessibilitySupport: 'on', ariaLabel: 'Code editor',
+    // 'on' raises the default to 500 lines, which Narrator reads out on focus.
+    accessibilityPageSize: 10
+  });
+
+  const K = monaco.KeyCode, M = monaco.KeyMod;
+  const MODS = { ctrl: M.CtrlCmd, shift: M.Shift, alt: M.Alt };
+  const ARROWS = { left: 'LeftArrow', right: 'RightArrow', up: 'UpArrow', down: 'DownArrow' };
+  function keybinding(spec) {  // "ctrl+s", "f12", "alt+left" -> KeyMod | KeyCode
+    let kb = 0;
+    for (const part of spec.toLowerCase().split('+')) {
+      if (MODS[part]) { kb |= MODS[part]; continue; }
+      const name = /^[a-z]$/.test(part) ? 'Key' + part.toUpperCase()
+        : /^[0-9]$/.test(part) ? 'Digit' + part
+        : /^f([1-9]|1[0-2])$/.test(part) ? part.toUpperCase()
+        : ARROWS[part];
+      if (name === undefined || K[name] === undefined) return null;
+      kb |= K[name];
+    }
+    return kb;
+  }
+  const shortcutKeys = {};  // spec -> context key, so removed shortcuts stop firing
+  function setShortcuts(list) {
+    for (const spec in shortcutKeys) shortcutKeys[spec].set(false);
+    for (const spec of list) {
+      if (!shortcutKeys[spec]) {
+        const kb = keybinding(spec);
+        if (kb === null) { console.warn('unsupported shortcut', spec); continue; }
+        const ctx = 'pydeiShortcut' + Object.keys(shortcutKeys).length;
+        shortcutKeys[spec] = ed.createContextKey(ctx, true);
+        ed.addCommand(kb, () => post({ type: 'shortcut', key: spec }), ctx);
+      }
+      shortcutKeys[spec].set(true);
+    }
+  }
+  function configure(m) {
+    monaco.editor.setTheme(m.dark ? 'vs-dark' : 'vs');
+    document.body.style.background = m.dark ? '#1e1e1e' : '#fffffe';
+    ed.updateOptions({ readOnly: m.read_only, ariaLabel: m.aria_label });
+    document.getElementById('ed').setAttribute('aria-label', m.aria_label);
+    setShortcuts(m.shortcuts || []);
+  }
+
+  window.chrome.webview.addEventListener('message', ev => {
+    const m = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+    if (m.type === 'init') {
+      configure(m); ed.setValue(m.text);
+      // Registered after the initial text, so opening a file is not reported as a change.
+      ed.onDidChangeModelContent(() => post({ type: 'change', version: ed.getModel().getVersionId() }));
+      post({ type: 'ready' });
+    }
+    else if (m.type === 'config') configure(m);
+    else if (m.type === 'set_value') ed.setValue(m.text);
+    else if (m.type === 'focus') ed.focus();
+    else if (m.type === 'request') {
+      let result = null;
+      if (m.op === 'get_value') result = ed.getModel().getValue();
+      post({ type: 'reply', id: m.id, result });
+    }
+  });
+  post({ type: 'loaded' });
+});
+</script></body></html>

@@ -37,4 +37,6 @@ nav:
       - Requisitos do projeto: desenvolvimento/requisitos-do-projeto.md
       - Especificação técnica do protótipo: desenvolvimento/especificacao-tecnica-do-prototipo.md
       - Plano de implementação: desenvolvimento/plano-de-implementacao.md
+  - Operação:
+      - Atualizar o Monaco: operacao/monaco.md
   - Pendências: pendencias.md

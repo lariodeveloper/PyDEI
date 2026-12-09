@@ -57,7 +57,8 @@ class AppRunner:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env={
-                **os.environ,
+                # FLET_VIEW_PATH points at PyDEI's own client; the app uses Flet's default one.
+                **{k: v for k, v in os.environ.items() if k != "FLET_VIEW_PATH"},
                 # The app belongs to the project's venv, not the Studio's (Flet installs into it).
                 "VIRTUAL_ENV": str(self.python.parent.parent),
                 "PYTHONUNBUFFERED": "1",

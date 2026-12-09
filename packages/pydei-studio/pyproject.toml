@@ -5,7 +5,7 @@ requires-python = ">=3.12"
 authors = [{ name = "Lário Diniz", email = "lario.developer@gmail.com" }]
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["pydei-designer", "pydei-runtime", "flet==1.1.4", "flet-desktop==1.1.4"]
+dependencies = ["pydei-designer", "pydei-editor", "pydei-runtime", "flet==1.1.4", "flet-desktop==1.1.4"]
 
 [project.scripts]
 pydei-studio = "pydei.studio.__main__:main"
@@ -19,4 +19,5 @@ packages = ["src/pydei"]
 
 [tool.uv.sources]
 pydei-designer = { workspace = true }
+pydei-editor = { workspace = true }
 pydei-runtime = { workspace = true }

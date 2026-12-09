@@ -34,7 +34,7 @@ git push origin main develop --tags
 | 2 | Ambiente Python do projeto | RF-017, RF-021, spec 0.1 §2.2 | 1 | Concluída |
 | 3 | Execução e console | RF-017, RNF-006 | 2 | Concluída |
 | 4 | Validação técnica do editor | RF-015, RF-016, §23.2 | 1 | Concluída |
-| 4.1 | Cliente do Studio com extensões próprias | decisão da tarefa 4 | 4 | Pendente |
+| 4.1 | Cliente do Studio com extensões próprias | decisão da tarefa 4 | 4 | Concluída |
 | 5 | Explorador de arquivos do projeto | §3.1 ("gerenciar arquivos") | 1 | Pendente |
 | 6 | Editor com abas | RF-015 | 4.1, 5 | Pendente |
 | 7 | Busca e substituição | RF-015 | 6 | Pendente |

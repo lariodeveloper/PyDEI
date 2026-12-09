@@ -52,3 +52,11 @@ TEXT: dict[str, str] = {
     "close": "Close",
     "source_fixed": "Updated the pydei-runtime path in pyproject.toml",
 }
+
+# Startup: compiled PyDEI client (task 4.1)
+CLIENT_MISSING = "PyDEI editor client not built. Run: uv run python scripts/build_client.py"
+MONACO_MISSING = "Monaco editor files missing. Run: uv run python scripts/build_client.py"
+CLIENT_SHADOWED = (
+    "A build/windows folder in the current directory overrides the PyDEI client. "
+    "Run the Studio from another folder."
+)

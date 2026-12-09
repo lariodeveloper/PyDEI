@@ -32,6 +32,8 @@ uv run ruff check . && uv run ruff format --check .
 uv run --python 3.12 pytest                                # also run on 3.14
 uv run python -m pydei.core.schema                         # regenerate the published JSON Schema
 uv run pydei-studio <project_dir>                          # open the Studio
+uv run python scripts/build_client.py                       # download Monaco + compile the Studio client (build/studio-client)
+uv run python -m pydei.editor.demo [file]                  # editor test screen (needs the client)
 uv run python <project_dir>/src/main.py                    # run a generated app without the Studio
 ```
 
@@ -44,13 +46,14 @@ uv run python <project_dir>/src/main.py                    # run a generated app
 
 ## Architecture
 
-uv workspace with four packages under `packages/`, sharing the implicit namespace package `pydei` (never create `src/pydei/__init__.py`):
+uv workspace with five packages under `packages/`, sharing the implicit namespace package `pydei` (never create `src/pydei/__init__.py`):
 
 | Package | Module | License | Role |
 |---|---|---|---|
 | pydei-core | `pydei.core` | MIT-0 | Form model (Pydantic), component registry, validation, deterministic serialization, JSON Schema |
 | pydei-runtime | `pydei.runtime` | MIT-0 | Flet renderer, typed PyDEI components, `Form` base class, event dispatch, `run()` |
 | pydei-designer | `pydei.designer` | MIT | Design-time logic with no UI: form operations, `_ui.py` codegen, event-method insertion (parso), project/form creation |
+| pydei-editor | `pydei.editor` | MIT | Monaco code editor as a Flet extension (Python control + Dart in `flutter/`), client build helpers |
 | pydei-studio | `pydei.studio` | MIT | Flet UI of the IDE |
 
 Rules that span packages:

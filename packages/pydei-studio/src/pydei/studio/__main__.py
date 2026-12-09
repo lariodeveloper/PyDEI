@@ -1,15 +1,14 @@
 """`pydei-studio [project_dir]`: open the Studio on a project folder."""
 
+import asyncio
 import os
 import sys
 from pathlib import Path
 
-import flet as ft
-
 from pydei.editor.client import workspace_root
 
 from .client import configure_client
-from .window import studio_main
+from .window import run_studio
 
 
 def main() -> None:
@@ -18,10 +17,7 @@ def main() -> None:
     if warning:
         print(warning, file=sys.stderr)
 
-    async def app(page: ft.Page) -> None:
-        await studio_main(page, path)
-
-    ft.run(app)
+    asyncio.run(run_studio(path))
 
 
 if __name__ == "__main__":

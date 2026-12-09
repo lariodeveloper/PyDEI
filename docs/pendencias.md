@@ -4,6 +4,14 @@ Pendências conhecidas do PyDEI: ajustes adiados, limitações e decisões em ab
 
 As decisões de produto que ainda dependem de validação ficam na seção 23.2 dos requisitos, não aqui.
 
+## Versão 0.2
+
+### Runtime
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Apps sem várias janelas | O Flet não abre uma segunda janela a partir do Python. Um app PyDEI não consegue, hoje, abrir dois formulários em janelas separadas. O caminho do Studio (vários `ft.run_async` no mesmo processo) é candidato; a decisão está em aberto nos requisitos (§23.2). | Quando o runtime ganhar navegação entre formulários |
+
 ## Versão 0.1 (protótipo)
 
 Itens encontrados durante a implementação e a aceitação da versão 0.1 (relatório em `desenvolvimento/aceitacao-0.1.md`).

@@ -1554,6 +1554,7 @@ Os principais resultados esperados são:
 | Edição automática de código | Preserva formatação e comentários; implementada com parso |
 | Ambiente do projeto | `.venv` próprio, sincronizado com `uv sync` pelo Studio ao abrir o projeto e antes do Run; `[tool.pydei] python` escolhe a versão; até a 0.5, o `pydei-runtime` vem do workspace como dependência editável (spec `2026-12-08-project-env-design.md`) |
 | Execução e console | O Run executa o app com o interpretador do projeto e mostra stdout e stderr (destacado) na aba Console de um painel inferior recolhível com abas, limitado a 5 000 linhas; o app recebe `PYTHONUNBUFFERED=1` e `PYDEI_STUDIO=1`, e só com essa variável a janela vem para a frente (spec `2026-12-08-run-console-design.md`) |
+| Editor de código | Monaco (MIT) num WebView2, dentro de uma extensão Flet própria do PyDEI; o Studio roda num cliente Flet compilado com `flet build`; cliente LSP em Python conversando com o Monaco por mensagens; plano B: `code_forge` (spec `2026-12-08-editor-validation-design.md`) |
 | Eventos | Métodos síncronos e assíncronos |
 | Segurança ao abrir projetos | Modo de confiança do projeto |
 | Documentação do projeto | Site MkDocs + Material (`mkdocs.yml` na raiz, fontes em `docs/`); documentos de desenvolvimento em português em `docs/desenvolvimento/`; guia do usuário em inglês a partir da versão 0.2 |
@@ -1565,7 +1566,7 @@ Os principais resultados esperados são:
 - Disponibilidade dos nomes de pacotes e identificadores nos repositórios e índices públicos.
 - Maturidade do Flet: a versão 1.0 foi lançada em setembro de 2026 e o projeto é mantido principalmente por uma empresa. Acompanhar a estabilidade da API e manter o Core independente para permitir troca de renderizador.
 - Personalização visual do Studio para uma experiência próxima à de IDEs como o Visual Studio.
-- Recursos do editor de código além do `flet-code-editor` (dobra de código, breakpoints na margem, navegação).
+- Editor de código: acessibilidade do Monaco num WebView2 desenhado em textura, e WebView para Flutter no Linux e no macOS (decisão em §23.1).
 - Estratégia de empacotamento desktop. O `flet build windows` exige, na máquina que gera o app, o Visual Studio com o workload "Desktop development with C++", o Modo de Desenvolvedor do Windows e o Flutter SDK (instalado automaticamente). Isso conflita com a instalação amigável (RNF-013) quando o usuário gera instaladores pelo Studio. O `flet build` também não gera instalador nem assina o app: o instalador precisa de uma ferramenta à parte (por exemplo, Inno Setup). Alternativa avaliada: `flet pack` (PyInstaller), que não exige Visual Studio nem Flutter, mas só suporta as extensões já incluídas no cliente do Flet. Decidir antes da versão 0.5.
 - Estratégias de implantação.
 - Etapa 2: modo de execução web, ferramentas de build mobile e compatibilidade das dependências do Runtime (por exemplo, Pydantic) com Android, iOS e WebAssembly.

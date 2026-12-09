@@ -7,6 +7,7 @@
 [![CI](https://github.com/lariodeveloper/PyDEI/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/lariodeveloper/PyDEI/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Flet](https://img.shields.io/badge/Flet-1.1.4-0175C2?logo=flutter&logoColor=white)](https://flet.dev/)
+[![Monaco](https://img.shields.io/badge/editor-Monaco-007ACC?logo=visualstudiocode&logoColor=white)](https://microsoft.github.io/monaco-editor/)
 [![Status](https://img.shields.io/badge/status-prototype%200.1-orange)](#roadmap)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)](#roadmap)
 [![License](https://img.shields.io/badge/license-MIT%20%2F%20MIT--0-green)](#license)
@@ -98,7 +99,7 @@ PyDEI is a uv workspace with four packages that share the `pydei` namespace:
 | Version | Scope |
 |---|---|
 | **0.1** | Prototype: core, `.pydeiform` format, basic designer and runtime ✅ |
-| 0.2 | Code editor with a language server, run and console |
+| 0.2 | Code editor based on [Monaco](https://microsoft.github.io/monaco-editor/) (the editor behind VS Code) with a language server, run and console |
 | 0.3 | Debugger |
 | 0.4 | Complete designer and the 1.0 component set |
 | 0.5 | Windows installer builds and CLI |

@@ -33,14 +33,15 @@ git push origin main develop --tags
 | 1 | Integração contínua | §9.2 da spec 0.1, RNF-015 | — | Concluída |
 | 2 | Ambiente Python do projeto | RF-017, RF-021, spec 0.1 §2.2 | 1 | Concluída |
 | 3 | Execução e console | RF-017, RNF-006 | 2 | Concluída |
-| 4 | Validação técnica do editor | RF-015, RF-016, §23.2 | 1 | Pendente |
+| 4 | Validação técnica do editor | RF-015, RF-016, §23.2 | 1 | Concluída |
+| 4.1 | Cliente do Studio com extensões próprias | decisão da tarefa 4 | 4 | Pendente |
 | 5 | Explorador de arquivos do projeto | §3.1 ("gerenciar arquivos") | 1 | Pendente |
-| 6 | Editor com abas | RF-015 | 4, 5 | Pendente |
+| 6 | Editor com abas | RF-015 | 4.1, 5 | Pendente |
 | 7 | Busca e substituição | RF-015 | 6 | Pendente |
 | 8 | Integração entre designer e editor | RF-013, RF-014, §12 | 6 | Pendente |
 | 9 | Cliente do language server | RF-016, RNF-014 | 2, 6 | Pendente |
 | 10 | Diagnósticos | RF-016, RNF-005 | 9 | Pendente |
-| 11 | Autocomplete | RF-016, RNF-004 | 4, 9 | Pendente |
+| 11 | Autocomplete | RF-016, RNF-004 | 6, 9 | Pendente |
 | 12 | Ir para definição | RF-016 | 9 | Pendente |
 | 13 | Pendências da 0.1 marcadas para a 0.2 | `docs/pendencias.md` | 3, 6 | Pendente |
 | 14 | Guia do usuário em inglês | §19.6, §23.1 | 3, 12 | Pendente |
@@ -141,6 +142,27 @@ Algumas tarefas podem andar em paralelo quando não dependem uma da outra: por e
 
 **Pronto quando:** a especificação tem a decisão, com o resultado de cada protótipo, e as tarefas 6, 7, 11 e 12 são ajustadas conforme ela.
 
+**Resultado (2026-12-08):** a base é o **Monaco num WebView2**, dentro de uma extensão Flet própria; o plano B é o `code_forge`. Medições, riscos e a regra aplicada em `docs/desenvolvimento/specs/2026-12-08-editor-validation-design.md`.
+
+## 4.1. Cliente do Studio com extensões próprias
+
+**Objetivo:** o Studio passa a rodar num cliente Flet compilado com `flet build`, que inclui a extensão do editor (Monaco num WebView2), sem perder o ciclo `uv run pydei-studio`.
+
+**Escopo:**
+- Pacote da extensão (Python + `flutter/`), no lugar e com a licença decididos no brainstorming.
+- Script de build do cliente que apaga `build/site-packages` e `build/flutter-packages` antes de compilar (o `flet build` reaproveita a extensão antiga).
+- `uv run pydei-studio` usando o cliente compilado (`build/windows/*.exe` na pasta de onde o Studio roda, verificado na tarefa 4; `FLET_VIEW_PATH`, a verificar).
+- Monaco embutido (arquivos locais, host virtual, sem rede) e a ponte JSON Python ↔ JavaScript com requisição/resposta por `id`.
+- Pré-requisitos documentados para quem desenvolve o PyDEI: Build Tools com C++, Modo de Desenvolvedor, Flutter baixado pelo `flet build`.
+- CI: o que roda sem o cliente (testes de Python) e se o cliente é compilado no CI.
+- Pendências da tarefa 4: teste de escuta com leitor de tela (Narrador ou NVDA), memória do WebView2, editor sem rede e redesenho ao redimensionar. **Se o leitor de tela não ler nada do Monaco, a decisão da tarefa 4 é reaberta** (plano B: `code_forge`).
+
+**Perguntas para o brainstorming:**
+- Em qual pacote fica a extensão (`pydei-studio` ou um pacote novo) e onde ficam os arquivos do Monaco?
+- O cliente compilado é versionado, baixado de uma release, ou compilado na máquina de quem desenvolve?
+
+**Pronto quando:** `uv run pydei-studio` abre o Studio com um editor Monaco funcionando com a rede desligada, o script de build recompila o cliente quando o Dart muda, e o teste com leitor de tela e a medição de memória estão registrados.
+
 ## 5. Explorador de arquivos do projeto
 
 **Objetivo:** ver e abrir os arquivos do projeto dentro do Studio, para editar módulos além dos formulários (`models/`, `services/`).
@@ -167,10 +189,12 @@ Algumas tarefas podem andar em paralelo quando não dependem uma da outra: por e
 
 **Escopo:**
 - Área central com abas, onde o designer de cada formulário e cada arquivo aberto são abas.
-- Destaque de sintaxe Python e indentação automática.
-- Salvar (Ctrl+S) e marca de alteração não salva por aba.
+- Editor Monaco (tarefa 4.1) em cada aba de arquivo: destaque de sintaxe Python e indentação automática são nativos.
+- Tema do Monaco (`vs`/`vs-dark`) seguindo o tema do Studio.
+- Salvar (Ctrl+S) e marca de alteração não salva por aba. Com o foco no Monaco o Flutter não recebe teclas: os atalhos do Studio são registrados também como *keybindings* do Monaco.
+- Entrar no editor pelo Tab (o percurso de foco do Flutter pula o WebView).
 - Fechar aba perguntando sobre alterações não salvas.
-- Preservar a codificação e as quebras de linha do arquivo (BOM, CRLF), como o `ensure_method` já faz.
+- Preservar a codificação e as quebras de linha do arquivo: o Monaco mantém CRLF; o BOM é tirado e reposto no Python, como o `ensure_method` já faz.
 - Detectar quando o arquivo foi alterado fora do Studio e oferecer recarregar.
 
 **Fora do escopo:** busca (tarefa 7) e recursos do language server (tarefas 9 a 12).
@@ -187,17 +211,13 @@ Algumas tarefas podem andar em paralelo quando não dependem uma da outra: por e
 **Objetivo:** procurar e substituir texto no arquivo aberto (RF-015).
 
 **Escopo:**
-- Barra de busca (Ctrl+F) e de substituição (Ctrl+H).
-- Próximo e anterior, contagem de resultados.
-- Opções de diferenciar maiúsculas e de palavra inteira.
-- Substituir um ou todos.
-- Lógica de busca sem Flet, testável e com cobertura.
+- O *find widget* do Monaco já faz busca (Ctrl+F) e substituição (Ctrl+H), com próximo/anterior, contagem, maiúsculas, palavra inteira, regex e substituir tudo. A tarefa é integrá-lo (textos em inglês, atalhos, tema) e testá-lo, não reimplementá-lo.
+- Busca em todos os arquivos do projeto, se entrar na 0.2: lógica sem Flet, testável e com cobertura, abrindo o resultado no Monaco.
 
-**Fora do escopo:** busca em todos os arquivos do projeto (avaliar no brainstorming) e expressões regulares, se complicarem.
+**Fora do escopo:** reimplementar a busca dentro do arquivo.
 
 **Perguntas para o brainstorming:**
 - A busca em todos os arquivos entra na 0.2?
-- Regex entra?
 
 **Pronto quando:** buscar e substituir funciona no editor, e a lógica tem testes.
 
@@ -243,7 +263,7 @@ Algumas tarefas podem andar em paralelo quando não dependem uma da outra: por e
 **Objetivo:** mostrar erros e avisos do pyflakes no editor enquanto se digita (RF-016).
 
 **Escopo:**
-- Receber `publishDiagnostics` e mostrar na margem (`issues`) com a mensagem.
+- Receber `publishDiagnostics` e mostrar no Monaco com `setModelMarkers` (sublinhado, régua, minimapa e mensagem ao passar o mouse são nativos).
 - Um resumo dos problemas por arquivo, por exemplo um contador na aba.
 - Atualizar até 1 s depois do fim da digitação (RNF-005), com teste de desempenho automatizado (§19.4).
 
@@ -258,8 +278,8 @@ Algumas tarefas podem andar em paralelo quando não dependem uma da outra: por e
 **Objetivo:** sugestões por contexto vindas do Jedi (RF-016), na forma decidida pela tarefa 4.
 
 **Escopo:**
-- `textDocument/completion` disparado por "." e por Ctrl+Espaço.
-- Lista de sugestões, navegação por teclado, aceitar com Enter ou Tab, e fechar com Esc.
+- `registerCompletionItemProvider` do Monaco pedindo ao Python, que chama `textDocument/completion` no `pylsp` ("." e Ctrl+Espaço; a lista, a navegação e o aceite são nativos do Monaco).
+- Decidir `quickSuggestions` (o Monaco pede sugestões a cada letra por padrão).
 - Sugestões de componentes do formulário (`self.status.`), que já funcionam porque o `_ui.py` tem um atributo tipado por componente.
 - Meta: até 500 ms em 95% das solicitações (RNF-004), com teste de desempenho.
 
@@ -274,7 +294,7 @@ Algumas tarefas podem andar em paralelo quando não dependem uma da outra: por e
 **Objetivo:** navegar para a definição de um símbolo (RF-016).
 
 **Escopo:**
-- F12 e Ctrl+clique (se a tarefa 4 confirmar que é possível) chamam `textDocument/definition`.
+- F12 e Ctrl+clique chamam `textDocument/definition` pelo `registerDefinitionProvider` do Monaco (Ctrl+clique e "Peek" são nativos).
 - Abrir o arquivo em outra aba quando a definição estiver em outro arquivo.
 - Definições fora do projeto, em bibliotecas, abrem em modo somente leitura.
 - Voltar para a posição anterior (Alt+←).

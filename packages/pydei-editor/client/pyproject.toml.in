@@ -1,0 +1,10 @@
+# Template: scripts/build_client.py writes pyproject.toml from this file with the
+# absolute path of pydei-editor (flet build does not accept relative file paths).
+[project]
+name = "pydei-studio-client"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["flet==1.1.4", "pydei-editor @ {editor_uri}"]
+
+[tool.flet.app]
+path = "src"

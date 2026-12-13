@@ -27,6 +27,17 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Apagar um form pela metade deixa o form aberto | Se o `send2trash` falhar depois do primeiro dos três arquivos, o form continua aberto no designer, e salvar recria os arquivos apagados. | 0.4 |
 | Renomear formulários | Continua bloqueado no Explorer ("Renaming forms comes in 0.4"). Ver a pendência da 0.1. | 0.4 |
 
+### Studio: identidade visual (tarefa 8.1)
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Tema de alto contraste | Só há Dark, Light e System; o alto contraste do Windows não é seguido. | 1.0 |
+| Ícones por tipo de arquivo | O Explorer usa os ícones genéricos do Material para pastas e arquivos. | 0.3 |
+| Ícones na paleta | Os componentes da paleta são só texto. | 0.3 |
+| Ícone do `.exe` do cliente | O `build_client.py` copia a logo para `client/src/assets/icon.png`, mas o `flet.exe` só muda depois de recompilar o cliente; não foi conferido. A janela já usa a logo (`page.window.icon`). | 0.2, tarefa 15 |
+| Nome da empresa do cliente | A escolha de tema fica em `%APPDATA%\Your Company\pydei-studio-client`, o nome padrão do `flet build`. Definir `company` no `pyproject.toml.in` do cliente (isso muda a pasta, e a escolha salva se perde uma vez). | 0.2, tarefa 15 |
+| Run desabilitado não conferido na tela | O estilo do Run muda com o estado (dourado habilitado, cinza desabilitado), mas a preparação do ambiente terminou rápido demais para capturar. | 0.3 |
+
 ### Studio: designer e editor (tarefa 8)
 
 | Pendência | Detalhe | Quando |

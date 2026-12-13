@@ -1,8 +1,15 @@
 from pathlib import Path
 
 import pytest
+from parso.utils import split_lines
 
-from pydei.designer.code import CodeEditError, ensure_method
+from pydei.designer.code import (
+    CodeEditError,
+    MethodInsert,
+    ensure_method,
+    find_method,
+    plan_method,
+)
 
 CASES = Path(__file__).parent / "data" / "code"
 NAMES = sorted(p.name.removesuffix(".before.py") for p in CASES.glob("*.before.py"))
@@ -82,3 +89,41 @@ def test_missing_file(tmp_path):  # Review focus 5
     with pytest.raises(CodeEditError):
         ensure_method(tmp_path / "gone.py", "MainWindow", "on_x", is_async=False)
     assert not (tmp_path / "gone.py").exists()
+
+
+def _apply(text: str, ins: MethodInsert) -> str:
+    lines = split_lines(text, keepends=True)
+    if ins.line > len(lines):
+        return text + ins.text
+    return "".join(lines[: ins.line - 1]) + ins.text + "".join(lines[ins.line - 1 :])
+
+
+@pytest.mark.parametrize("case", NAMES)
+def test_plan_matches_ensure_method(case):
+    before = (CASES / f"{case}.before.py").read_bytes().removeprefix(b"\xef\xbb\xbf").decode()
+    after = (CASES / f"{case}.after.py").read_bytes().removeprefix(b"\xef\xbb\xbf").decode()
+    ins = plan_method(before, "MainWindow", "on_button1_click", is_async=False)
+    assert _apply(before, ins) == after
+
+
+def test_plan_returns_none_when_method_exists():
+    assert plan_method("class A:\n    def f(self, e):\n        pass\n", "A", "f", False) is None
+
+
+def test_plan_without_final_newline_appends():
+    ins = plan_method("class A:\n    pass", "A", "f", False)
+    assert ins == MethodInsert(3, "\n\n    def f(self, event):\n        pass\n")
+
+
+def test_plan_errors_name_no_file():
+    with pytest.raises(CodeEditError, match="^Class B not found$"):
+        plan_method("class A:\n    pass\n", "B", "f", False)
+    with pytest.raises(CodeEditError, match="body on one line$"):
+        plan_method("class A: pass\n", "A", "f", False)
+
+
+def test_find_method():
+    text = "class A:\n    x = 1\n\n    async def on_x(self, event):\n        pass\n"
+    assert find_method(text, "A", "on_x") == (4, 15)
+    assert find_method(text, "A", "missing") is None
+    assert find_method(text, "B", "on_x") is None

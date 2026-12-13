@@ -1,5 +1,6 @@
 """Insert event methods into user code, leaving every other byte unchanged (spec 6.3)."""
 
+from dataclasses import dataclass
 from pathlib import Path
 
 import parso
@@ -17,28 +18,31 @@ def _is_body_comment(line: str, class_column: int) -> bool:
     return stripped.startswith("#") and len(line) - len(stripped) > class_column
 
 
-def ensure_method(path: Path, class_name: str, method_name: str, is_async: bool) -> bool:
-    """Add `def method_name(self, event)` to the class. False if the method already exists."""
-    try:
-        raw = path.read_bytes()
-    except FileNotFoundError:
-        raise CodeEditError(f"File not found: {path}") from None
-    bom = _BOM if raw.startswith(_BOM) else b""
-    try:
-        text = raw[len(bom) :].decode("utf-8")
-    except UnicodeDecodeError as exc:
-        raise CodeEditError(f"{path.name} is not UTF-8: {exc}") from None
-    newline = "\r\n" if "\r\n" in text else "\n"
+@dataclass(frozen=True)
+class MethodInsert:
+    """Insert `text` at the start of 1-based `line`; past the last line, at the end."""
 
-    module = parso.parse(text)
-    classdef = next((c for c in module.iter_classdefs() if c.name.value == class_name), None)
+    line: int
+    text: str
+
+
+def _class(module, class_name: str):
+    return next((c for c in module.iter_classdefs() if c.name.value == class_name), None)
+
+
+def plan_method(
+    text: str, class_name: str, method_name: str, is_async: bool
+) -> MethodInsert | None:
+    """Where and what to insert to add `def method_name(self, event)`; None if it exists."""
+    newline = "\r\n" if "\r\n" in text else "\n"
+    classdef = _class(parso.parse(text), class_name)
     if classdef is None:
-        raise CodeEditError(f"Class {class_name} not found in {path.name}")
+        raise CodeEditError(f"Class {class_name} not found")
     if any(f.name.value == method_name for f in classdef.iter_funcdefs()):
-        return False
+        return None
     suite = classdef.children[-1]
     if suite.type != "suite":
-        raise CodeEditError(f"Class {class_name} in {path.name} has its body on one line")
+        raise CodeEditError(f"Class {class_name} has its body on one line")
 
     lines = split_lines(text, keepends=True)
     first = next(c for c in suite.children if c.type != "newline")
@@ -56,13 +60,45 @@ def ensure_method(path: Path, class_name: str, method_name: str, is_async: bool)
         if lines[scan - 1].strip():
             last = scan
 
-    head = "".join(lines[:last])
-    if not head.endswith(("\n", "\r")):
-        head += newline
+    lead = "" if lines[last - 1].endswith(("\n", "\r")) else newline
     method = (
-        f"{newline}{indent}{'async ' if is_async else ''}def {method_name}(self, event):{newline}"
-        f"{indent}{indent}pass{newline}"
+        f"{lead}{newline}{indent}{'async ' if is_async else ''}def {method_name}(self, event):"
+        f"{newline}{indent}{indent}pass{newline}"
     )
-    result = head + method + "".join(lines[last:])
+    return MethodInsert(last + 1, method)
+
+
+def find_method(text: str, class_name: str, method_name: str) -> tuple[int, int] | None:
+    """1-based line and column of the method's name in the class; None if missing."""
+    classdef = _class(parso.parse(text), class_name)
+    if classdef is None:
+        return None
+    for funcdef in classdef.iter_funcdefs():
+        if funcdef.name.value == method_name:
+            row, column = funcdef.name.start_pos
+            return row, column + 1
+    return None
+
+
+def ensure_method(path: Path, class_name: str, method_name: str, is_async: bool) -> bool:
+    """Add `def method_name(self, event)` to the class. False if the method already exists."""
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        raise CodeEditError(f"File not found: {path}") from None
+    bom = _BOM if raw.startswith(_BOM) else b""
+    try:
+        text = raw[len(bom) :].decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise CodeEditError(f"{path.name} is not UTF-8: {exc}") from None
+    try:
+        insert = plan_method(text, class_name, method_name, is_async)
+    except CodeEditError as exc:
+        raise CodeEditError(f"{exc} in {path.name}") from None
+    if insert is None:
+        return False
+    lines = split_lines(text, keepends=True)
+    head = "".join(lines[: insert.line - 1])
+    result = head + insert.text + "".join(lines[insert.line - 1 :])
     path.write_bytes(bom + result.encode("utf-8"))
     return True

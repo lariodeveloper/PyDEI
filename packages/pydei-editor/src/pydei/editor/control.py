@@ -79,6 +79,15 @@ class CodeEditor(ft.LayoutControl):
     async def mark_saved(self, uri: str) -> None:
         await self._post({"type": "saved", "uri": uri})
 
+    async def reveal(self, uri: str, line: int, column: int, length: int) -> None:
+        """Show the document and select `length` UTF-16 units from line/column (1-based)."""
+        message = {"uri": uri, "line": line, "column": column, "length": length}
+        await self._post({"type": "reveal", **message})
+
+    async def run_action(self, action_id: str) -> None:
+        """Run a Monaco action (e.g. `actions.find`) on the active document."""
+        await self._post({"type": "action", "id": action_id})
+
     async def rename_document(self, old_uri: str, new_uri: str, language: str) -> None:
         """Key the document by `new_uri`, keeping its text, undo history and view state."""
         message = {"old_uri": old_uri, "new_uri": new_uri, "language": language}

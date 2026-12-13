@@ -108,3 +108,13 @@ def test_no_value_api_left():
 )
 def test_language_for(name, language):
     assert language_for(name) == language
+
+
+def test_reveal_posts(monkeypatch):
+    sent = _posted(monkeypatch, lambda ed: ed.reveal("file:///a.py", 3, 5, 2))
+    assert sent == {"type": "reveal", "uri": "file:///a.py", "line": 3, "column": 5, "length": 2}
+
+
+def test_run_action_posts(monkeypatch):
+    sent = _posted(monkeypatch, lambda ed: ed.run_action("actions.find"))
+    assert sent == {"type": "action", "id": "actions.find"}

@@ -24,3 +24,4 @@ graphify-out/
 # Monaco download and generated client project (task 4.1)
 packages/pydei-editor/src/pydei/editor/monaco/
 packages/pydei-editor/client/pyproject.toml
+packages/pydei-editor/client/src/assets/

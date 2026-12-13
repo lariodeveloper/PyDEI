@@ -18,7 +18,7 @@ pydei-runtime = { workspace = true }
 pydei-studio = { workspace = true }
 
 [dependency-groups]
-dev = ["pytest", "pytest-cov", "ruff"]
+dev = ["pillow", "pytest", "pytest-cov", "ruff"]
 docs = ["mkdocs==1.6.1", "mkdocs-material==9.8.2"]
 
 [tool.pytest.ini_options]

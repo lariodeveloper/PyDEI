@@ -24,9 +24,11 @@ from pydei.editor.client import (
     verify_integrity,
     workspace_root,
 )
+from pydei.studio.assets import LOGO_PNG
 
 CLIENT_PROJECT = PACKAGE_DIR / "client"
 FLUTTER_DIR = PACKAGE_DIR / "flutter"
+CLIENT_ICON = CLIENT_PROJECT / "src" / "assets" / "icon.png"  # flet build's app icon
 SKIP_DIRS = {"build", "__pycache__", ".venv"}
 FLET_BUILD = [
     "uv", "run", "--no-project",
@@ -92,6 +94,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     write_client_pyproject()
+    CLIENT_ICON.parent.mkdir(exist_ok=True)
+    shutil.copyfile(LOGO_PNG, CLIENT_ICON)  # before the stamp, so a new logo rebuilds
     out = workspace_root() / "build" / CLIENT_DIR_NAME
     stamp = fingerprint(source_files())
     stamp_file = out / ".stamp"

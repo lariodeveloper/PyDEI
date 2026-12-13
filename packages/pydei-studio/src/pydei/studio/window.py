@@ -14,7 +14,7 @@ import flet as ft
 from pydei.core import FormError
 
 from .bottom_panel import BottomPanel
-from .dialogs import ask, show_error, show_message
+from .dialogs import ask, choose, show_error, show_message
 from .runner import AppRunner, kill_tree
 from .state import StudioState
 from .strings import TEXT
@@ -28,6 +28,7 @@ class Studio:
         self.project_path = project_path
         self.state: StudioState | None = None
         self.runner: AppRunner | None = None
+        self.editor = None  # EditorArea of the main window
         self.main_page: ft.Page | None = None
         self.designer_page: ft.Page | None = None
         self.ready = asyncio.Event()
@@ -44,6 +45,23 @@ class Studio:
         if self.state is None:  # still loading the project: nothing to lose
             return True
         return not self.state.dirty or await ask(page, TEXT["app_title"], TEXT["unsaved_changes"])
+
+    async def can_close(self, page: ft.Page) -> bool:
+        """Ask to save the changed tabs and form before closing the Studio."""
+        if self.state is None:  # still loading the project: nothing to lose
+            return True
+        names = self.editor.dirty_names() if self.editor is not None else []
+        if self.state.dirty and self.state.form_path is not None:
+            names.append(self.state.form_path.name)
+        if not names:
+            return True
+        options = [TEXT["save_all"], TEXT["dont_save"], TEXT["cancel"]]
+        message = TEXT["close_studio"].format(names="\n".join(names))
+        choice = await choose(page, TEXT["save_changes_title"], message, options)
+        if choice == 0:
+            self.save()
+            return self.editor is None or await self.editor.save_all()
+        return choice == 1
 
     def save(self) -> None:
         if self.state.doc is not None:

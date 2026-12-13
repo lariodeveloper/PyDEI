@@ -15,9 +15,9 @@ from pydei.designer import (
     project_name_from_folder,
     venv_python,
 )
-from pydei.editor import CodeEditor, language_for
 
 from .dialogs import ask, ask_text, show_error, show_message
+from .editor_area import EditorArea
 from .environment import SyncError, UvNotFoundError, find_runtime_dir, recreate, run_sync
 from .explorer import Explorer
 from .runner import AppRunner
@@ -76,12 +76,14 @@ async def main(page: ft.Page, studio: Studio) -> None:
     # Installed before any await: closing the window during the startup dialogs must close the
     # whole Studio (and release the designer window, which waits for `ready`).
     async def request_close(e: ft.Event | None = None) -> None:
-        if await studio.can_discard(page):
+        if await studio.can_close(page):
             await studio.close()
 
     async def on_window_event(e: ft.WindowEvent) -> None:
         if e.type == ft.WindowEventType.CLOSE:
             await request_close()
+        elif e.type == ft.WindowEventType.FOCUS and studio.editor is not None:
+            await studio.editor.check_disk()  # files changed by other programs
 
     page.window.prevent_close = True
     page.window.on_event = on_window_event
@@ -192,6 +194,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     async def on_run(e: ft.Event) -> None:
         studio.save()
+        if not await studio.editor.save_all():  # a cancelled save: don't run old code
+            return
         runner.stop()  # a running app locks files in .venv that uv may need to replace
         bottom.expand()
         bottom.write("info", TEXT["run_separator"].format(time=time.strftime("%H:%M:%S")))
@@ -213,36 +217,16 @@ async def main(page: ft.Page, studio: Studio) -> None:
     async def on_show_designer(e: ft.Event) -> None:
         await studio.show_designer()
 
-    max_bytes = 1_048_576
-    viewer_title = ft.Text(weight=ft.FontWeight.BOLD)
-    editor = CodeEditor(read_only=True, expand=True, visible=False)
-    viewer_message = ft.Text(TEXT["no_file"], color=ft.Colors.ON_SURFACE_VARIANT)
-    center = ft.Column(
-        [viewer_title, viewer_message, editor],
-        expand=True,
-        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-    )
+    editor = studio.editor = EditorArea(page)
+    center = editor.control
 
     async def open_file(path: Path) -> None:
         if path.suffix == ".pydeiform":
             await studio.open_form(page, path)
-            return
-        viewer_title.value = f"{path.relative_to(project.root).as_posix()} — {TEXT['read_only']}"
-        try:
-            if path.stat().st_size > max_bytes:
-                raise ValueError("too large")
-            text = path.read_bytes().decode("utf-8").removeprefix("﻿")
-        except (OSError, ValueError):  # UnicodeDecodeError is a ValueError
-            viewer_message.value = TEXT["cannot_display"]
-            viewer_message.visible, editor.visible = True, False
-            page.update()
-            return
-        viewer_message.visible, editor.visible = False, True
-        editor.value, editor.language = text, language_for(path.name)
-        page.update()
-        await editor.set_value(text)
+        else:
+            await editor.open(path)
 
-    explorer = Explorer(studio, page, open_file)
+    explorer = Explorer(studio, page, open_file, editor.renamed, editor.deleted)
     studio.files_changed = explorer.refresh
     explorer_panel = ft.Container(content=explorer.control, width=260, padding=4)
 
@@ -250,11 +234,16 @@ async def main(page: ft.Page, studio: Studio) -> None:
         explorer_panel.visible = not explorer_panel.visible
         page.update()
 
+    async def save_all(e: ft.Event | None = None) -> None:
+        studio.save()
+        await editor.save_all()
+
     file_items: list[tuple[str, object]] = [
         (TEXT["new_form"], on_new_form),
         (TEXT["new_file"], lambda e: explorer.new_item(folder=False)),
         (TEXT["new_folder"], lambda e: explorer.new_item(folder=True)),
-        (TEXT["save"], lambda e: studio.save()),
+        (TEXT["save"], lambda e: editor.save()),
+        (TEXT["save_all"], save_all),
         (TEXT["exit"], request_close),
     ]
     menu = ft.MenuBar(
@@ -300,9 +289,12 @@ async def main(page: ft.Page, studio: Studio) -> None:
     )
     page.title = f"{TEXT['app_title']} — {project.name}"
 
-    def on_keyboard(e: ft.KeyboardEvent) -> None:
+    async def on_keyboard(e: ft.KeyboardEvent) -> None:
+        # With the focus in Monaco these keys reach the editor's shortcuts instead.
         if e.ctrl and e.key.upper() == "S":
-            studio.save()
+            await editor.save()
+        elif e.ctrl and e.key.upper() == "W" and editor.tabs.active is not None:
+            await editor.close(editor.tabs.active)
 
     page.on_keyboard_event = on_keyboard
 

@@ -26,11 +26,18 @@ class Explorer:
     """Clicking a folder opens or closes it; clicking a file opens it (Enter does the same)."""
 
     def __init__(
-        self, studio: Studio, page: ft.Page, on_open_file: Callable[[Path], Awaitable[None]]
+        self,
+        studio: Studio,
+        page: ft.Page,
+        on_open_file: Callable[[Path], Awaitable[None]],
+        on_renamed: Callable[[Path, Path], Awaitable[None]],
+        on_deleted: Callable[[list[Path]], Awaitable[None]],
     ) -> None:
         self.studio = studio
         self.page = page
         self.on_open_file = on_open_file
+        self.on_renamed = on_renamed
+        self.on_deleted = on_deleted
         self.root = studio.state.project.root
         self.expanded: set[Path] = {self.root / "src", self.root / "src" / "forms"}
         self.selected: Path | None = None
@@ -169,6 +176,7 @@ class Explorer:
         }
         self.selected = new
         self.refresh()
+        await self.on_renamed(path, new)
 
     async def delete(self, path: Path) -> None:
         state = self.studio.state
@@ -186,7 +194,10 @@ class Explorer:
         if not await ask(self.page, TEXT["delete_title"], message):
             return
         try:
-            state.delete_path(path)
+            deleted = state.delete_path(path)
         except (FileOpError, OSError) as exc:
             show_message(self.page, str(exc))
+            self.refresh()
+            return
         self.refresh()
+        await self.on_deleted(deleted)

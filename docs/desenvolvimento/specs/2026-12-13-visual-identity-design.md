@@ -58,7 +58,7 @@ O Studio usa hoje o tema padrão do Flet (Material), com os ícones padrão do M
 | `accent` | `#f2b84b` | `#e0a12e` | botão Run, barra do ícone ativo, aba ativa |
 | `on_accent` | `#1b2531` | `#1b2531` | texto sobre o dourado |
 | `status` | `#2f6fb0` | `#2f6fb0` | barra de status |
-| `blue` | `#3f86cf` | `#2f6fb0` | canto azul da logo, links, foco |
+| `blue` | `#4d8fd3` | `#2e6eae` | links, foco, texto em `primary` (botões de texto, abas); clareado/escurecido na revisão final para 4,5:1 sobre canvas, chrome e editor. A logo mantém `#3f86cf` / `#2f6fb0` |
 
 - **Contraste:** no tema claro, o dourado não passa no contraste mínimo de texto sobre fundo claro. Nele, o dourado aparece só em barras e preenchimentos, nunca como cor de texto.
 - **Fontes:** Segoe UI na interface (nativa do Windows, a mesma do VS Code). No código e no console, Cascadia Code com Consolas como alternativa. Nenhuma fonte é empacotada.

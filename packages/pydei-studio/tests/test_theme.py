@@ -17,6 +17,8 @@ PAIRS = [
     ("on_accent", "accent"),
     ("error", "canvas"),
     ("error", "editor"),
+    ("blue", "canvas"),  # TextButtons, tab labels and dialog actions draw in primary
+    ("blue", "chrome"),
 ]
 
 

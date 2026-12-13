@@ -71,3 +71,18 @@ def test_set_theme_survives_missing_designer_and_prefs():
     studio.main_page.update = lambda: None
     asyncio.run(studio.set_theme(ft.ThemeMode.LIGHT))
     assert studio.main_page.theme_mode == ft.ThemeMode.LIGHT
+
+
+def test_saved_theme_gives_up_when_the_client_never_answers(monkeypatch):
+    import flet as ft
+
+    from pydei.studio import main_window
+
+    class Silent:
+        async def get(self, key):
+            await asyncio.Event().wait()  # never answers
+
+    monkeypatch.setattr(main_window.ft, "SharedPreferences", Silent)
+    monkeypatch.setattr(main_window, "PREFS_TIMEOUT", 0.05)
+    mode = asyncio.run(main_window._saved_theme(Studio(Path("."))))
+    assert mode == ft.ThemeMode.SYSTEM

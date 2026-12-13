@@ -36,6 +36,11 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Ícones na paleta | Os componentes da paleta são só texto. | 0.3 |
 | Ícone do `.exe` do cliente | O `build_client.py` copia a logo para `client/src/assets/icon.png`, mas o `flet.exe` só muda depois de recompilar o cliente; não foi conferido. A janela já usa a logo (`page.window.icon`). | 0.2, tarefa 15 |
 | Nome da empresa do cliente | A escolha de tema fica em `%APPDATA%\Your Company\pydei-studio-client`, o nome padrão do `flet build`. Definir `company` no `pyproject.toml.in` do cliente (isso muda a pasta, e a escolha salva se perde uma vez). | 0.2, tarefa 15 |
+| Tema "System" não acompanha a troca do Windows com o Studio aberto | Ninguém trata `page.on_platform_brightness_change`: a janela muda, mas o Monaco e a logo do menu ficam no tema anterior até trocar o tema pelo menu. | 0.3 |
+| Cores do Monaco duplicadas | `index.html` repete as cores do `theme.py` sem teste que as amarre. | 0.3 |
+| Seleção na área de design usa o azul padrão do Material | `PRIMARY` é resolvido dentro do tema padrão do formulário, não no azul do Studio. Só cosmético. | Quando fizer falta |
+| Ponto dourado na barra de status | O ponto de "Running" sobre o azul tem contraste abaixo de 3:1; o texto ao lado carrega o significado. | Quando fizer falta |
+| Teste do pacote precisa do backend de build | `test_assets_are_packaged` roda `uv build`; sem o hatchling em cache, precisa de rede. | Quando fizer falta |
 | Run desabilitado não conferido na tela | O estilo do Run muda com o estado (dourado habilitado, cinza desabilitado), mas a preparação do ambiente terminou rápido demais para capturar. | 0.3 |
 
 ### Studio: designer e editor (tarefa 8)

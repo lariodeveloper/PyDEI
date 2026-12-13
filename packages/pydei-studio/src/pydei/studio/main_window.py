@@ -77,11 +77,16 @@ def _menu(label: str, items: list[tuple[str, object]]) -> ft.SubmenuButton:
     )
 
 
+PREFS_TIMEOUT = 5  # seconds; the client may never answer
+
+
 async def _saved_theme(studio: Studio) -> ft.ThemeMode:
     """The theme chosen last time; System when nothing (readable) was saved."""
     try:
         studio.prefs = ft.SharedPreferences()
-        return mode_from_saved(await studio.prefs.get("pydei.theme"))
+        return mode_from_saved(
+            await asyncio.wait_for(studio.prefs.get("pydei.theme"), PREFS_TIMEOUT)
+        )
     except Exception:  # noqa: BLE001 - a broken store must not stop the Studio
         return ft.ThemeMode.SYSTEM
 

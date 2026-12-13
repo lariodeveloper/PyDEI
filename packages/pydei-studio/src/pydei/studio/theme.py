@@ -37,7 +37,7 @@ DARK = Tokens(
     accent="#f2b84b",
     on_accent="#1b2531",
     status="#2f6fb0",
-    blue="#3f86cf",
+    blue="#4d8fd3",  # the logo keeps #3f86cf; text in primary needs 4.5:1
     error="#f28b82",
 )
 
@@ -52,7 +52,7 @@ LIGHT = Tokens(
     accent="#e0a12e",
     on_accent="#1b2531",
     status="#2f6fb0",
-    blue="#2f6fb0",
+    blue="#2e6eae",
     error="#c4362c",
 )
 

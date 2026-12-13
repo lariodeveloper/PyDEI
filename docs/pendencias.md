@@ -35,6 +35,8 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Métodos órfãos | Não há como desvincular um evento pelo Inspector, e um método sem evento continua no `.py`. | 0.4 |
 | Atraso do clique simples | Com `on_double_tap` no mesmo `GestureDetector`, o Flutter espera o tempo do duplo clique antes de entregar o clique simples, então selecionar um componente ficou um pouco mais lento. | 0.3 |
 | Método inexistente no Inspector | O Inspector não avisa quando o evento aponta para um método que não existe no código. | 0.4 |
+| Seleção errada com quebras de linha raras | Depois de criar o método, o `pass` é achado com `str.splitlines()`, que também quebra em `\x0c`, `\x1c`, `\x85` e `\u2028`; um desses acima do método desloca a seleção uma linha. Trocar por `split("\n")`. | 0.3 |
+| Duplo clique antes da janela principal ficar pronta | Não faz nada e não avisa. | 0.3 |
 
 ### Studio: busca (tarefa 7)
 

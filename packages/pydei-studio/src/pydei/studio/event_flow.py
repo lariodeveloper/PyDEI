@@ -5,8 +5,9 @@ edit and the file on disk is left alone. The code is edited before the event is 
 failed edit leaves the form untouched.
 """
 
-from pydei.core import get_spec
+from pydei.core import get_spec, is_valid_method_name
 from pydei.designer import (
+    CodeEditError,
     ensure_method,
     find_method,
     plan_method,
@@ -35,8 +36,12 @@ async def open_event_method(
     """Add the method if missing, bind the event, and show the method in the editor.
 
     Raises CodeEditError or OSError before binding anything."""
+    if not is_valid_method_name(method_name):
+        raise CodeEditError(f"Invalid method name {method_name!r}")
     path = user_path(state.form_path)
     class_name = user_class_name(state.form_path.stem)
+    if editor.tabs.find(path) is not None:  # settle a change on disk (reload?) before editing
+        await editor.open(path, preview=False)
     text = await editor.text_of(path)
     if text is not None:
         insert = plan_method(text, class_name, method_name, is_async)

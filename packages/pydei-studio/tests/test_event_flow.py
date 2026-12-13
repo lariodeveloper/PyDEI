@@ -23,7 +23,9 @@ class FakeEditor:
         self.docs[uri] = text
 
     async def get_text(self, uri):
-        return self.docs.get(uri)
+        text = self.docs.get(uri)
+        await asyncio.sleep(0)  # a real round trip to the client lets other tasks run
+        return text
 
     async def insert_text(self, uri, line, text):
         lines = split_lines(self.docs[uri], keepends=True)
@@ -184,3 +186,49 @@ def test_default_event():
     assert default_event("Form") == "on_load"
     assert default_event("TextField") == "on_change"
     assert default_event("Column") is None
+
+
+@pytest.mark.parametrize("name", ["my method", "class", "1x"])
+def test_invalid_name_writes_nothing(setup, name):  # final review Critical 1
+    state, area, btn, py = setup
+    disk = py.read_bytes()
+    with pytest.raises(CodeEditError):
+        _run(state, area, btn, name)
+    assert py.read_bytes() == disk and btn.events == {}
+
+
+def test_reload_prompt_comes_before_the_insert(setup, monkeypatch):  # final review Minor 3
+    """Clean tab, file changed outside: the user is asked before the method is inserted, so
+    reloading cannot drop it after the form was bound."""
+    from pydei.studio import editor_area
+
+    async def choose(page, title, message, options):
+        return 0  # Reload
+
+    monkeypatch.setattr(editor_area, "choose", choose)
+    state, area, btn, py = setup
+    asyncio.run(area.open(py))
+    py.write_text(py.read_text(encoding="utf-8") + "# outside\n", encoding="utf-8")
+    _run(state, area, btn)
+    assert "# outside" in _doc(area, py)
+    assert "def on_button1_click(self, event):" in _doc(area, py)
+
+
+def test_two_quick_requests_insert_once(setup):  # final review Minor 2
+    from pydei.studio.window import Studio
+
+    state, area, btn, py = setup
+    asyncio.run(area.open(py))
+
+    async def both():
+        studio = Studio(state.project.root)
+        studio.state, studio.editor = state, area
+
+        async def to_front(): ...
+
+        studio.main_page = SimpleNamespace(window=SimpleNamespace(to_front=to_front))
+        args = (btn.id, "on_click", "on_button1_click", False)
+        await asyncio.gather(studio.open_event_method(*args), studio.open_event_method(*args))
+
+    asyncio.run(both())
+    assert _doc(area, py).count("def on_button1_click") == 1

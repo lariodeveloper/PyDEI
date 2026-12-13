@@ -125,7 +125,9 @@ require(['vs/editor/editor.main'], function () {
       const n = model.getLineCount();
       const pos = m.line > n ? { lineNumber: n, column: model.getLineMaxColumn(n) }
                              : { lineNumber: m.line, column: 1 };
+      model.pushStackElement();  // its own undo step: Ctrl+Z must not take the user's typing
       model.pushEditOperations([], [{ range: monaco.Range.fromPositions(pos), text: m.text }], () => null);
+      model.pushStackElement();
     }
     else if (m.type === 'reveal') {  // select a range; positions past the end are clamped
       if (current !== m.uri) show(m.uri);

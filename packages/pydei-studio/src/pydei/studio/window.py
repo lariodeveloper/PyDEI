@@ -41,6 +41,7 @@ class Studio:
         # Set by the main window: redraws Run/Stop/Restart, reloads the explorer.
         self.refresh_run_controls: Callable[[], None] = lambda: None
         self.files_changed: Callable[[], None] = lambda: None
+        self.event_lock = asyncio.Lock()  # one event flow at a time: no double insert
         self.bottom = BottomPanel(on_exit_flushed=lambda: self.refresh_run_controls())
 
     async def can_discard(self, page: ft.Page) -> bool:
@@ -91,11 +92,14 @@ class Studio:
         """Add the event's method if missing and show it in the editor (main window in front)."""
         if self.editor is None:  # the main window is still starting
             return
-        try:
-            await open_event_method(self.state, self.editor, node_id, event, method_name, is_async)
-        except (CodeEditError, OSError) as exc:
-            await show_error(self.designer_page, TEXT["error"], str(exc))
-            return
+        async with self.event_lock:
+            try:
+                await open_event_method(
+                    self.state, self.editor, node_id, event, method_name, is_async
+                )
+            except (CodeEditError, OSError) as exc:
+                await show_error(self.designer_page, TEXT["error"], str(exc))
+                return
         try:
             await self.main_page.window.to_front()
         except (RuntimeError, TimeoutError):  # the main client is gone

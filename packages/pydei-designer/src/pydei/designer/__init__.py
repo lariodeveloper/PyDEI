@@ -12,6 +12,20 @@ from .environment import (
     sync_command,
     venv_python,
 )
+from .files import (
+    Entry,
+    FileOpError,
+    check_name,
+    count_files,
+    create_file,
+    create_folder,
+    delete,
+    delete_targets,
+    form_files,
+    is_protected,
+    list_tree,
+    rename,
+)
 from .names import (
     default_handler_name,
     is_valid_form_name,
@@ -33,6 +47,18 @@ from .project import (
 )
 
 __all__ = [
+    "Entry",
+    "FileOpError",
+    "check_name",
+    "count_files",
+    "create_file",
+    "create_folder",
+    "delete",
+    "delete_targets",
+    "rename",
+    "form_files",
+    "is_protected",
+    "list_tree",
     "RUNTIME_PACKAGE",
     "SourceResult",
     "ensure_runtime_source",

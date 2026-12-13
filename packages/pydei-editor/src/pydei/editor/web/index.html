@@ -53,6 +53,7 @@ require(['vs/editor/editor.main'], function () {
     monaco.editor.setTheme(m.dark ? 'vs-dark' : 'vs');
     document.body.style.background = m.dark ? '#1e1e1e' : '#fffffe';
     ed.updateOptions({ readOnly: m.read_only, ariaLabel: m.aria_label });
+    monaco.editor.setModelLanguage(ed.getModel(), m.language || 'python');
     document.getElementById('ed').setAttribute('aria-label', m.aria_label);
     setShortcuts(m.shortcuts || []);
   }

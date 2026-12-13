@@ -41,6 +41,7 @@ class _CodeEditorState extends State<_CodeEditor> {
     return {
       "dark": c.getBool("dark", true)!,
       "read_only": c.getBool("read_only", false)!,
+      "language": c.getString("language", "python")!,
       "aria_label": c.getString("aria_label", "Code editor")!,
       "shortcuts": (c.get("shortcuts") as List?)?.map((e) => "$e").toList() ?? [],
     };
@@ -135,7 +136,7 @@ class _CodeEditorState extends State<_CodeEditor> {
 
   @override
   Widget build(BuildContext context) {
-    _syncConfig(); // dark, read_only, shortcuts and aria_label changes reach the page
+    _syncConfig(); // dark, read_only, language, shortcuts and aria_label reach the page
     return LayoutControl(
       control: widget.control,
       child: _ready

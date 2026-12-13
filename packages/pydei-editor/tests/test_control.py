@@ -1,7 +1,9 @@
 import asyncio
 import json
 
-from pydei.editor import CodeEditor
+import pytest
+
+from pydei.editor import CodeEditor, language_for
 from pydei.editor.client import MONACO_DIR, WEB_DIR
 
 
@@ -36,3 +38,29 @@ def test_set_value_posts_message(monkeypatch):
     name, arguments = calls[0]
     assert name == "post"
     assert json.loads(arguments["json"]) == {"type": "set_value", "text": "x"}
+
+
+def test_language_default_is_python():
+    assert CodeEditor().language == "python"
+
+
+@pytest.mark.parametrize(
+    "name, language",
+    [
+        ("main.py", "python"),
+        ("tool.pyw", "python"),
+        ("pyproject.toml", "ini"),
+        ("data.json", "json"),
+        ("x.pydeiform", "json"),
+        ("README.MD", "markdown"),
+        ("ci.yaml", "yaml"),
+        ("ci.yml", "yaml"),
+        ("page.html", "html"),
+        ("site.css", "css"),
+        ("app.js", "javascript"),
+        ("notes.txt", "plaintext"),
+        ("Makefile", "plaintext"),
+    ],
+)
+def test_language_for(name, language):
+    assert language_for(name) == language

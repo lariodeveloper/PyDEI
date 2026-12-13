@@ -1,0 +1,313 @@
+"""Main window: menu, toolbar, activity bar, explorer, central area and console."""
+
+import asyncio
+import time
+from pathlib import Path
+
+import flet as ft
+
+from pydei.designer import (
+    ProjectError,
+    SourceResult,
+    create_project,
+    ensure_runtime_source,
+    load_project,
+    project_name_from_folder,
+    venv_python,
+)
+from pydei.editor import CodeEditor, language_for
+
+from .dialogs import ask, ask_text, show_error, show_message
+from .environment import SyncError, UvNotFoundError, find_runtime_dir, recreate, run_sync
+from .explorer import Explorer
+from .runner import AppRunner
+from .state import StudioState
+from .strings import TEXT
+from .window import Studio
+
+
+async def _load_project(page: ft.Page, studio: Studio):
+    """Load or create the project; returns (project, env_usable), project None on failure."""
+    project_path = studio.project_path
+    try:
+        project = load_project(project_path)
+    except ProjectError as exc:
+        await show_error(page, TEXT["error"], str(exc))
+        return None, False
+    runtime_dir = find_runtime_dir()
+    env_usable = runtime_dir is not None
+    if project is None:
+        message = TEXT["create_project_prompt"].format(path=project_path)
+        if not await ask(page, TEXT["create_project_title"], message):
+            return None, False
+        if runtime_dir is None:
+            await show_error(page, TEXT["env_error_title"], TEXT["runtime_not_found"])
+            return None, False
+        try:
+            name = project_name_from_folder(project_path)
+            project = create_project(project_path, name, runtime_dir)
+        except ProjectError as exc:
+            await show_error(page, TEXT["error"], str(exc))
+            return None, False
+    elif runtime_dir is None:
+        await show_error(page, TEXT["env_error_title"], TEXT["runtime_not_found"])
+    else:
+        try:
+            if ensure_runtime_source(project.root, runtime_dir) is SourceResult.FIXED:
+                show_message(page, TEXT["source_fixed"])
+        except (ProjectError, OSError) as exc:
+            await show_error(page, TEXT["env_error_title"], str(exc))
+            env_usable = False
+    return project, env_usable
+
+
+def _menu(label: str, items: list[tuple[str, object]]) -> ft.SubmenuButton:
+    return ft.SubmenuButton(
+        content=ft.Text(label),
+        controls=[ft.MenuItemButton(content=ft.Text(text), on_click=on) for text, on in items],
+    )
+
+
+async def main(page: ft.Page, studio: Studio) -> None:
+    page.title = TEXT["app_title"]
+    page.window.maximized = True
+    studio.main_page = page
+
+    # Installed before any await: closing the window during the startup dialogs must close the
+    # whole Studio (and release the designer window, which waits for `ready`).
+    async def request_close(e: ft.Event | None = None) -> None:
+        if await studio.can_discard(page):
+            await studio.close()
+
+    async def on_window_event(e: ft.WindowEvent) -> None:
+        if e.type == ft.WindowEventType.CLOSE:
+            await request_close()
+
+    page.window.prevent_close = True
+    page.window.on_event = on_window_event
+    page.update()
+
+    try:
+        project, env_usable = await _load_project(page, studio)
+    except BaseException:
+        await studio.close()
+        raise
+    if project is None:
+        await studio.close()
+        return
+    state = studio.state = StudioState(project)
+    bottom = studio.bottom
+
+    def on_output(stream: str, line: str) -> None:
+        bottom.write("err" if stream == "stderr" else "out", line)
+
+    def on_exit(code: int | None) -> None:
+        if code is None:
+            bottom.write("info", TEXT["process_stopped"])
+        else:
+            bottom.write("info", TEXT["process_exited"].format(code=code))
+        bottom.write("exit")
+
+    # The exit marker is flushed after the run's last lines; the controls read the runner's state
+    # then, because a new run may have started since.
+    runner = studio.runner = AppRunner(project.root, venv_python(project.root), on_output, on_exit)
+    studio.ready.set()
+
+    async def on_new_form(e: ft.Event) -> None:
+        if not await studio.can_discard(page):
+            return
+        state.typing = True
+        try:
+            name = await ask_text(page, TEXT["new_form"], TEXT["new_form_prompt"])
+        finally:
+            state.typing = False
+        if name:
+            try:
+                state.new_form(name)
+            except ProjectError as exc:
+                show_message(page, str(exc))
+                return
+            studio.files_changed()
+            await studio.show_designer()
+
+    env_status = ft.Row(
+        [ft.ProgressRing(width=16, height=16), ft.Text(TEXT["preparing_env"])], visible=False
+    )
+    run_button = ft.Button(TEXT["run"], icon=ft.Icons.PLAY_ARROW, disabled=True)
+    stop_button = ft.Button(TEXT["stop"], icon=ft.Icons.STOP, disabled=True)
+    restart_button = ft.Button(TEXT["restart"], icon=ft.Icons.RESTART_ALT, disabled=True)
+    running_status = ft.Row(
+        [ft.Icon(ft.Icons.CIRCLE, color=ft.Colors.GREEN, size=12), ft.Text(TEXT["running"])],
+        visible=False,
+    )
+
+    preparing = False
+
+    def refresh_run_controls() -> None:
+        # Run stays enabled after a failed sync: clicking it syncs again (and shows the error).
+        running = runner.is_running()
+        env_status.visible = preparing
+        run_button.disabled = preparing or running or not env_usable
+        stop_button.disabled = restart_button.disabled = not running
+        running_status.visible = running
+        page.update()
+
+    studio.refresh_run_controls = refresh_run_controls
+
+    def keep_sync_process(process) -> None:
+        studio.sync_process = process
+
+    async def prepare_env() -> bool:
+        """Sync the project's .venv; True when it is ready to run the app."""
+        nonlocal preparing
+        if not env_usable or preparing:
+            return False
+        preparing = True
+        refresh_run_controls()
+        ready = False
+        sync = run_sync
+        while True:
+            bottom.write("info", TEXT["preparing_env"])
+            try:
+                await asyncio.to_thread(sync, project, on_start=keep_sync_process)
+                ready = True
+            except UvNotFoundError:
+                await show_error(page, TEXT["env_error_title"], TEXT["uv_not_found"])
+            except SyncError as exc:
+                if studio.closing:
+                    break
+                for line in exc.output.splitlines():
+                    bottom.write("err", line)
+                bottom.expand()
+                title = TEXT["env_error_title"]
+                no = TEXT["close"]
+                if await ask(page, title, TEXT["sync_failed"], yes=TEXT["recreate"], no=no):
+                    sync = recreate
+                    continue
+            break
+        studio.sync_process = None
+        preparing = False
+        refresh_run_controls()
+        return ready
+
+    async def on_run(e: ft.Event) -> None:
+        studio.save()
+        runner.stop()  # a running app locks files in .venv that uv may need to replace
+        bottom.expand()
+        bottom.write("info", TEXT["run_separator"].format(time=time.strftime("%H:%M:%S")))
+        if await prepare_env():
+            runner.start()
+            refresh_run_controls()
+
+    def on_stop(e: ft.Event) -> None:
+        runner.stop()
+        refresh_run_controls()
+
+    run_button.on_click = on_run
+    restart_button.on_click = on_run
+    stop_button.on_click = on_stop
+
+    async def on_about(e: ft.Event) -> None:
+        await show_error(page, TEXT["about"], TEXT["about_text"])
+
+    async def on_show_designer(e: ft.Event) -> None:
+        await studio.show_designer()
+
+    max_bytes = 1_048_576
+    viewer_title = ft.Text(weight=ft.FontWeight.BOLD)
+    editor = CodeEditor(read_only=True, expand=True, visible=False)
+    viewer_message = ft.Text(TEXT["no_file"], color=ft.Colors.ON_SURFACE_VARIANT)
+    center = ft.Column(
+        [viewer_title, viewer_message, editor],
+        expand=True,
+        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+    )
+
+    async def open_file(path: Path) -> None:
+        if path.suffix == ".pydeiform":
+            await studio.open_form(page, path)
+            return
+        viewer_title.value = f"{path.relative_to(project.root).as_posix()} — {TEXT['read_only']}"
+        try:
+            if path.stat().st_size > max_bytes:
+                raise ValueError("too large")
+            text = path.read_bytes().decode("utf-8").removeprefix("﻿")
+        except (OSError, ValueError):  # UnicodeDecodeError is a ValueError
+            viewer_message.value = TEXT["cannot_display"]
+            viewer_message.visible, editor.visible = True, False
+            page.update()
+            return
+        viewer_message.visible, editor.visible = False, True
+        editor.value, editor.language = text, language_for(path.name)
+        page.update()
+        await editor.set_value(text)
+
+    explorer = Explorer(studio, page, open_file)
+    studio.files_changed = explorer.refresh
+    explorer_panel = ft.Container(content=explorer.control, width=260, padding=4)
+
+    def toggle_explorer(e: ft.Event | None = None) -> None:
+        explorer_panel.visible = not explorer_panel.visible
+        page.update()
+
+    file_items: list[tuple[str, object]] = [
+        (TEXT["new_form"], on_new_form),
+        (TEXT["new_file"], lambda e: explorer.new_item(folder=False)),
+        (TEXT["new_folder"], lambda e: explorer.new_item(folder=True)),
+        (TEXT["save"], lambda e: studio.save()),
+        (TEXT["exit"], request_close),
+    ]
+    menu = ft.MenuBar(
+        controls=[
+            _menu(TEXT["menu_file"], file_items),
+            _menu(
+                TEXT["menu_run"],
+                [(TEXT["run"], on_run), (TEXT["stop"], on_stop), (TEXT["restart"], on_run)],
+            ),
+            _menu(
+                TEXT["menu_view"],
+                [
+                    (TEXT["explorer"], toggle_explorer),
+                    (TEXT["designer"], on_show_designer),
+                    (TEXT["console"], lambda e: bottom.expand()),
+                ],
+            ),
+            _menu(TEXT["menu_help"], [(TEXT["about"], on_about)]),
+        ]
+    )
+    toolbar = ft.Row([run_button, stop_button, restart_button, running_status, env_status])
+    activity_bar = ft.Container(
+        width=48,
+        content=ft.Column(
+            [
+                ft.IconButton(
+                    ft.Icons.FOLDER_OUTLINED, tooltip=TEXT["explorer"], on_click=toggle_explorer
+                )
+            ]
+        ),
+    )
+
+    page.add(
+        ft.Row([menu]),
+        toolbar,
+        ft.Row(
+            [activity_bar, explorer_panel, ft.VerticalDivider(width=1), center],
+            expand=True,
+            vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+            spacing=0,
+        ),
+        bottom.control,
+    )
+    page.title = f"{TEXT['app_title']} — {project.name}"
+
+    def on_keyboard(e: ft.KeyboardEvent) -> None:
+        if e.ctrl and e.key.upper() == "S":
+            studio.save()
+
+    page.on_keyboard_event = on_keyboard
+
+    page.update()
+
+    page.run_task(bottom.flush_loop)
+    await studio.open_form(page, project.main_form)
+    await prepare_env()

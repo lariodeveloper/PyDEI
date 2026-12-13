@@ -8,12 +8,33 @@ import flet as ft
 
 from pydei.editor.client import MONACO_DIR, WEB_DIR
 
+_LANGUAGES = {
+    ".py": "python",
+    ".pyw": "python",
+    ".toml": "ini",  # Monaco has no TOML
+    ".json": "json",
+    ".pydeiform": "json",
+    ".md": "markdown",
+    ".yaml": "yaml",
+    ".yml": "yaml",
+    ".html": "html",
+    ".css": "css",
+    ".js": "javascript",
+}
+
+
+def language_for(name: str) -> str:
+    """Monaco language id for a file name."""
+    dot = name.rfind(".")
+    return _LANGUAGES.get(name[dot:].lower(), "plaintext") if dot >= 0 else "plaintext"
+
 
 @ft.control("PydeiCodeEditor")
 class CodeEditor(ft.LayoutControl):
     """Event `data` is always a JSON string: `on_change` {"version"}, `on_shortcut` {"key"}."""
 
     value: str = ""
+    language: str = "python"
     dark: bool = True
     read_only: bool = False
     shortcuts: list[str] = field(default_factory=list)

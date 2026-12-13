@@ -39,10 +39,12 @@ async def ask(
     return await future
 
 
-async def ask_text(page: ft.Page, title: str, label: str) -> str | None:
+async def ask_text(
+    page: ft.Page, title: str, label: str, value: str = "", ok: str = TEXT["create"]
+) -> str | None:
     """Ask for a line of text; None if cancelled."""
     future: asyncio.Future[str | None] = asyncio.get_running_loop().create_future()
-    field = ft.TextField(label=label, autofocus=True)
+    field = ft.TextField(label=label, value=value, autofocus=True)
 
     def finish(value: str | None) -> None:
         page.pop_dialog()
@@ -56,7 +58,7 @@ async def ask_text(page: ft.Page, title: str, label: str) -> str | None:
             title=ft.Text(title),
             content=field,
             actions=[
-                ft.TextButton(TEXT["create"], on_click=lambda e: finish(field.value.strip())),
+                ft.TextButton(ok, on_click=lambda e: finish(field.value.strip())),
                 ft.TextButton(TEXT["cancel"], on_click=lambda e: finish(None)),
             ],
         )

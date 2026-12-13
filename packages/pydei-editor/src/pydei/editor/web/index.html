@@ -7,13 +7,14 @@
 </head><body><div id="ed" role="application" aria-label="Code editor"></div>
 <script src="https://pydei.monaco/vs/loader.js"></script>
 <script>
-// Bridge: messages are JSON text both ways. Dart -> page: init, config, set_value, request.
-// Page -> Dart: loaded, ready, change, shortcut, reply.
+// Bridge: messages are JSON text both ways. Dart -> page: init, config, focus, request and the
+// document messages (open, show, close, replace, saved, rename). Page -> Dart: loaded, ready,
+// change {uri, dirty}, shortcut, reply. One Monaco model per document, keyed by uri.
 const post = m => window.chrome.webview.postMessage(m);
 require.config({ paths: { vs: 'https://pydei.monaco/vs' } });
 require(['vs/editor/editor.main'], function () {
   const ed = monaco.editor.create(document.getElementById('ed'), {
-    value: '', language: 'python', theme: 'vs-dark', automaticLayout: true,
+    model: null, theme: 'vs-dark', automaticLayout: true,
     fontFamily: 'Consolas', fontSize: 14, accessibilitySupport: 'on', ariaLabel: 'Code editor',
     // 'on' raises the default to 500 lines, which Narrator reads out on focus.
     accessibilityPageSize: 10
@@ -52,26 +53,79 @@ require(['vs/editor/editor.main'], function () {
   function configure(m) {
     monaco.editor.setTheme(m.dark ? 'vs-dark' : 'vs');
     document.body.style.background = m.dark ? '#1e1e1e' : '#fffffe';
-    ed.updateOptions({ readOnly: m.read_only, ariaLabel: m.aria_label });
-    monaco.editor.setModelLanguage(ed.getModel(), m.language || 'python');
+    ed.updateOptions({ ariaLabel: m.aria_label });
     document.getElementById('ed').setAttribute('aria-label', m.aria_label);
     setShortcuts(m.shortcuts || []);
+  }
+
+  const docs = {};  // uri -> {model, saved, view, readOnly, dirty}
+  let current = null;  // uri shown in the editor
+  let replacing = false;  // a reload is not an edit: no change event until it is marked saved
+  const LF = monaco.editor.EndOfLinePreference.LF;
+
+  function refreshDirty(uri) {
+    const d = docs[uri];
+    const dirty = d.model.getAlternativeVersionId() !== d.saved;
+    if (dirty !== d.dirty) { d.dirty = dirty; post({ type: 'change', uri, dirty }); }
+  }
+  function markSaved(uri) {
+    const d = docs[uri];
+    d.saved = d.model.getAlternativeVersionId();
+    refreshDirty(uri);
+  }
+  function show(uri) {
+    if (current && docs[current]) docs[current].view = ed.saveViewState();
+    const d = docs[uri];
+    current = uri;
+    ed.setModel(d.model);
+    if (d.view) ed.restoreViewState(d.view);
+    ed.updateOptions({ readOnly: d.readOnly });
   }
 
   window.chrome.webview.addEventListener('message', ev => {
     const m = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
     if (m.type === 'init') {
-      configure(m); ed.setValue(m.text);
-      // Registered after the initial text, so opening a file is not reported as a change.
-      ed.onDidChangeModelContent(() => post({ type: 'change', version: ed.getModel().getVersionId() }));
+      configure(m);
+      ed.onDidChangeModelContent(() => { if (current && !replacing) refreshDirty(current); });
       post({ type: 'ready' });
     }
     else if (m.type === 'config') configure(m);
-    else if (m.type === 'set_value') ed.setValue(m.text);
     else if (m.type === 'focus') ed.focus();
+    else if (m.type === 'open') {
+      if (!docs[m.uri]) {
+        const model = monaco.editor.createModel(m.text, m.language);
+        docs[m.uri] = { model, saved: model.getAlternativeVersionId(), view: null,
+                        readOnly: !!m.read_only, dirty: false };
+      }
+      show(m.uri);
+    }
+    else if (!docs[m.uri] && !docs[m.old_uri] && m.type !== 'request') { /* closed: ignore */ }
+    else if (m.type === 'show') show(m.uri);
+    else if (m.type === 'close') {
+      docs[m.uri].model.dispose();
+      delete docs[m.uri];
+      if (current === m.uri) { current = null; ed.setModel(null); }
+    }
+    else if (m.type === 'replace') {
+      const d = docs[m.uri];
+      // pushEditOperations keeps undo; the reloaded text becomes the saved state
+      replacing = true;
+      try {
+        d.model.pushEditOperations([], [{ range: d.model.getFullModelRange(), text: m.text }], () => null);
+      } finally { replacing = false; }
+      markSaved(m.uri);
+    }
+    else if (m.type === 'saved') markSaved(m.uri);
+    else if (m.type === 'rename') {
+      const d = docs[m.old_uri];
+      delete docs[m.old_uri];
+      docs[m.new_uri] = d;
+      monaco.editor.setModelLanguage(d.model, m.language);
+      if (current === m.old_uri) current = m.new_uri;
+    }
     else if (m.type === 'request') {
       let result = null;
-      if (m.op === 'get_value') result = ed.getModel().getValue();
+      if (m.op === 'get_text' && docs[m.uri]) result = docs[m.uri].model.getValue(LF);
       post({ type: 'reply', id: m.id, result });
     }
   });

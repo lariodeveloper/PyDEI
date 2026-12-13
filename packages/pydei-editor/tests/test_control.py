@@ -22,26 +22,70 @@ def test_defaults_fill_asset_dirs():
     assert ed.aria_label == "Code editor"
 
 
-def test_get_value_invokes_request(monkeypatch):
-    ed, calls = CodeEditor(), []
-    monkeypatch.setattr(ed, "_invoke_method", _fake_invoke(calls, json.dumps("abc")))
-    assert asyncio.run(ed.get_value()) == "abc"
-    name, arguments = calls[0]
-    assert name == "request"
-    assert json.loads(arguments["json"])["op"] == "get_value"
-
-
-def test_set_value_posts_message(monkeypatch):
+def _posted(monkeypatch, call):
     ed, calls = CodeEditor(), []
     monkeypatch.setattr(ed, "_invoke_method", _fake_invoke(calls))
-    asyncio.run(ed.set_value("x"))
+    asyncio.run(call(ed))
     name, arguments = calls[0]
     assert name == "post"
-    assert json.loads(arguments["json"]) == {"type": "set_value", "text": "x"}
+    return json.loads(arguments["json"])
 
 
-def test_language_default_is_python():
-    assert CodeEditor().language == "python"
+def test_open_document(monkeypatch):
+    msg = _posted(monkeypatch, lambda ed: ed.open_document("file:///a.py", "x", "python", True))
+    assert msg == {
+        "type": "open",
+        "uri": "file:///a.py",
+        "text": "x",
+        "language": "python",
+        "read_only": True,
+    }
+
+
+def test_show_document(monkeypatch):
+    msg = _posted(monkeypatch, lambda ed: ed.show_document("file:///a.py"))
+    assert msg == {"type": "show", "uri": "file:///a.py"}
+
+
+def test_close_document(monkeypatch):
+    msg = _posted(monkeypatch, lambda ed: ed.close_document("file:///a.py"))
+    assert msg == {"type": "close", "uri": "file:///a.py"}
+
+
+def test_replace_text(monkeypatch):
+    msg = _posted(monkeypatch, lambda ed: ed.replace_text("file:///a.py", "y"))
+    assert msg == {"type": "replace", "uri": "file:///a.py", "text": "y"}
+
+
+def test_mark_saved(monkeypatch):
+    msg = _posted(monkeypatch, lambda ed: ed.mark_saved("file:///a.py"))
+    assert msg == {"type": "saved", "uri": "file:///a.py"}
+
+
+def test_rename_document(monkeypatch):
+    msg = _posted(
+        monkeypatch, lambda ed: ed.rename_document("file:///a.py", "file:///b.md", "markdown")
+    )
+    assert msg == {
+        "type": "rename",
+        "old_uri": "file:///a.py",
+        "new_uri": "file:///b.md",
+        "language": "markdown",
+    }
+
+
+def test_get_text_requests_with_uri(monkeypatch):
+    ed, calls = CodeEditor(), []
+    monkeypatch.setattr(ed, "_invoke_method", _fake_invoke(calls, json.dumps("abc")))
+    assert asyncio.run(ed.get_text("file:///a.py")) == "abc"
+    name, arguments = calls[0]
+    assert name == "request"
+    assert json.loads(arguments["json"]) == {"op": "get_text", "uri": "file:///a.py"}
+
+
+def test_no_value_api_left():
+    for name in ("value", "language", "read_only", "get_value", "set_value"):
+        assert not hasattr(CodeEditor(), name), name
 
 
 @pytest.mark.parametrize(

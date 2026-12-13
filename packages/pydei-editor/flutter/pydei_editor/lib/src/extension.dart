@@ -40,8 +40,6 @@ class _CodeEditorState extends State<_CodeEditor> {
     final c = widget.control;
     return {
       "dark": c.getBool("dark", true)!,
-      "read_only": c.getBool("read_only", false)!,
-      "language": c.getString("language", "python")!,
       "aria_label": c.getString("aria_label", "Code editor")!,
       "shortcuts": (c.get("shortcuts") as List?)?.map((e) => "$e").toList() ?? [],
     };
@@ -69,7 +67,6 @@ class _CodeEditorState extends State<_CodeEditor> {
         _wv.postWebMessage(jsonEncode({
           ...config,
           "type": "init",
-          "text": widget.control.getString("value", "")!,
         }));
         for (final queued in _queue) {
           _wv.postWebMessage(queued);
@@ -80,7 +77,8 @@ class _CodeEditorState extends State<_CodeEditor> {
       case "ready":
         widget.control.triggerEvent("ready", "{}");
       case "change":
-        widget.control.triggerEvent("change", jsonEncode({"version": msg["version"]}));
+        widget.control.triggerEvent(
+            "change", jsonEncode({"uri": msg["uri"], "dirty": msg["dirty"]}));
       case "shortcut":
         widget.control.triggerEvent("shortcut", jsonEncode({"key": msg["key"]}));
     }
@@ -136,7 +134,7 @@ class _CodeEditorState extends State<_CodeEditor> {
 
   @override
   Widget build(BuildContext context) {
-    _syncConfig(); // dark, read_only, language, shortcuts and aria_label reach the page
+    _syncConfig(); // dark, shortcuts and aria_label changes reach the page
     return LayoutControl(
       control: widget.control,
       child: _ready

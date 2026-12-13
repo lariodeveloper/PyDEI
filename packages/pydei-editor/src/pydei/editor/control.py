@@ -31,12 +31,13 @@ def language_for(name: str) -> str:
 
 @ft.control("PydeiCodeEditor")
 class CodeEditor(ft.LayoutControl):
-    """Event `data` is always a JSON string: `on_change` {"version"}, `on_shortcut` {"key"}."""
+    """One Monaco editor showing one document (model) at a time; documents are keyed by `uri`.
 
-    value: str = ""
-    language: str = "python"
+    Event `data` is always a JSON string: `on_change` {"uri", "dirty"} (sent when `dirty` flips),
+    `on_shortcut` {"key"}. Texts cross the bridge with "\n" line endings.
+    """
+
     dark: bool = True
-    read_only: bool = False
     shortcuts: list[str] = field(default_factory=list)
     aria_label: str = "Code editor"
     web_dir: str = ""
@@ -58,11 +59,33 @@ class CodeEditor(ft.LayoutControl):
         )
         return json.loads(reply) if reply else None
 
-    async def get_value(self) -> str:
-        return await self._request("get_value")
+    async def open_document(
+        self, uri: str, text: str, language: str, read_only: bool = False
+    ) -> None:
+        """Create the document and show it."""
+        message = {"uri": uri, "text": text, "language": language, "read_only": read_only}
+        await self._post({"type": "open", **message})
 
-    async def set_value(self, text: str) -> None:
-        await self._post({"type": "set_value", "text": text})
+    async def show_document(self, uri: str) -> None:
+        await self._post({"type": "show", "uri": uri})
+
+    async def close_document(self, uri: str) -> None:
+        await self._post({"type": "close", "uri": uri})
+
+    async def replace_text(self, uri: str, text: str) -> None:
+        """Replace the text (reload from disk); it becomes the saved state."""
+        await self._post({"type": "replace", "uri": uri, "text": text})
+
+    async def mark_saved(self, uri: str) -> None:
+        await self._post({"type": "saved", "uri": uri})
+
+    async def rename_document(self, old_uri: str, new_uri: str, language: str) -> None:
+        """Key the document by `new_uri`, keeping its text, undo history and view state."""
+        message = {"old_uri": old_uri, "new_uri": new_uri, "language": language}
+        await self._post({"type": "rename", **message})
+
+    async def get_text(self, uri: str) -> str:
+        return await self._request("get_text", uri=uri)
 
     async def focus(self) -> None:
         await self._invoke_method("focus")

@@ -45,8 +45,24 @@ from .project import (
     new_form_document,
     project_name_from_folder,
 )
+from .textfile import (
+    MAX_BYTES,
+    Signature,
+    TextFile,
+    TextFileError,
+    disk_signature,
+    read_text_file,
+    write_text_file,
+)
 
 __all__ = [
+    "MAX_BYTES",
+    "Signature",
+    "TextFile",
+    "TextFileError",
+    "disk_signature",
+    "read_text_file",
+    "write_text_file",
     "Entry",
     "FileOpError",
     "check_name",

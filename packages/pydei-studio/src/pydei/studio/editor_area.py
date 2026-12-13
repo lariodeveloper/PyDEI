@@ -1,0 +1,274 @@
+"""Tabbed code editor of the main window (spec 2026-12-13-tabbed-editor).
+
+One Monaco editor shows one document per tab; the tab rules live in `tabs.py` and the file
+reading and writing in `pydei.designer.textfile`.
+"""
+
+import json
+from pathlib import Path
+
+import flet as ft
+
+from pydei.designer import (
+    TextFileError,
+    disk_signature,
+    form_files,
+    read_text_file,
+    write_text_file,
+)
+from pydei.editor import CodeEditor, language_for
+
+from .dialogs import choose, show_message
+from .strings import TEXT
+from .tabs import Tab, TabSet
+
+_ACTIVE = ft.Colors.with_opacity(0.15, ft.Colors.BLUE_400)
+
+
+def _is_dark(page: ft.Page) -> bool:
+    if page.theme_mode == ft.ThemeMode.DARK:
+        return True
+    if page.theme_mode == ft.ThemeMode.LIGHT:
+        return False
+    return page.platform_brightness == ft.Brightness.DARK
+
+
+def _generated(path: Path) -> bool:
+    return path.name.endswith("_ui.py") and bool(form_files(path))
+
+
+class EditorArea:
+    def __init__(self, page: ft.Page) -> None:
+        self.page = page
+        self.tabs = TabSet()
+        self._checking = False  # a disk check is asking something: don't start another
+        self.editor = CodeEditor(
+            expand=True,
+            dark=_is_dark(page),
+            shortcuts=["ctrl+s", "ctrl+w"],
+            on_change=self._on_change,
+            on_shortcut=self._on_shortcut,
+        )
+        self._bar = ft.Row(scroll=ft.ScrollMode.AUTO, spacing=0)
+        self._empty = ft.Text(TEXT["no_file"], color=ft.Colors.ON_SURFACE_VARIANT)
+        self.control = ft.Column(
+            [self._empty, self._bar, self.editor],
+            expand=True,
+            spacing=0,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
+        self._redraw()
+
+    # Drawing
+
+    def _chip(self, tab: Tab) -> ft.Control:
+        name = tab.path.name + (TEXT["deleted_suffix"] if tab.deleted else "")
+        if tab.read_only:
+            name += f" — {TEXT['read_only']}"
+        parts: list[ft.Control] = [ft.Text(name, italic=tab.preview, no_wrap=True)]
+        if tab.dirty:
+            parts.append(ft.Text("●"))
+        parts.append(
+            ft.IconButton(
+                ft.Icons.CLOSE,
+                icon_size=14,
+                tooltip=TEXT["close_tab"],
+                on_click=lambda e: self.close(tab),
+            )
+        )
+        return ft.GestureDetector(
+            content=ft.Container(
+                content=ft.Row(parts, spacing=4, tight=True),
+                padding=ft.Padding.only(left=10, right=2),
+                bgcolor=_ACTIVE if tab is self.tabs.active else None,
+                border=ft.Border.only(right=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
+            ),
+            on_tap=lambda e: self.activate(tab),
+            on_double_tap=lambda e: self._pin(tab),
+        )
+
+    def _redraw(self) -> None:
+        self._bar.controls = [self._chip(t) for t in self.tabs.tabs]
+        self._empty.visible = not self.tabs.tabs
+        try:
+            self.control.update()
+        except RuntimeError:  # not on the page yet
+            pass
+
+    def _pin(self, tab: Tab) -> None:
+        self.tabs.pin(tab.path)
+        self._redraw()
+
+    # Events from the editor
+
+    def _tab_of(self, uri: str) -> Tab | None:
+        return next((t for t in self.tabs.tabs if t.path.as_uri() == uri), None)
+
+    def _on_change(self, e: ft.Event) -> None:
+        data = json.loads(e.data)
+        tab = self._tab_of(data["uri"])
+        if tab is not None:
+            self.tabs.set_dirty(tab.path, data["dirty"])
+            self._redraw()
+
+    async def _on_shortcut(self, e: ft.Event) -> None:
+        key = json.loads(e.data)["key"]
+        if key == "ctrl+s":
+            await self.save()
+        elif key == "ctrl+w" and self.tabs.active is not None:
+            await self.close(self.tabs.active)
+
+    # Opening and switching
+
+    async def open(self, path: Path, preview: bool = True) -> None:
+        tab = self.tabs.find(path)
+        if tab is not None:
+            self.tabs.open(path, preview)
+            await self.editor.show_document(tab.path.as_uri())
+            self._redraw()
+            await self._check(tab)
+            return
+        try:
+            file = read_text_file(path)
+        except (TextFileError, OSError) as exc:
+            show_message(self.page, str(exc))
+            return
+        tab, replaced = self.tabs.open(path, preview)
+        tab.bom, tab.eol, tab.signature = file.bom, file.eol, file.signature
+        tab.read_only = _generated(path)
+        if replaced is not None:
+            await self.editor.close_document(replaced.path.as_uri())
+        language = language_for(path.name)
+        await self.editor.open_document(path.as_uri(), file.text, language, tab.read_only)
+        self._redraw()
+
+    async def activate(self, tab: Tab) -> None:
+        if tab not in self.tabs.tabs:
+            return
+        self.tabs.active = tab
+        await self.editor.show_document(tab.path.as_uri())
+        self._redraw()
+        await self._check(tab)
+
+    # Saving and closing
+
+    async def save(self, tab: Tab | None = None) -> bool:
+        """Save a tab (the active one by default). False when cancelled or failed."""
+        tab = tab or self.tabs.active
+        if tab is None or tab.read_only or not (tab.dirty or tab.deleted):
+            return True
+        on_disk = disk_signature(tab.path)
+        if not tab.deleted and on_disk is not None and on_disk != tab.signature:
+            options = [TEXT["overwrite"], TEXT["reload"], TEXT["cancel"]]
+            message = TEXT["overwrite_prompt"].format(name=tab.path.name)
+            choice = await choose(self.page, TEXT["changed_on_disk_title"], message, options)
+            if choice == 1:
+                await self._reload(tab)
+                return True
+            if choice != 0:
+                return False
+        uri = tab.path.as_uri()
+        text = await self.editor.get_text(uri)
+        try:
+            tab.signature = write_text_file(tab.path, text, tab.bom, tab.eol)
+        except OSError as exc:
+            show_message(self.page, str(exc))
+            return False
+        # ponytail: keys typed between get_text and mark_saved count as saved; a version check
+        # in the bridge would close that window if it ever matters.
+        await self.editor.mark_saved(uri)
+        tab.dirty = tab.deleted = False
+        self._redraw()
+        return True
+
+    async def save_all(self) -> bool:
+        # a clean tab of a file deleted outside is not recreated; only an explicit Save does
+        for tab in [t for t in self.tabs.tabs if t.dirty]:
+            if not await self.save(tab):
+                return False
+        return True
+
+    async def close(self, tab: Tab) -> bool:
+        """Close a tab, asking first when it has changes. False when cancelled."""
+        if tab not in self.tabs.tabs:
+            return True
+        if tab.dirty:
+            options = [TEXT["save"], TEXT["dont_save"], TEXT["cancel"]]
+            message = TEXT["save_changes"].format(name=tab.path.name)
+            choice = await choose(self.page, TEXT["save_changes_title"], message, options)
+            if choice == 0:
+                if not await self.save(tab):
+                    return False
+            elif choice != 1:
+                return False
+        active = self.tabs.close(tab.path)
+        await self.editor.close_document(tab.path.as_uri())
+        if active is not None:
+            await self.editor.show_document(active.path.as_uri())
+        self._redraw()
+        return True
+
+    def dirty_names(self) -> list[str]:
+        return [t.path.name for t in self.tabs.dirty_tabs()]
+
+    # Changes made outside the Studio
+
+    async def check_disk(self) -> None:
+        for tab in list(self.tabs.tabs):
+            await self._check(tab)
+
+    async def _check(self, tab: Tab) -> None:
+        if self._checking:
+            return
+        on_disk = disk_signature(tab.path)
+        if on_disk == tab.signature or (on_disk is not None and on_disk == tab.unreadable):
+            return
+        if on_disk is None:
+            tab.deleted = True
+            self._redraw()
+            return
+        tab.deleted = False
+        if not tab.dirty:
+            await self._reload(tab)
+            return
+        self._checking = True
+        try:
+            options = [TEXT["reload"], TEXT["keep_mine"]]
+            message = TEXT["changed_on_disk"].format(name=tab.path.name)
+            choice = await choose(self.page, TEXT["changed_on_disk_title"], message, options)
+        finally:
+            self._checking = False
+        if choice == 0:
+            await self._reload(tab)
+        else:
+            tab.signature = on_disk  # keep mine: don't ask again for this change
+        self._redraw()
+
+    async def _reload(self, tab: Tab) -> None:
+        try:
+            file = read_text_file(tab.path)
+        except (TextFileError, OSError) as exc:
+            # keep the old signature, so saving over this change still asks
+            tab.unreadable = disk_signature(tab.path)
+            show_message(self.page, str(exc))
+            return
+        tab.bom, tab.eol, tab.signature = file.bom, file.eol, file.signature
+        await self.editor.replace_text(tab.path.as_uri(), file.text)
+        tab.dirty = False
+        self._redraw()
+
+    # Explorer operations
+
+    async def renamed(self, old: Path, new: Path) -> None:
+        for before, after in self.tabs.rename(old, new):
+            await self.editor.rename_document(
+                before.as_uri(), after.as_uri(), language_for(after.name)
+            )
+        self._redraw()
+
+    async def deleted(self, paths: list[Path]) -> None:
+        for tab in self.tabs.remove(paths):
+            await self.editor.close_document(tab.path.as_uri())
+        if self.tabs.active is not None:
+            await self.editor.show_document(self.tabs.active.path.as_uri())
+        self._redraw()

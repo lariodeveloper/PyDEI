@@ -15,7 +15,7 @@ from pydei.editor.client import (
     read_pin,
     workspace_root,
 )
-from pydei.editor.control import CodeEditor
+from pydei.editor.control import CodeEditor, language_for
 
 SAMPLE = 'def greet(name: str) -> str:\n    return f"Hello, {name}!"\n\n\nprint(greet("PyDEI"))\n'
 BUILD_HINT = "Run: uv run python scripts/build_client.py"
@@ -40,7 +40,10 @@ def main() -> int:
         print(f"Monaco editor files missing. {BUILD_HINT}", file=sys.stderr)
         return 1
     os.environ["FLET_VIEW_PATH"] = str(client)
-    text, error = load(sys.argv[1] if len(sys.argv) > 1 else None)
+    file = sys.argv[1] if len(sys.argv) > 1 else None
+    text, error = load(file)
+    uri = Path(file).resolve().as_uri() if file else "file:///sample.py"
+    language = language_for(file or "sample.py")
 
     def app(page: ft.Page) -> None:
         page.title = "PyDEI editor demo"
@@ -50,14 +53,27 @@ def main() -> int:
             status.value = f"{json.loads(e.data)['key']} received"
             status.update()
 
-        editor = CodeEditor(value=text, shortcuts=["ctrl+s"], on_shortcut=on_shortcut, expand=True)
+        def on_change(e: ft.Event) -> None:
+            status.value = f"dirty: {json.loads(e.data)['dirty']}"
+            status.update()
+
+        async def on_ready(e: ft.Event) -> None:
+            await editor.open_document(uri, text.replace("\r\n", "\n"), language)
+
+        editor = CodeEditor(
+            shortcuts=["ctrl+s"],
+            on_shortcut=on_shortcut,
+            on_change=on_change,
+            on_ready=on_ready,
+            expand=True,
+        )
 
         def toggle_theme(_: ft.Event) -> None:
             editor.dark = not editor.dark
             editor.update()
 
         async def read_back(_: ft.Event) -> None:
-            value = await editor.get_value()
+            value = await editor.get_text(uri)
             status.value = f"{len(value)} characters, CRLF: {'\r\n' in value}"
             status.update()
 

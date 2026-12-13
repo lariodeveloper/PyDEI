@@ -21,12 +21,28 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Só o `.gitignore` da raiz é lido | Arquivos `.gitignore` em subpastas e as regras globais do Git são ignorados. | Quando fizer falta |
 | Explorer sem menu no clique direito | O Flet 1.1.4 não abre um `PopupMenuButton` pelo código; as ações ficam no botão "⋯" de cada linha. | 0.4 |
 | Arrastar arquivos no Explorer para mover | Fora do escopo da tarefa 5. | 0.4 |
-| Visualizador mostra o texto antigo depois de renomear ou apagar o arquivo aberto | Até a tarefa 6, a área central é um visualizador somente leitura e não acompanha as operações do Explorer. | 0.2, tarefa 6 |
 | Dois clientes Flutter abertos | Cada janela é um processo `flet.exe`, com a memória correspondente. Medir na aceitação da 0.2. | 0.2, tarefa 15 |
 | Designer aparece vazio durante a abertura | Enquanto a janela principal carrega o projeto (e mostra diálogos como "Create project?"), a janela do designer fica aberta e vazia. Escondê-la no começo não funcionou: o cliente Flet ignorou o `visible = True` depois, para uma janela escondida antes de aparecer pela primeira vez. Esconder e mostrar depois de aberta funciona. | 0.4 |
 | Explorer relê o projeto inteiro a cada clique | `refresh()` chama `list_tree` em todo clique de pasta ou arquivo, inclusive nas pastas fechadas. Rápido em projetos pequenos; cachear a árvore ou listar só pastas abertas quando pesar. | Quando pesar |
 | Apagar um form pela metade deixa o form aberto | Se o `send2trash` falhar depois do primeiro dos três arquivos, o form continua aberto no designer, e salvar recria os arquivos apagados. | 0.4 |
 | Renomear formulários | Continua bloqueado no Explorer ("Renaming forms comes in 0.4"). Ver a pendência da 0.1. | 0.4 |
+
+### Studio: editor com abas (tarefa 6)
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Quebras de linha misturadas viram uma só | Um arquivo com LF e CRLF misturados é salvo todo em CRLF depois de editado. Arquivo salvo sem edição não é regravado. | Quando fizer falta |
+| `uri` interno do Monaco não muda ao renomear | Renomear troca a chave do documento na ponte, mas o *model* continua com o `uri` antigo. O language server (tarefa 9) precisa do caminho novo. | 0.2, tarefa 9 |
+| Só UTF-8 e até 1 MB | Arquivos maiores ou em outra codificação não abrem (mensagem de erro). | Quando fizer falta |
+| Abas não são lembradas entre sessões | O Studio abre sem abas. | 0.4 |
+| Apagar no Explorer descarta edições da aba sem avisar | A confirmação de apagar só avisa das alterações do form; a aba do arquivo apagado fecha mesmo com alterações. | 0.4 |
+| Aba fica "(deleted)" quando o arquivo volta com a mesma data | Restaurar da Lixeira mantém o `mtime`; a assinatura bate e a marca não sai. | 0.4 |
+| `get_text` sem resposta | Se a ponte devolver `null` (documento desconhecido) ou estourar o tempo, salvar levanta uma exceção em vez de mostrar uma mensagem. | 0.4 |
+| Prévia substituída antes do evento de alteração | Digitar na aba de prévia e abrir outro arquivo em poucos milissegundos, antes de o `change` chegar, descarta o que foi digitado. | 0.4 |
+| Tema do editor lido uma vez | Com o tema do sistema, trocar o tema do Windows com o Studio aberto não muda o Monaco. | Com o seletor de tema |
+| Mensagem "cannot display" sem uso | O Studio mostra o texto do `TextFileError` ("x is larger than 1 MB"); `TEXT["cannot_display"]` ficou sem uso. | 0.4 |
+| Clique na aba espera o duplo clique | O `GestureDetector` com `on_double_tap` atrasa o `on_tap` em cerca de 300 ms. | 0.4 |
+| "Reload" no aviso de salvar conta como salvo | Se o Reload falhar, o Run continua. O usuário já escolheu descartar as edições. | Sem prazo |
 
 ## Versão 0.1 (protótipo)
 
@@ -41,7 +57,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 | Inspector perde o foco depois de cada edição | O Inspector é reconstruído a cada mudança no estado. Depois de aplicar um valor, o usuário precisa clicar de novo no próximo campo. | 0.4 |
 | Studio nem sempre abre maximizado | O `page.window.maximized = True` às vezes não tem efeito na primeira abertura. | 0.4 |
 | Paleta sem rolagem | Uma coluna com rolagem em volta dos `Draggable` impedia o arrasto de começar, então a paleta ficou sem rolagem. Ela vai transbordar quando houver mais componentes. | 0.4 |
-| Alterações não salvas: só "descartar?" | O diálogo pergunta Sim/Não para descartar. Falta a opção Salvar/Descartar/Cancelar das IDEs comuns. | 0.2 |
 | Formulário não pode ser renomeado pelo Studio | O nome do formulário é o nome do arquivo, e o campo fica desabilitado no Inspector. Renomear exige renomear os três arquivos e a classe do usuário. | 0.4 |
 
 ### Studio: eventos e execução

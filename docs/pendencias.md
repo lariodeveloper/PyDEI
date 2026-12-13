@@ -27,6 +27,15 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Apagar um form pela metade deixa o form aberto | Se o `send2trash` falhar depois do primeiro dos três arquivos, o form continua aberto no designer, e salvar recria os arquivos apagados. | 0.4 |
 | Renomear formulários | Continua bloqueado no Explorer ("Renaming forms comes in 0.4"). Ver a pendência da 0.1. | 0.4 |
 
+### Studio: designer e editor (tarefa 8)
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Renomear o método junto com o componente | Renomear um componente ou trocar o nome do handler não renomeia o método no `.py`; o form passa a apontar para o nome novo e o método antigo fica. | 0.4 |
+| Métodos órfãos | Não há como desvincular um evento pelo Inspector, e um método sem evento continua no `.py`. | 0.4 |
+| Atraso do clique simples | Com `on_double_tap` no mesmo `GestureDetector`, o Flutter espera o tempo do duplo clique antes de entregar o clique simples, então selecionar um componente ficou um pouco mais lento. | 0.3 |
+| Método inexistente no Inspector | O Inspector não avisa quando o evento aponta para um método que não existe no código. | 0.4 |
+
 ### Studio: busca (tarefa 7)
 
 | Pendência | Detalhe | Quando |
@@ -78,7 +87,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Ligação do evento é gravada mesmo se a edição do `.py` falhar | Se `ensure_method` falhar (classe não encontrada, corpo em uma linha só, arquivo que não é UTF-8), o `.pydeiform` fica apontando para um método inexistente. O usuário vê uma mensagem de erro, e o runtime só emite um aviso. O comportamento segue o teste do plano (`test_create_event_handler_keeps_binding_when_code_edit_fails`), mas vale rever. | 0.2 |
 | Stop encerra o app sem fechamento gracioso | O Stop encerra a árvore de processos (`taskkill /T /F`). O app não recebe nenhum aviso para terminar o que estava fazendo. | 0.3 |
 
 ### Runtime

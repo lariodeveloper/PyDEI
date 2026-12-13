@@ -12,6 +12,19 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 |---|---|---|
 | Apps sem várias janelas | O Flet não abre uma segunda janela a partir do Python. Um app PyDEI não consegue, hoje, abrir dois formulários em janelas separadas. O caminho do Studio (vários `ft.run_async` no mesmo processo) é candidato; a decisão está em aberto nos requisitos (§23.2). | Quando o runtime ganhar navegação entre formulários |
 
+### Studio: janelas e Explorer (tarefa 5)
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Posição e tamanho das janelas não são lembrados | A principal abre maximizada e o designer com o tamanho padrão, a cada sessão. | 0.4 |
+| Explorer não vê mudanças feitas fora do Studio | A árvore é recarregada depois das operações do Studio e pelo botão Refresh. Vigiar o disco fica para depois; a tarefa 6 detecta mudanças no arquivo aberto. | 0.4 |
+| Só o `.gitignore` da raiz é lido | Arquivos `.gitignore` em subpastas e as regras globais do Git são ignorados. | Quando fizer falta |
+| Explorer sem menu no clique direito | O Flet 1.1.4 não abre um `PopupMenuButton` pelo código; as ações ficam no botão "⋯" de cada linha. | 0.4 |
+| Arrastar arquivos no Explorer para mover | Fora do escopo da tarefa 5. | 0.4 |
+| Visualizador mostra o texto antigo depois de renomear ou apagar o arquivo aberto | Até a tarefa 6, a área central é um visualizador somente leitura e não acompanha as operações do Explorer. | 0.2, tarefa 6 |
+| Dois clientes Flutter abertos | Cada janela é um processo `flet.exe`, com a memória correspondente. Medir na aceitação da 0.2. | 0.2, tarefa 15 |
+| Renomear formulários | Continua bloqueado no Explorer ("Renaming forms comes in 0.4"). Ver a pendência da 0.1. | 0.4 |
+
 ## Versão 0.1 (protótipo)
 
 Itens encontrados durante a implementação e a aceitação da versão 0.1 (relatório em `desenvolvimento/aceitacao-0.1.md`).

@@ -45,6 +45,7 @@ from .project import (
     new_form_document,
     project_name_from_folder,
 )
+from .search import MAX_RESULTS, Match, SearchError, compile_query, search_project
 from .textfile import (
     MAX_BYTES,
     Signature,
@@ -56,6 +57,11 @@ from .textfile import (
 )
 
 __all__ = [
+    "MAX_RESULTS",
+    "Match",
+    "SearchError",
+    "compile_query",
+    "search_project",
     "MAX_BYTES",
     "Signature",
     "TextFile",

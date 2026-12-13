@@ -79,3 +79,16 @@ def test_save_all_does_not_recreate_clean_deleted_tab(tmp_path):
 
     assert asyncio.run(flow()) is True
     assert not path.exists()
+
+
+def test_form_file_opens_read_only(tmp_path):
+    """Review (task 7) Important 1: a search hit in a .pydeiform must not open it for editing."""
+    path = tmp_path / "main.pydeiform"
+    path.write_text("{}\n", encoding="utf-8", newline="\n")
+
+    async def flow():
+        area, _ = _area()
+        await area.open(path)
+        return area.tabs.active.read_only
+
+    assert asyncio.run(flow()) is True

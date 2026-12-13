@@ -7,6 +7,7 @@ from pathlib import Path
 import flet as ft
 
 from pydei.designer import (
+    Match,
     ProjectError,
     SourceResult,
     create_project,
@@ -21,6 +22,7 @@ from .editor_area import EditorArea
 from .environment import SyncError, UvNotFoundError, find_runtime_dir, recreate, run_sync
 from .explorer import Explorer
 from .runner import AppRunner
+from .search_panel import SearchPanel
 from .state import StudioState
 from .strings import TEXT
 from .window import Studio
@@ -217,8 +219,24 @@ async def main(page: ft.Page, studio: Studio) -> None:
     async def on_show_designer(e: ft.Event) -> None:
         await studio.show_designer()
 
-    editor = studio.editor = EditorArea(page)
+    async def find_in_files(e: ft.Event | None = None) -> None:
+        await show_panel(search, keep=True)
+        await search.focus()
+
+    editor = studio.editor = EditorArea(page, find_in_files)
     center = editor.control
+
+    async def open_match(match: Match) -> None:
+        await editor.open(match.path)
+        if editor.tabs.find(match.path) is not None:  # opened (open shows why it didn't)
+            uri = match.path.as_uri()
+            await editor.editor.reveal(uri, match.line, match.column, match.length)
+
+    search = SearchPanel(project.root, open_match)
+
+    async def run_action(action_id: str) -> None:
+        if editor.tabs.active is not None:
+            await editor.editor.run_action(action_id)
 
     async def open_file(path: Path) -> None:
         if path.suffix == ".pydeiform":
@@ -228,11 +246,22 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     explorer = Explorer(studio, page, open_file, editor.renamed, editor.deleted)
     studio.files_changed = explorer.refresh
-    explorer_panel = ft.Container(content=explorer.control, width=260, padding=4)
+    side_panel = ft.Container(content=explorer.control, width=260, padding=4)
 
-    def toggle_explorer(e: ft.Event | None = None) -> None:
-        explorer_panel.visible = not explorer_panel.visible
+    async def show_panel(panel, keep: bool = False) -> None:
+        """Show the Explorer or the search panel; the visible one's icon hides the side bar."""
+        if side_panel.visible and side_panel.content is panel.control and not keep:
+            side_panel.visible = False
+        else:
+            side_panel.content = panel.control
+            side_panel.visible = True
         page.update()
+
+    async def toggle_explorer(e: ft.Event | None = None) -> None:
+        await show_panel(explorer)
+
+    async def toggle_search(e: ft.Event | None = None) -> None:
+        await show_panel(search)
 
     async def save_all(e: ft.Event | None = None) -> None:
         studio.save()
@@ -249,6 +278,14 @@ async def main(page: ft.Page, studio: Studio) -> None:
     menu = ft.MenuBar(
         controls=[
             _menu(TEXT["menu_file"], file_items),
+            _menu(
+                TEXT["menu_edit"],
+                [
+                    (TEXT["find"], lambda e: run_action("actions.find")),
+                    (TEXT["replace"], lambda e: run_action("editor.action.startFindReplaceAction")),
+                    (TEXT["find_in_files"], find_in_files),
+                ],
+            ),
             _menu(
                 TEXT["menu_run"],
                 [(TEXT["run"], on_run), (TEXT["stop"], on_stop), (TEXT["restart"], on_run)],
@@ -271,7 +308,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
             [
                 ft.IconButton(
                     ft.Icons.FOLDER_OUTLINED, tooltip=TEXT["explorer"], on_click=toggle_explorer
-                )
+                ),
+                ft.IconButton(ft.Icons.SEARCH, tooltip=TEXT["search"], on_click=toggle_search),
             ]
         ),
     )
@@ -280,7 +318,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
         ft.Row([menu]),
         toolbar,
         ft.Row(
-            [activity_bar, explorer_panel, ft.VerticalDivider(width=1), center],
+            [activity_bar, side_panel, ft.VerticalDivider(width=1), center],
             expand=True,
             vertical_alignment=ft.CrossAxisAlignment.STRETCH,
             spacing=0,
@@ -291,7 +329,9 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     async def on_keyboard(e: ft.KeyboardEvent) -> None:
         # With the focus in Monaco these keys reach the editor's shortcuts instead.
-        if e.ctrl and e.key.upper() == "S":
+        if e.ctrl and e.shift and e.key.upper() == "F":
+            await find_in_files()
+        elif e.ctrl and e.key.upper() == "S":
             await editor.save()
         elif e.ctrl and e.key.upper() == "W" and editor.tabs.active is not None:
             await editor.close(editor.tabs.active)

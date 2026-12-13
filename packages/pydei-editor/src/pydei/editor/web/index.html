@@ -99,6 +99,10 @@ require(['vs/editor/editor.main'], function () {
       }
       show(m.uri);
     }
+    else if (m.type === 'action') {  // a Monaco action on the active document; unknown: ignored
+      const action = current ? ed.getAction(m.id) : null;
+      if (action) { ed.focus(); action.run(); }
+    }
     else if (!docs[m.uri] && !docs[m.old_uri] && m.type !== 'request') { /* closed: ignore */ }
     else if (m.type === 'show') show(m.uri);
     else if (m.type === 'close') {
@@ -116,6 +120,16 @@ require(['vs/editor/editor.main'], function () {
       markSaved(m.uri);
     }
     else if (m.type === 'saved') markSaved(m.uri);
+    else if (m.type === 'reveal') {  // select a range; positions past the end are clamped
+      if (current !== m.uri) show(m.uri);
+      const model = docs[m.uri].model;
+      const start = model.validatePosition({ lineNumber: m.line, column: m.column });
+      const end = model.validatePosition({ lineNumber: m.line, column: m.column + m.length });
+      const range = monaco.Range.fromPositions(start, end);
+      ed.setSelection(range);
+      ed.revealRangeInCenter(range);
+      ed.focus();
+    }
     else if (m.type === 'rename') {
       const d = docs[m.old_uri];
       delete docs[m.old_uri];

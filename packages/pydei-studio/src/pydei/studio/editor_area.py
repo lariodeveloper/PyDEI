@@ -22,16 +22,9 @@ from pydei.editor import CodeEditor, language_for
 from .dialogs import choose, show_message
 from .strings import TEXT
 from .tabs import Tab, TabSet
+from .theme import is_dark
 
 _ACTIVE = ft.Colors.with_opacity(0.15, ft.Colors.BLUE_400)
-
-
-def _is_dark(page: ft.Page) -> bool:
-    if page.theme_mode == ft.ThemeMode.DARK:
-        return True
-    if page.theme_mode == ft.ThemeMode.LIGHT:
-        return False
-    return page.platform_brightness == ft.Brightness.DARK
 
 
 def _generated(path: Path) -> bool:
@@ -48,7 +41,7 @@ class EditorArea:
         self._checking = False  # a disk check is asking something: don't start another
         self.editor = CodeEditor(
             expand=True,
-            dark=_is_dark(page),
+            dark=is_dark(page),
             shortcuts=["ctrl+s", "ctrl+w", "ctrl+shift+f"],
             on_change=self._on_change,
             on_shortcut=self._on_shortcut,

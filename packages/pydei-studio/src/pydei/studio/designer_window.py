@@ -4,27 +4,28 @@ import flet as ft
 
 from pydei.designer import OperationError
 
+from .assets import LOGO_ICO
 from .design_area import build_design_area, build_palette
 from .dialogs import show_message
 from .inspector import build_inspector
 from .strings import TEXT
+from .theme import apply_theme
 from .tree import build_tree
 from .window import Studio
 
 
 def panel(title: str, content: ft.Control, **kwargs) -> ft.Container:
+    header = ft.Text(title, size=12, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE_VARIANT)
     return ft.Container(
-        content=ft.Column(
-            [ft.Text(title, weight=ft.FontWeight.BOLD), content], expand=True, spacing=4
-        ),
-        padding=8,
-        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-        **kwargs,
+        content=ft.Column([header, content], expand=True, spacing=6), padding=8, **kwargs
     )
 
 
 async def main(page: ft.Page, studio: Studio) -> None:
     page.title = TEXT["designer_title"]
+    page.window.icon = str(LOGO_ICO)
+    page.bgcolor = ft.Colors.SURFACE
+    apply_theme(page, studio.theme_mode)
     studio.designer_page = page  # close() destroys it even before it has a layout
 
     def on_window_event(e: ft.WindowEvent) -> None:
@@ -41,10 +42,19 @@ async def main(page: ft.Page, studio: Studio) -> None:
     if studio.failed:
         return  # Studio.close() destroys this window
     state = studio.state
+    apply_theme(page, studio.theme_mode)  # the main window has read the saved choice by now
 
     no_form = ft.Text(TEXT["no_form"], color=ft.Colors.ON_SURFACE_VARIANT)
+    # The form keeps the runtime's default look, whatever the Studio theme (as in Delphi).
+    surface = ft.Container(
+        build_design_area(state, studio.open_event_method),
+        theme=ft.Theme(),
+        theme_mode=ft.ThemeMode.SYSTEM,
+        bgcolor=ft.Colors.SURFACE,
+        expand=True,
+    )
     design = ft.Column(
-        [no_form, build_design_area(state, studio.open_event_method)],
+        [no_form, surface],
         expand=True,
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )
@@ -55,17 +65,22 @@ async def main(page: ft.Page, studio: Studio) -> None:
                 ft.Column(
                     [
                         panel(TEXT["palette"], build_palette(state), expand=True),
+                        ft.Divider(height=1),
                         panel(TEXT["tree"], build_tree(state), expand=True),
                     ],
                     width=220,
+                    spacing=0,
                 ),
+                ft.VerticalDivider(width=1),
                 panel(TEXT["design_area"], design, expand=True),
+                ft.VerticalDivider(width=1),
                 panel(
                     TEXT["inspector"], build_inspector(state, studio.open_event_method), width=300
                 ),
             ],
             expand=True,
             vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+            spacing=0,
         )
     )
 

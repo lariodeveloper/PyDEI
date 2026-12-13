@@ -19,7 +19,7 @@ from .dialogs import ask, ask_text, show_message
 from .strings import TEXT
 from .window import Studio
 
-_SELECTED = ft.Colors.with_opacity(0.3, ft.Colors.BLUE_400)
+_SELECTED = ft.Colors.SECONDARY_CONTAINER
 
 
 class Explorer:

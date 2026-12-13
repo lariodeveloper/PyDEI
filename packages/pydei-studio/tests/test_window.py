@@ -31,3 +31,43 @@ def test_close_before_ready_releases_the_designer():
         return studio.ready.is_set(), studio.failed
 
     assert asyncio.run(scenario()) == (True, True)
+
+
+def test_set_theme_restyles_both_windows_and_saves():
+    import flet as ft
+
+    from pydei.studio.theme import DARK
+
+    saved = {}
+
+    class Prefs:
+        async def set(self, key, value):
+            saved[key] = value
+            return True
+
+    def page():
+        p = SimpleNamespace(theme=None, dark_theme=None, theme_mode=None, updates=0)
+        p.update = lambda: setattr(p, "updates", p.updates + 1)
+        return p
+
+    studio = Studio(Path("."))
+    studio.main_page, studio.designer_page = page(), page()
+    studio.editor = SimpleNamespace(editor=SimpleNamespace(dark=False))
+    studio.prefs = Prefs()
+    asyncio.run(studio.set_theme(ft.ThemeMode.DARK))
+    assert studio.theme_mode == ft.ThemeMode.DARK
+    for p in (studio.main_page, studio.designer_page):
+        assert p.theme_mode == ft.ThemeMode.DARK and p.updates == 1
+        assert p.dark_theme.color_scheme.surface == DARK.canvas
+    assert studio.editor.editor.dark is True
+    assert saved == {"pydei.theme": "dark"}
+
+
+def test_set_theme_survives_missing_designer_and_prefs():
+    import flet as ft
+
+    studio = Studio(Path("."))
+    studio.main_page = SimpleNamespace(theme=None, dark_theme=None, theme_mode=None)
+    studio.main_page.update = lambda: None
+    asyncio.run(studio.set_theme(ft.ThemeMode.LIGHT))
+    assert studio.main_page.theme_mode == ft.ThemeMode.LIGHT

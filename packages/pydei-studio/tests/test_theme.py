@@ -1,8 +1,12 @@
+import dataclasses
+import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import flet as ft
 import pytest
 
+from pydei.studio import theme
 from pydei.studio.theme import DARK, LIGHT, apply_theme, build_theme, contrast, mode_from_saved
 
 PAIRS = [
@@ -51,3 +55,17 @@ def test_apply_theme_sets_both():
     assert page.theme.color_scheme.surface == LIGHT.canvas
     assert page.dark_theme.color_scheme.surface == DARK.canvas
     assert page.theme_mode == ft.ThemeMode.DARK
+
+
+ROLES = {f.name.upper() for f in dataclasses.fields(ft.ColorScheme)} | {"TRANSPARENT"}
+STUDIO = Path(theme.__file__).parent
+
+
+def test_no_literal_colours_outside_theme():
+    for path in STUDIO.glob("*.py"):
+        if path.name == "theme.py":
+            continue
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(r'"#[0-9a-fA-F]{6}"', text), path.name
+        for name in re.findall(r"ft\.Colors\.([A-Z0-9_]+)", text):
+            assert name in ROLES, f"{path.name}: ft.Colors.{name}"

@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>PyDEI editor</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://pydei.monaco 'unsafe-inline' 'unsafe-eval' blob: data:">
-<style>html,body,#ed{margin:0;height:100%;overflow:hidden;background:#1e1e1e}</style>
+<style>html,body,#ed{margin:0;height:100%;overflow:hidden;background:#1b2531}</style>
 <link rel="stylesheet" href="https://pydei.monaco/vs/editor/editor.main.css">
 </head><body><div id="ed" role="application" aria-label="Code editor"></div>
 <script src="https://pydei.monaco/vs/loader.js"></script>
@@ -13,9 +13,31 @@
 const post = m => window.chrome.webview.postMessage(m);
 require.config({ paths: { vs: 'https://pydei.monaco/vs' } });
 require(['vs/editor/editor.main'], function () {
+  // Studio themes: the token colours of pydei.studio.theme (spec 2026-12-13-visual-identity).
+  // Light keywords use a darker gold (#9a6400): the accent itself is unreadable on white.
+  const THEMES = {
+    'pydei-dark': { base: 'vs-dark', keyword: 'f2b84b', comment: '7f8fa1', editor: '#1b2531',
+      text: '#dbe3ec', muted: '#7f8fa1', selection: '#26405a', line: '#17202b',
+      chrome: '#121a23', border: '#22303e', cursor: '#f2b84b' },
+    'pydei-light': { base: 'vs', keyword: '9a6400', comment: '6b7a8c', editor: '#ffffff',
+      text: '#1b2531', muted: '#6b7a8c', selection: '#d6e4f3', line: '#f5f7fa',
+      chrome: '#e9eef4', border: '#dde3ea', cursor: '#2f6fb0' }
+  };
+  for (const [name, t] of Object.entries(THEMES)) {
+    monaco.editor.defineTheme(name, { base: t.base, inherit: true,
+      rules: [{ token: 'keyword', foreground: t.keyword },
+              { token: 'comment', foreground: t.comment, fontStyle: 'italic' }],
+      colors: { 'editor.background': t.editor, 'editor.foreground': t.text,
+        'editorGutter.background': t.editor, 'editorLineNumber.foreground': t.muted,
+        'editorLineNumber.activeForeground': t.text, 'editor.selectionBackground': t.selection,
+        'editor.lineHighlightBackground': t.line, 'editor.lineHighlightBorder': t.line,
+        'editorCursor.foreground': t.cursor, 'editorWidget.background': t.chrome,
+        'editorWidget.border': t.border, 'input.background': t.editor,
+        'scrollbarSlider.background': t.border + 'cc' } });
+  }
   const ed = monaco.editor.create(document.getElementById('ed'), {
-    model: null, theme: 'vs-dark', automaticLayout: true,
-    fontFamily: 'Consolas', fontSize: 14, accessibilitySupport: 'on', ariaLabel: 'Code editor',
+    model: null, theme: 'pydei-dark', automaticLayout: true,
+    fontFamily: "'Cascadia Code', Consolas, monospace", fontSize: 14, accessibilitySupport: 'on', ariaLabel: 'Code editor',
     // 'on' raises the default to 500 lines, which Narrator reads out on focus.
     accessibilityPageSize: 10
   });
@@ -51,8 +73,9 @@ require(['vs/editor/editor.main'], function () {
     }
   }
   function configure(m) {
-    monaco.editor.setTheme(m.dark ? 'vs-dark' : 'vs');
-    document.body.style.background = m.dark ? '#1e1e1e' : '#fffffe';
+    const theme = m.dark ? 'pydei-dark' : 'pydei-light';
+    monaco.editor.setTheme(theme);
+    document.body.style.background = THEMES[theme].editor;
     ed.updateOptions({ ariaLabel: m.aria_label });
     document.getElementById('ed').setAttribute('aria-label', m.aria_label);
     setShortcuts(m.shortcuts || []);

@@ -24,8 +24,6 @@ from .strings import TEXT
 from .tabs import Tab, TabSet
 from .theme import is_dark
 
-_ACTIVE = ft.Colors.with_opacity(0.15, ft.Colors.BLUE_400)
-
 
 def _generated(path: Path) -> bool:
     return path.name.endswith("_ui.py") and bool(form_files(path))
@@ -47,9 +45,10 @@ class EditorArea:
             on_shortcut=self._on_shortcut,
         )
         self._bar = ft.Row(scroll=ft.ScrollMode.AUTO, spacing=0)
+        bar = ft.Container(self._bar, bgcolor=ft.Colors.SURFACE)
         self._empty = ft.Text(TEXT["no_file"], color=ft.Colors.ON_SURFACE_VARIANT)
         self.control = ft.Column(
-            [self._empty, self._bar, self.editor],
+            [self._empty, bar, self.editor],
             expand=True,
             spacing=0,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -59,6 +58,7 @@ class EditorArea:
     # Drawing
 
     def _chip(self, tab: Tab) -> ft.Control:
+        active = tab is self.tabs.active
         name = tab.path.name + (TEXT["deleted_suffix"] if tab.deleted else "")
         if tab.read_only:
             name += f" — {TEXT['read_only']}"
@@ -77,8 +77,11 @@ class EditorArea:
             content=ft.Container(
                 content=ft.Row(parts, spacing=4, tight=True),
                 padding=ft.Padding.only(left=10, right=2),
-                bgcolor=_ACTIVE if tab is self.tabs.active else None,
-                border=ft.Border.only(right=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
+                bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST if active else None,
+                border=ft.Border.only(
+                    top=ft.BorderSide(2, ft.Colors.SECONDARY if active else ft.Colors.TRANSPARENT),
+                    right=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT),
+                ),
             ),
             on_tap=lambda e: self.activate(tab),
             on_double_tap=lambda e: self._pin(tab),

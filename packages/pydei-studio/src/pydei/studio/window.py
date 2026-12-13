@@ -20,6 +20,7 @@ from .event_flow import open_event_method
 from .runner import AppRunner, kill_tree
 from .state import StudioState
 from .strings import TEXT
+from .theme import MODES, apply_theme, is_dark
 
 
 class Studio:
@@ -42,6 +43,9 @@ class Studio:
         self.refresh_run_controls: Callable[[], None] = lambda: None
         self.files_changed: Callable[[], None] = lambda: None
         self.event_lock = asyncio.Lock()  # one event flow at a time: no double insert
+        self.theme_mode = ft.ThemeMode.SYSTEM  # read from the preferences by the main window
+        self.prefs: ft.SharedPreferences | None = None
+        self.on_theme: Callable[[], None] = lambda: None  # set by the main window: swaps the logo
         self.bottom = BottomPanel(on_exit_flushed=lambda: self.refresh_run_controls())
 
     async def can_discard(self, page: ft.Page) -> bool:
@@ -104,6 +108,25 @@ class Studio:
             await self.main_page.window.to_front()
         except (RuntimeError, TimeoutError):  # the main client is gone
             pass
+
+    async def set_theme(self, mode: ft.ThemeMode) -> None:
+        """Restyle both windows and the code editor, and remember the choice."""
+        self.theme_mode = mode
+        for page in (self.main_page, self.designer_page):
+            if page is not None:
+                apply_theme(page, mode)
+        if self.editor is not None:
+            self.editor.editor.dark = is_dark(self.main_page)
+        self.on_theme()
+        for page in (self.main_page, self.designer_page):
+            if page is not None:
+                page.update()
+        if self.prefs is not None:
+            key = next(k for k, m in MODES.items() if m == mode)
+            try:
+                await self.prefs.set("pydei.theme", key)
+            except (RuntimeError, TimeoutError):  # not saved: the choice still applies now
+                pass
 
     async def show_designer(self) -> None:
         if not self.designer_built:  # still starting: it shows up by itself

@@ -17,6 +17,7 @@ from pydei.designer import (
     venv_python,
 )
 
+from .assets import LOGO_ICO, icon_path, logo_path
 from .dialogs import ask, ask_text, show_error, show_message
 from .editor_area import EditorArea
 from .environment import SyncError, UvNotFoundError, find_runtime_dir, recreate, run_sync
@@ -25,6 +26,7 @@ from .runner import AppRunner
 from .search_panel import SearchPanel
 from .state import StudioState
 from .strings import TEXT
+from .theme import MODES, apply_theme, is_dark, mode_from_saved
 from .window import Studio
 
 
@@ -66,14 +68,53 @@ async def _load_project(page: ft.Page, studio: Studio):
 def _menu(label: str, items: list[tuple[str, object]]) -> ft.SubmenuButton:
     return ft.SubmenuButton(
         content=ft.Text(label),
-        controls=[ft.MenuItemButton(content=ft.Text(text), on_click=on) for text, on in items],
+        controls=[
+            item
+            if isinstance(item, ft.Control)
+            else ft.MenuItemButton(content=ft.Text(item), on_click=on)
+            for item, on in items
+        ],
     )
+
+
+async def _saved_theme(studio: Studio) -> ft.ThemeMode:
+    """The theme chosen last time; System when nothing (readable) was saved."""
+    try:
+        studio.prefs = ft.SharedPreferences()
+        return mode_from_saved(await studio.prefs.get("pydei.theme"))
+    except Exception:  # noqa: BLE001 - a broken store must not stop the Studio
+        return ft.ThemeMode.SYSTEM
+
+
+class _ActivityButton:
+    """An activity-bar icon; the active one is bright, with a gold bar on its left edge."""
+
+    def __init__(self, name: str, tooltip: str, on_click) -> None:
+        self.image = ft.Image(src=str(icon_path(name)), width=24, height=24)
+        self.control = ft.Container(
+            content=self.image,
+            width=48,
+            height=44,
+            alignment=ft.Alignment.CENTER,
+            tooltip=tooltip,
+            on_click=on_click,
+        )
+        self.set_active(False)
+
+    def set_active(self, active: bool) -> None:
+        self.image.color = ft.Colors.ON_SURFACE if active else ft.Colors.ON_SURFACE_VARIANT
+        edge = ft.Colors.SECONDARY if active else ft.Colors.TRANSPARENT
+        self.control.border = ft.Border.only(left=ft.BorderSide(2, edge))
 
 
 async def main(page: ft.Page, studio: Studio) -> None:
     page.title = TEXT["app_title"]
     page.window.maximized = True
+    page.window.icon = str(LOGO_ICO)
+    page.bgcolor = ft.Colors.SURFACE
+    page.padding = 0
     studio.main_page = page
+    apply_theme(page, studio.theme_mode)
 
     # Installed before any await: closing the window during the startup dialogs must close the
     # whole Studio (and release the designer window, which waits for `ready`).
@@ -89,6 +130,9 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     page.window.prevent_close = True
     page.window.on_event = on_window_event
+    page.update()
+    studio.theme_mode = await _saved_theme(studio)  # before `ready`: the designer reads it
+    apply_theme(page, studio.theme_mode)
     page.update()
 
     try:
@@ -137,11 +181,26 @@ async def main(page: ft.Page, studio: Studio) -> None:
     env_status = ft.Row(
         [ft.ProgressRing(width=16, height=16), ft.Text(TEXT["preparing_env"])], visible=False
     )
-    run_button = ft.Button(TEXT["run"], icon=ft.Icons.PLAY_ARROW, disabled=True)
-    stop_button = ft.Button(TEXT["stop"], icon=ft.Icons.STOP, disabled=True)
-    restart_button = ft.Button(TEXT["restart"], icon=ft.Icons.RESTART_ALT, disabled=True)
+    run_button = ft.FilledButton(
+        TEXT["run"],
+        icon=ft.Icons.PLAY_ARROW,
+        disabled=True,
+        style=ft.ButtonStyle(
+            bgcolor=ft.Colors.SECONDARY,
+            color=ft.Colors.ON_SECONDARY,
+            icon_color=ft.Colors.ON_SECONDARY,
+            shape=ft.RoundedRectangleBorder(radius=4),
+        ),
+    )
+    stop_button = ft.TextButton(TEXT["stop"], icon=ft.Icons.STOP, disabled=True)
+    restart_button = ft.TextButton(TEXT["restart"], icon=ft.Icons.RESTART_ALT, disabled=True)
+    status_text = ft.TextStyle(color=ft.Colors.ON_TERTIARY, size=12)
     running_status = ft.Row(
-        [ft.Icon(ft.Icons.CIRCLE, color=ft.Colors.GREEN, size=12), ft.Text(TEXT["running"])],
+        [
+            ft.Icon(ft.Icons.CIRCLE, color=ft.Colors.SECONDARY, size=10),
+            ft.Text(TEXT["running"], style=status_text),
+        ],
+        spacing=4,
         visible=False,
     )
 
@@ -214,7 +273,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
     stop_button.on_click = on_stop
 
     async def on_about(e: ft.Event) -> None:
-        await show_error(page, TEXT["about"], TEXT["about_text"])
+        logo = ft.Image(src=str(logo_path(is_dark(page))), width=48, height=48)
+        await show_error(page, TEXT["about"], TEXT["about_text"], icon=logo)
 
     async def on_show_designer(e: ft.Event) -> None:
         await studio.show_designer()
@@ -246,7 +306,9 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     explorer = Explorer(studio, page, open_file, editor.renamed, editor.deleted)
     studio.files_changed = explorer.refresh
-    side_panel = ft.Container(content=explorer.control, width=260, padding=4)
+    side_panel = ft.Container(
+        content=explorer.control, width=260, padding=4, bgcolor=ft.Colors.SURFACE_CONTAINER_LOW
+    )
 
     async def show_panel(panel, keep: bool = False) -> None:
         """Show the Explorer or the search panel; the visible one's icon hides the side bar."""
@@ -255,6 +317,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
         else:
             side_panel.content = panel.control
             side_panel.visible = True
+        explorer_button.set_active(side_panel.visible and side_panel.content is explorer.control)
+        search_button.set_active(side_panel.visible and side_panel.content is search.control)
         page.update()
 
     async def toggle_explorer(e: ft.Event | None = None) -> None:
@@ -266,6 +330,20 @@ async def main(page: ft.Page, studio: Studio) -> None:
     async def save_all(e: ft.Event | None = None) -> None:
         studio.save()
         await editor.save_all()
+
+    async def choose_theme(name: str) -> None:
+        await studio.set_theme(MODES[name])
+
+    theme_menu = ft.SubmenuButton(
+        content=ft.Text(TEXT["theme"]),
+        controls=[
+            ft.MenuItemButton(
+                content=ft.Text(TEXT[f"theme_{name}"]),
+                on_click=lambda e, name=name: choose_theme(name),
+            )
+            for name in ("dark", "light", "system")
+        ],
+    )
 
     file_items: list[tuple[str, object]] = [
         (TEXT["new_form"], on_new_form),
@@ -296,34 +374,72 @@ async def main(page: ft.Page, studio: Studio) -> None:
                     (TEXT["explorer"], toggle_explorer),
                     (TEXT["designer"], on_show_designer),
                     (TEXT["console"], lambda e: bottom.expand()),
+                    (theme_menu, None),
                 ],
             ),
             _menu(TEXT["menu_help"], [(TEXT["about"], on_about)]),
-        ]
+        ],
+        style=ft.MenuStyle(bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, elevation=0),
     )
-    toolbar = ft.Row([run_button, stop_button, restart_button, running_status, env_status])
+    logo = ft.Image(src=str(logo_path(is_dark(page))), width=16, height=16)
+
+    def swap_logo() -> None:
+        logo.src = str(logo_path(is_dark(page)))
+
+    studio.on_theme = swap_logo
+    title_bar = ft.Container(
+        ft.Row(
+            [logo, ft.Text("PyDEI", weight=ft.FontWeight.W_600), menu],
+            spacing=8,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+        padding=ft.Padding.only(left=12),
+        border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
+    )
+    toolbar = ft.Container(
+        ft.Row([run_button, stop_button, restart_button, env_status], spacing=4),
+        padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+        border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
+    )
+    explorer_button = _ActivityButton("explorer", TEXT["explorer"], toggle_explorer)
+    search_button = _ActivityButton("search", TEXT["search"], toggle_search)
+    designer_button = _ActivityButton("designer", TEXT["designer"], on_show_designer)
+    explorer_button.set_active(True)
     activity_bar = ft.Container(
         width=48,
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
         content=ft.Column(
-            [
-                ft.IconButton(
-                    ft.Icons.FOLDER_OUTLINED, tooltip=TEXT["explorer"], on_click=toggle_explorer
-                ),
-                ft.IconButton(ft.Icons.SEARCH, tooltip=TEXT["search"], on_click=toggle_search),
-            ]
+            [explorer_button.control, search_button.control, designer_button.control], spacing=0
         ),
+    )
+    status_bar = ft.Container(
+        ft.Row(
+            [ft.Text(project.name, style=status_text), running_status],
+            spacing=16,
+        ),
+        height=22,
+        bgcolor=ft.Colors.TERTIARY,
+        padding=ft.Padding.symmetric(horizontal=10),
     )
 
     page.add(
-        ft.Row([menu]),
-        toolbar,
-        ft.Row(
-            [activity_bar, side_panel, ft.VerticalDivider(width=1), center],
+        ft.Column(
+            [
+                title_bar,
+                toolbar,
+                ft.Row(
+                    [activity_bar, side_panel, ft.VerticalDivider(width=1), center],
+                    expand=True,
+                    vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+                    spacing=0,
+                ),
+                bottom.control,
+                status_bar,
+            ],
             expand=True,
-            vertical_alignment=ft.CrossAxisAlignment.STRETCH,
             spacing=0,
-        ),
-        bottom.control,
+        )
     )
     page.title = f"{TEXT['app_title']} — {project.name}"
 

@@ -12,9 +12,9 @@ from .state import StudioState
 from .strings import TEXT
 
 _GROUP = "component"
-_SELECTED = ft.Colors.BLUE_400
+_SELECTED = ft.Colors.PRIMARY
 _SLOT = 16  # thickness of a drop slot
-_SLOT_ACTIVE = ft.Colors.with_opacity(0.6, ft.Colors.BLUE_400)
+_SLOT_ACTIVE = ft.Colors.with_opacity(0.6, ft.Colors.PRIMARY)
 
 
 def _feedback(text: str) -> ft.Control:

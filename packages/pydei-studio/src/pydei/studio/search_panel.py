@@ -20,9 +20,7 @@ _PAUSE = 0.3  # seconds of no typing before searching
 
 def _option(icon: ft.IconData, tooltip: str, on_toggle: Callable[[], None]) -> ft.IconButton:
     button = ft.IconButton(icon, icon_size=16, tooltip=tooltip, selected=False)
-    button.style = ft.ButtonStyle(
-        bgcolor={ft.ControlState.SELECTED: ft.Colors.with_opacity(0.2, ft.Colors.BLUE_400)}
-    )
+    button.style = ft.ButtonStyle(bgcolor={ft.ControlState.SELECTED: ft.Colors.SECONDARY_CONTAINER})
 
     def toggle(e: ft.Event) -> None:
         button.selected = not button.selected

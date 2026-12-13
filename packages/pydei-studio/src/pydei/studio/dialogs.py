@@ -89,7 +89,9 @@ async def ask_text(
     return await future
 
 
-async def show_error(page: ft.Page, title: str, message: str) -> None:
+async def show_error(
+    page: ft.Page, title: str, message: str, icon: ft.Control | None = None
+) -> None:
     future: asyncio.Future[None] = asyncio.get_running_loop().create_future()
 
     def close(e: ft.Event) -> None:
@@ -100,6 +102,7 @@ async def show_error(page: ft.Page, title: str, message: str) -> None:
     page.show_dialog(
         ft.AlertDialog(
             modal=True,
+            icon=icon,
             title=ft.Text(title),
             content=ft.Text(message, selectable=True),
             actions=[ft.TextButton(TEXT["ok"], on_click=close)],

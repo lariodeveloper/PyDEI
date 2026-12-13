@@ -16,7 +16,7 @@ def build_tree(state: StudioState) -> ft.Control:
         row = ft.Container(
             content=ft.Text(f"{node.name} : {node.type}"),
             padding=ft.Padding.only(left=4 + 16 * level, top=2, bottom=2),
-            bgcolor=ft.Colors.with_opacity(0.3, ft.Colors.BLUE_400) if selected else None,
+            bgcolor=ft.Colors.SECONDARY_CONTAINER if selected else None,
             on_click=lambda e, node_id=node.id: state.select(node_id),
         )
         return [row] + [c for child in node.children for c in line(child, level + 1)]

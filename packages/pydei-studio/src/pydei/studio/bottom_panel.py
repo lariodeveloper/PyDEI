@@ -9,6 +9,7 @@ from collections.abc import Callable
 import flet as ft
 
 from .strings import TEXT
+from .theme import CODE_FONT
 
 _HEIGHT = 200
 _FLUSH_SECONDS = 0.1
@@ -23,7 +24,7 @@ def _block(kind: str) -> ft.Text:
         "err": {"color": ft.Colors.ERROR},
         "info": {"color": ft.Colors.ON_SURFACE_VARIANT, "italic": True},
     }.get(kind, {})
-    return ft.Text("", font_family="Consolas", size=12, **style)
+    return ft.Text("", font_family=CODE_FONT, size=12, **style)
 
 
 class BottomPanel:
@@ -61,7 +62,8 @@ class BottomPanel:
         self.control = ft.Container(
             content=ft.Tabs(length=1, content=ft.Column([header, self._view], spacing=0)),
             height=_HEIGHT,
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            bgcolor=ft.Colors.SURFACE,
+            border=ft.Border.only(top=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
         )
         self._open = True
 

@@ -45,12 +45,19 @@ async def main(page: ft.Page, studio: Studio) -> None:
     apply_theme(page, studio.theme_mode)  # the main window has read the saved choice by now
 
     no_form = ft.Text(TEXT["no_form"], color=ft.Colors.ON_SURFACE_VARIANT)
-    # The form keeps the runtime's default look, whatever the Studio theme (as in Delphi).
+    # The form keeps the runtime's default look, whatever the Studio theme (as in Delphi). The
+    # Card is a Material: it resets the default text style, which a theme alone leaves alone.
     surface = ft.Container(
-        build_design_area(state, studio.open_event_method),
+        ft.Card(
+            build_design_area(state, studio.open_event_method),
+            bgcolor=ft.Colors.SURFACE,
+            elevation=0,
+            margin=0,
+            shape=ft.RoundedRectangleBorder(radius=0),
+            expand=True,
+        ),
         theme=ft.Theme(),
         theme_mode=ft.ThemeMode.SYSTEM,
-        bgcolor=ft.Colors.SURFACE,
         expand=True,
     )
     design = ft.Column(

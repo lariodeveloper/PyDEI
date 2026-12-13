@@ -186,9 +186,18 @@ async def main(page: ft.Page, studio: Studio) -> None:
         icon=ft.Icons.PLAY_ARROW,
         disabled=True,
         style=ft.ButtonStyle(
-            bgcolor=ft.Colors.SECONDARY,
-            color=ft.Colors.ON_SECONDARY,
-            icon_color=ft.Colors.ON_SECONDARY,
+            bgcolor={
+                ft.ControlState.DISABLED: ft.Colors.with_opacity(0.12, ft.Colors.ON_SURFACE),
+                ft.ControlState.DEFAULT: ft.Colors.SECONDARY,
+            },
+            color={
+                ft.ControlState.DISABLED: ft.Colors.ON_SURFACE_VARIANT,
+                ft.ControlState.DEFAULT: ft.Colors.ON_SECONDARY,
+            },
+            icon_color={
+                ft.ControlState.DISABLED: ft.Colors.ON_SURFACE_VARIANT,
+                ft.ControlState.DEFAULT: ft.Colors.ON_SECONDARY,
+            },
             shape=ft.RoundedRectangleBorder(radius=4),
         ),
     )

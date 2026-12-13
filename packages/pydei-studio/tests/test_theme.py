@@ -40,6 +40,9 @@ def test_build_theme_maps_tokens():
     assert theme.color_scheme.secondary == DARK.accent
     assert theme.color_scheme.surface_container_lowest == DARK.editor
     assert theme.font_family == "Segoe UI"
+    # menus and dialogs draw on these: unset, they fall back to Material grey
+    assert theme.color_scheme.surface_container == DARK.chrome
+    assert theme.color_scheme.surface_container_high == DARK.editor
 
 
 def test_mode_from_saved():

@@ -118,3 +118,8 @@ def test_reveal_posts(monkeypatch):
 def test_run_action_posts(monkeypatch):
     sent = _posted(monkeypatch, lambda ed: ed.run_action("actions.find"))
     assert sent == {"type": "action", "id": "actions.find"}
+
+
+def test_insert_text_posts(monkeypatch):
+    sent = _posted(monkeypatch, lambda ed: ed.insert_text("file:///a.py", 4, "x\n"))
+    assert sent == {"type": "insert", "uri": "file:///a.py", "line": 4, "text": "x\n"}

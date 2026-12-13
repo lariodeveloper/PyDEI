@@ -79,6 +79,11 @@ class CodeEditor(ft.LayoutControl):
     async def mark_saved(self, uri: str) -> None:
         await self._post({"type": "saved", "uri": uri})
 
+    async def insert_text(self, uri: str, line: int, text: str) -> None:
+        """Insert `text` at the start of 1-based `line` (past the last line: at the end) as an
+        edit: it can be undone and leaves the document changed."""
+        await self._post({"type": "insert", "uri": uri, "line": line, "text": text})
+
     async def reveal(self, uri: str, line: int, column: int, length: int) -> None:
         """Show the document and select `length` UTF-16 units from line/column (1-based)."""
         message = {"uri": uri, "line": line, "column": column, "length": length}

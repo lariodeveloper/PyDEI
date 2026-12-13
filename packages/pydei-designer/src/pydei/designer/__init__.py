@@ -1,7 +1,7 @@
 """PyDEI Designer: design-time logic with no user interface."""
 
 from . import ops
-from .code import CodeEditError, ensure_method
+from .code import CodeEditError, MethodInsert, ensure_method, find_method, plan_method
 from .codegen import generate_ui_module, ui_path, user_path, write_ui_module
 from .environment import (
     RUNTIME_PACKAGE,
@@ -89,6 +89,9 @@ __all__ = [
     "sync_command",
     "venv_python",
     "CodeEditError",
+    "MethodInsert",
+    "find_method",
+    "plan_method",
     "OperationError",
     "Project",
     "ProjectError",

@@ -3,10 +3,11 @@
 import flet as ft
 
 from pydei.core import REGISTRY, Node, get_spec
-from pydei.designer import OperationError, ops
+from pydei.designer import OperationError, default_handler_name, ops
 from pydei.runtime.renderer import build_control
 
 from .dialogs import show_message
+from .event_flow import default_event
 from .state import StudioState
 from .strings import TEXT
 
@@ -47,9 +48,17 @@ def build_palette(state: StudioState) -> ft.Control:
     return ft.Column(items, spacing=2)
 
 
-def build_design_area(state: StudioState) -> ft.Control:
-    """Rebuilt from `state.doc` whenever the state notifies its listeners."""
+def build_design_area(state: StudioState, on_event_method) -> ft.Control:
+    """Rebuilt from `state.doc` whenever the state notifies its listeners. A double click opens
+    the component's default event method: `on_event_method(node_id, event, name, is_async)`."""
     host = ft.Column(expand=True)
+
+    async def open_default_event(node: Node) -> None:
+        state.select(node.id)
+        event = default_event(node.type)
+        if event is not None:
+            name = node.events.get(event) or default_handler_name(node.name, event)
+            await on_event_method(node.id, event, name, False)
 
     def slot(parent: Node, index: int, horizontal: bool, empty: bool) -> ft.Control:
         box = ft.Container(
@@ -111,6 +120,7 @@ def build_design_area(state: StudioState) -> ft.Control:
             border_color = ft.Colors.TRANSPARENT
         framed = ft.GestureDetector(
             on_tap=lambda e, node_id=node.id: state.select(node_id),
+            on_double_tap=lambda e, node=node: open_default_event(node),
             content=ft.Container(
                 content=control,
                 border=ft.Border.all(2 if selected else 1, border_color),

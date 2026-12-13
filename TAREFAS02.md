@@ -38,7 +38,8 @@ git push origin main develop --tags
 | 5 | Explorador de arquivos do projeto | §3.1 ("gerenciar arquivos") | 1 | Concluída |
 | 6 | Editor com abas | RF-015 | 4.1, 5 | Concluída |
 | 7 | Busca e substituição | RF-015 | 6 | Concluída |
-| 8 | Integração entre designer e editor | RF-013, RF-014, §12 | 6 | Pendente |
+| 8 | Integração entre designer e editor | RF-013, RF-014, §12 | 6 | Concluída |
+| 8.1 | Identidade visual do Studio | §8 (Studio), RNF de usabilidade | 8 | Pendente |
 | 9 | Cliente do language server | RF-016, RNF-014 | 2, 6 | Pendente |
 | 10 | Diagnósticos | RF-016, RNF-005 | 9 | Pendente |
 | 11 | Autocomplete | RF-016, RNF-004 | 6, 9 | Pendente |
@@ -236,6 +237,23 @@ Algumas tarefas podem andar em paralelo quando não dependem uma da outra: por e
 - O `ensure_method` passa a trabalhar sobre texto em memória, além de arquivo?
 
 **Pronto quando:** criar um evento abre o método no editor, e nenhuma combinação de edições pelo designer e pelo editor perde código. Isso precisa de testes para os casos de conflito.
+
+## 8.1. Identidade visual do Studio
+
+**Objetivo:** deixar o Studio com aparência de IDE profissional, usando IDEs consolidadas como referência (sem copiar nenhuma).
+
+**Escopo:**
+- Pesquisar a aparência de IDEs consolidadas (layout, densidade, cores, barra de atividades, abas, painéis).
+- Tema do Studio (claro e escuro) com `frontend-design`: cores, tipografia, espaçamentos, barra de atividades, abas, painéis e diálogos das duas janelas.
+- Ícones próprios para a barra lateral (Explorer, Search e os que vierem) e uma logo do PyDEI (janela, sobre, instalador mais tarde).
+- Licença compatível de qualquer fonte ou recurso usado.
+
+**Perguntas para o brainstorming:**
+- Que IDEs servem de referência, e o que de cada uma?
+- Os ícones são SVG desenhados à mão, ou uma família aberta (Lucide, Codicons) adaptada?
+- A logo segue alguma ideia (Python, Delphi, RAD)?
+
+**Pronto quando:** as duas janelas usam o tema novo, a barra lateral usa os ícones próprios e a logo aparece na janela e no "About".
 
 ## 9. Cliente do language server
 

@@ -1,6 +1,6 @@
 import pytest
 
-from pydei.designer import CodeEditError, FileOpError, create_form, create_project, ops
+from pydei.designer import FileOpError, create_form, create_project, ops
 from pydei.studio.environment import find_runtime_dir
 from pydei.studio.state import StudioState
 
@@ -43,30 +43,14 @@ def test_select_notifies(state):
     assert calls == [state.doc.form.id]
 
 
-def test_create_event_handler(state):
+def test_bind_event_saves_once(state):
     col = state.doc.form.children[0]
     btn = state.apply(ops.add_component, "Button", col.id, 0)
-    name = state.create_event_handler(btn.id, "on_click", is_async=True)
-    assert name == "on_button1_click"
-    assert not state.dirty
-    code = state.form_path.with_name("main_window.py").read_text(encoding="utf-8")
-    assert "async def on_button1_click(self, event):" in code
-
-
-def test_create_event_handler_with_custom_name(state):
-    col = state.doc.form.children[0]
-    btn = state.apply(ops.add_component, "Button", col.id, 0)
-    assert state.create_event_handler(btn.id, "on_click", False, "save_clicked") == "save_clicked"
-
-
-def test_create_event_handler_keeps_binding_when_code_edit_fails(state):
-    col = state.doc.form.children[0]
-    btn = state.apply(ops.add_component, "Button", col.id, 0)
-    state.form_path.with_name("main_window.py").unlink()  # Review focus 5
-    with pytest.raises(CodeEditError):
-        state.create_event_handler(btn.id, "on_click", is_async=False)
+    state.bind_event(btn.id, "on_click", "on_button1_click")
     assert btn.events == {"on_click": "on_button1_click"} and not state.dirty
-    assert not state.form_path.with_name("main_window.py").exists()
+    state.apply(ops.rename_component, btn.id, "ok_button")
+    state.bind_event(btn.id, "on_click", "on_button1_click")  # unchanged: no save
+    assert state.dirty
 
 
 def test_new_form(state):

@@ -5,9 +5,8 @@ import asyncio
 import flet as ft
 
 from pydei.core import Node, PropSpec, get_spec
-from pydei.designer import CodeEditError, OperationError, default_handler_name, ops
+from pydei.designer import OperationError, default_handler_name, ops
 
-from .dialogs import show_error
 from .state import StudioState
 from .strings import TEXT
 
@@ -49,7 +48,8 @@ async def ask_event_method(page: ft.Page, suggested: str) -> tuple[str, bool] | 
     return await future
 
 
-def build_inspector(state: StudioState) -> ft.Control:
+def build_inspector(state: StudioState, on_event_method) -> ft.Control:
+    """`on_event_method(node_id, event, method_name, is_async)` opens the event's method."""
     host = ft.Column(expand=True)
 
     def text_editor(node: Node, label: str, value: str, apply) -> ft.TextField:
@@ -116,13 +116,17 @@ def build_inspector(state: StudioState) -> ft.Control:
                     answer = await ask_event_method(e.page, default_handler_name(node.name, event))
                 finally:
                     state.typing = False
-                if not answer or not answer[0]:
-                    return
-                try:
-                    state.create_event_handler(node.id, event, answer[1], answer[0])
-                except (OperationError, CodeEditError) as exc:
-                    await show_error(e.page, TEXT["error"], str(exc))
+                if answer and answer[0]:
+                    await on_event_method(node.id, event, answer[0], answer[1])
 
+            async def open_method(e: ft.Event, event: str = event) -> None:
+                await on_event_method(node.id, event, node.events[event], False)
+
+            bound = event in node.events
+            button = ft.Button(
+                TEXT["open"] if bound else TEXT["create"],
+                on_click=open_method if bound else create,
+            )
             rows.append(
                 ft.Row(
                     [
@@ -134,7 +138,7 @@ def build_inspector(state: StudioState) -> ft.Control:
                             spacing=0,
                             expand=True,
                         ),
-                        ft.Button(TEXT["create"], on_click=create),
+                        button,
                     ]
                 )
             )

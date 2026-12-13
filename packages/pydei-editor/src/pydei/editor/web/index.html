@@ -8,7 +8,7 @@
 <script src="https://pydei.monaco/vs/loader.js"></script>
 <script>
 // Bridge: messages are JSON text both ways. Dart -> page: init, config, focus, request and the
-// document messages (open, show, close, replace, saved, rename). Page -> Dart: loaded, ready,
+// document messages (open, show, close, replace, saved, insert, rename). Page -> Dart: loaded, ready,
 // change {uri, dirty}, shortcut, reply. One Monaco model per document, keyed by uri.
 const post = m => window.chrome.webview.postMessage(m);
 require.config({ paths: { vs: 'https://pydei.monaco/vs' } });
@@ -120,6 +120,15 @@ require(['vs/editor/editor.main'], function () {
       markSaved(m.uri);
     }
     else if (m.type === 'saved') markSaved(m.uri);
+    else if (m.type === 'insert') {  // an edit like typing: undoable, leaves the doc changed
+      const model = docs[m.uri].model;
+      const n = model.getLineCount();
+      const pos = m.line > n ? { lineNumber: n, column: model.getLineMaxColumn(n) }
+                             : { lineNumber: m.line, column: 1 };
+      model.pushStackElement();  // its own undo step: Ctrl+Z must not take the user's typing
+      model.pushEditOperations([], [{ range: monaco.Range.fromPositions(pos), text: m.text }], () => null);
+      model.pushStackElement();
+    }
     else if (m.type === 'reveal') {  // select a range; positions past the end are clamped
       if (current !== m.uri) show(m.uri);
       const model = docs[m.uri].model;

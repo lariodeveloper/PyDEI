@@ -5,6 +5,7 @@ reading and writing in `pydei.designer.textfile`.
 """
 
 import json
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import flet as ft
@@ -38,14 +39,17 @@ def _generated(path: Path) -> bool:
 
 
 class EditorArea:
-    def __init__(self, page: ft.Page) -> None:
+    def __init__(
+        self, page: ft.Page, on_find_in_files: Callable[[], Awaitable[None]] | None = None
+    ) -> None:
         self.page = page
+        self.on_find_in_files = on_find_in_files
         self.tabs = TabSet()
         self._checking = False  # a disk check is asking something: don't start another
         self.editor = CodeEditor(
             expand=True,
             dark=_is_dark(page),
-            shortcuts=["ctrl+s", "ctrl+w"],
+            shortcuts=["ctrl+s", "ctrl+w", "ctrl+shift+f"],
             on_change=self._on_change,
             on_shortcut=self._on_shortcut,
         )
@@ -117,6 +121,8 @@ class EditorArea:
             await self.save()
         elif key == "ctrl+w" and self.tabs.active is not None:
             await self.close(self.tabs.active)
+        elif key == "ctrl+shift+f" and self.on_find_in_files is not None:
+            await self.on_find_in_files()
 
     # Opening and switching
 

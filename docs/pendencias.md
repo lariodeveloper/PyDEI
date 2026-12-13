@@ -35,6 +35,14 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | `uri` interno do Monaco não muda ao renomear | Renomear troca a chave do documento na ponte, mas o *model* continua com o `uri` antigo. O language server (tarefa 9) precisa do caminho novo. | 0.2, tarefa 9 |
 | Só UTF-8 e até 1 MB | Arquivos maiores ou em outra codificação não abrem (mensagem de erro). | Quando fizer falta |
 | Abas não são lembradas entre sessões | O Studio abre sem abas. | 0.4 |
+| Apagar no Explorer descarta edições da aba sem avisar | A confirmação de apagar só avisa das alterações do form; a aba do arquivo apagado fecha mesmo com alterações. | 0.4 |
+| Aba fica "(deleted)" quando o arquivo volta com a mesma data | Restaurar da Lixeira mantém o `mtime`; a assinatura bate e a marca não sai. | 0.4 |
+| `get_text` sem resposta | Se a ponte devolver `null` (documento desconhecido) ou estourar o tempo, salvar levanta uma exceção em vez de mostrar uma mensagem. | 0.4 |
+| Prévia substituída antes do evento de alteração | Digitar na aba de prévia e abrir outro arquivo em poucos milissegundos, antes de o `change` chegar, descarta o que foi digitado. | 0.4 |
+| Tema do editor lido uma vez | Com o tema do sistema, trocar o tema do Windows com o Studio aberto não muda o Monaco. | Com o seletor de tema |
+| Mensagem "cannot display" sem uso | O Studio mostra o texto do `TextFileError` ("x is larger than 1 MB"); `TEXT["cannot_display"]` ficou sem uso. | 0.4 |
+| Clique na aba espera o duplo clique | O `GestureDetector` com `on_double_tap` atrasa o `on_tap` em cerca de 300 ms. | 0.4 |
+| "Reload" no aviso de salvar conta como salvo | Se o Reload falhar, o Run continua. O usuário já escolheu descartar as edições. | Sem prazo |
 
 ## Versão 0.1 (protótipo)
 

@@ -16,6 +16,7 @@ class Tab:
     eol: str = "\n"
     signature: Signature | None = None
     deleted: bool = False
+    unreadable: Signature | None = None  # disk state a reload failed on: don't retry it
 
 
 def _within(path: Path, root: Path) -> bool:

@@ -182,7 +182,8 @@ class EditorArea:
         return True
 
     async def save_all(self) -> bool:
-        for tab in [t for t in self.tabs.tabs if t.dirty or t.deleted]:
+        # a clean tab of a file deleted outside is not recreated; only an explicit Save does
+        for tab in [t for t in self.tabs.tabs if t.dirty]:
             if not await self.save(tab):
                 return False
         return True
@@ -220,7 +221,7 @@ class EditorArea:
         if self._checking:
             return
         on_disk = disk_signature(tab.path)
-        if on_disk == tab.signature:
+        if on_disk == tab.signature or (on_disk is not None and on_disk == tab.unreadable):
             return
         if on_disk is None:
             tab.deleted = True
@@ -247,7 +248,8 @@ class EditorArea:
         try:
             file = read_text_file(tab.path)
         except (TextFileError, OSError) as exc:
-            tab.signature = disk_signature(tab.path)  # don't ask again for this change
+            # keep the old signature, so saving over this change still asks
+            tab.unreadable = disk_signature(tab.path)
             show_message(self.page, str(exc))
             return
         tab.bom, tab.eol, tab.signature = file.bom, file.eol, file.signature

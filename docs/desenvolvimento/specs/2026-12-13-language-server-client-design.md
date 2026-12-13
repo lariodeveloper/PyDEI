@@ -162,7 +162,7 @@ Até esse ponto, `request` devolve um `Future` que só é resolvido depois do `i
 
 - **`apply_changes`:**
   - inserção, remoção e substituição de várias linhas;
-  - quebras de linha;
+  - quebras de linha `\n`, `\r\n` e `\r`, contadas como o LSP conta;
   - caracteres fora do BMP (emoji ocupa 2 unidades UTF-16);
   - mudança sem `range` (texto inteiro).
 - **Servidor falso:** um script Python nos testes, usando o `python-lsp-jsonrpc`.

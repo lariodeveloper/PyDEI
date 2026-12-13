@@ -60,10 +60,8 @@ A lógica atual do `ensure_method` vira funções sobre texto (`str`, com qualqu
   - Lança `CodeEditError` nos mesmos casos de hoje: classe não encontrada, ou corpo da classe numa linha só.
   - `MethodInsert` traz:
     - `line`: a linha (base 1) em cujo início o texto é inserido; se for uma linha além da última, o texto vai no fim do documento;
-    - `text`: o texto a inserir, com o fim de linha do arquivo;
-    - `def_line`: a linha do `def` no texto resultante;
-    - `body_line`: a linha do `pass` no texto resultante.
-- `method_line(text, class_name, method_name) -> int | None`: a linha do `def` de um método existente.
+    - `text`: o texto a inserir, com o fim de linha do arquivo.
+- `find_method(text, class_name, method_name) -> (linha, coluna) | None`: onde está o nome de um método existente. O Studio usa essa posição para selecionar o nome, ou o `pass` da linha seguinte quando o método acabou de ser criado.
 - `ensure_method(path, ...)` continua com a mesma assinatura e o mesmo comportamento para arquivos em disco. Por dentro, usa `plan_method`. Os testes atuais continuam valendo.
 
 Quando o arquivo não termina com quebra de linha, o texto a inserir começa com uma, como hoje.
@@ -72,7 +70,7 @@ Quando o arquivo não termina com quebra de linha, o texto a inserir começa com
 
 - Mensagem nova `insert(uri, line, text)`. Aplica a inserção com `pushEditOperations` no início da linha, ou no fim do documento se `line` passar da última. Não chama `markSaved`, então a aba vira alterada pelo evento de mudança normal.
 - O texto chega com o fim de linha do arquivo. O Monaco normaliza a inserção para o fim de linha do model.
-- `reveal` (tarefa 7) seleciona o `pass` ou o nome do método.
+- `reveal` (tarefa 7) seleciona o `pass` ou o nome do método, a partir de `find_method`.
 
 ### Studio
 
@@ -105,7 +103,7 @@ Nenhuma combinação de edições perde código:
 8. **`plan_method`:**
    - texto com CRLF, BOM e arquivo sem quebra de linha final;
    - comentários indentados no fim da classe;
-   - `def_line` e `body_line` corretos;
+   - a posição devolvida por `find_method`;
    - `ensure_method` continua byte a byte igual.
 
 ## Deixado para quem constrói

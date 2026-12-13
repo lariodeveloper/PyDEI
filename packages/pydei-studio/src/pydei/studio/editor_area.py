@@ -141,7 +141,8 @@ class EditorArea:
             return
         tab, replaced = self.tabs.open(path, preview)
         tab.bom, tab.eol, tab.signature = file.bom, file.eol, file.signature
-        tab.read_only = _generated(path)
+        # the designer edits the .pydeiform (a search hit opens it here only to look at)
+        tab.read_only = path.suffix == ".pydeiform" or _generated(path)
         if replaced is not None:
             await self.editor.close_document(replaced.path.as_uri())
         language = language_for(path.name)

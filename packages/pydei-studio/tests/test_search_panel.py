@@ -135,3 +135,19 @@ def test_typing_searches_after_pause(tmp_path):
 
     asyncio.run(flow())
     assert panel.status.value == "3 results in 2 files"
+
+
+def test_toggling_an_option_searches_again(tmp_path):
+    """Review (task 7): results must follow the options, not show the old ones."""
+    (tmp_path / "a.py").write_text("Foo\nfoo\n", encoding="utf-8")
+    panel = SearchPanel(tmp_path, _nothing)
+
+    async def flow():
+        panel.field.value = "Foo"
+        await panel.search("Foo")
+        assert panel.status.value == "2 results in 1 files"
+        panel.case.on_click(None)
+        await asyncio.sleep(0.1)
+
+    asyncio.run(flow())
+    assert panel.status.value == "1 results in 1 files"

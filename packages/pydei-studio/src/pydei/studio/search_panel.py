@@ -18,7 +18,7 @@ from .strings import TEXT
 _PAUSE = 0.3  # seconds of no typing before searching
 
 
-def _option(icon: ft.IconData, tooltip: str) -> ft.IconButton:
+def _option(icon: ft.IconData, tooltip: str, on_toggle: Callable[[], None]) -> ft.IconButton:
     button = ft.IconButton(icon, icon_size=16, tooltip=tooltip, selected=False)
     button.style = ft.ButtonStyle(
         bgcolor={ft.ControlState.SELECTED: ft.Colors.with_opacity(0.2, ft.Colors.BLUE_400)}
@@ -26,7 +26,11 @@ def _option(icon: ft.IconData, tooltip: str) -> ft.IconButton:
 
     def toggle(e: ft.Event) -> None:
         button.selected = not button.selected
-        button.update()
+        try:
+            button.update()
+        except RuntimeError:  # not on the page yet
+            pass
+        on_toggle()
 
     button.on_click = toggle
     return button
@@ -46,9 +50,9 @@ class SearchPanel:
             on_change=self._on_change,
             on_submit=lambda e: self.search(self.field.value),
         )
-        self.case = _option(ft.Icons.TEXT_FIELDS, TEXT["match_case"])
-        self.word = _option(ft.Icons.SHORT_TEXT, TEXT["whole_word"])
-        self.regex = _option(ft.Icons.DATA_OBJECT, TEXT["use_regex"])
+        self.case = _option(ft.Icons.TEXT_FIELDS, TEXT["match_case"], self._search_now)
+        self.word = _option(ft.Icons.SHORT_TEXT, TEXT["whole_word"], self._search_now)
+        self.regex = _option(ft.Icons.DATA_OBJECT, TEXT["use_regex"], self._search_now)
         self.status = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.results = ft.ListView(expand=True, spacing=0)
         self.control = ft.Column(
@@ -67,6 +71,12 @@ class SearchPanel:
             await self.field.focus()
         except RuntimeError:  # not on the page yet
             pass
+
+    def _search_now(self) -> None:
+        """An option changed: the shown results no longer apply, so search again."""
+        if self._timer is not None:
+            self._timer.cancel()
+        self._timer = asyncio.get_running_loop().create_task(self.search(self.field.value))
 
     def _on_change(self, e: ft.Event | None) -> None:
         if self._timer is not None:

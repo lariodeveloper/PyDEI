@@ -23,6 +23,9 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Arrastar arquivos no Explorer para mover | Fora do escopo da tarefa 5. | 0.4 |
 | Visualizador mostra o texto antigo depois de renomear ou apagar o arquivo aberto | Até a tarefa 6, a área central é um visualizador somente leitura e não acompanha as operações do Explorer. | 0.2, tarefa 6 |
 | Dois clientes Flutter abertos | Cada janela é um processo `flet.exe`, com a memória correspondente. Medir na aceitação da 0.2. | 0.2, tarefa 15 |
+| Designer aparece vazio durante a abertura | Enquanto a janela principal carrega o projeto (e mostra diálogos como "Create project?"), a janela do designer fica aberta e vazia. Escondê-la no começo não funcionou: o cliente Flet ignorou o `visible = True` depois, para uma janela escondida antes de aparecer pela primeira vez. Esconder e mostrar depois de aberta funciona. | 0.4 |
+| Explorer relê o projeto inteiro a cada clique | `refresh()` chama `list_tree` em todo clique de pasta ou arquivo, inclusive nas pastas fechadas. Rápido em projetos pequenos; cachear a árvore ou listar só pastas abertas quando pesar. | Quando pesar |
+| Apagar um form pela metade deixa o form aberto | Se o `send2trash` falhar depois do primeiro dos três arquivos, o form continua aberto no designer, e salvar recria os arquivos apagados. | 0.4 |
 | Renomear formulários | Continua bloqueado no Explorer ("Renaming forms comes in 0.4"). Ver a pendência da 0.1. | 0.4 |
 
 ## Versão 0.1 (protótipo)

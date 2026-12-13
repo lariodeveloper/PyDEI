@@ -26,10 +26,20 @@ def panel(title: str, content: ft.Control, **kwargs) -> ft.Container:
 async def main(page: ft.Page, studio: Studio) -> None:
     page.title = TEXT["designer_title"]
     studio.designer_page = page  # close() destroys it even before it has a layout
+
+    def on_window_event(e: ft.WindowEvent) -> None:
+        if e.type == ft.WindowEventType.CLOSE:  # closing the designer only hides it
+            page.window.visible = False
+            page.update()
+
+    # Installed before any await. The window is not hidden while the project loads: the Flet
+    # client ignored a later `visible = True` for a window hidden before it first showed.
+    page.window.prevent_close = True
+    page.window.on_event = on_window_event
+    page.update()
     await studio.ready.wait()
     if studio.failed:
-        await page.window.destroy()
-        return
+        return  # Studio.close() destroys this window
     state = studio.state
 
     no_form = ft.Text(TEXT["no_form"], color=ft.Colors.ON_SURFACE_VARIANT)
@@ -80,12 +90,5 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     page.on_keyboard_event = on_keyboard
 
-    def on_window_event(e: ft.WindowEvent) -> None:
-        if e.type == ft.WindowEventType.CLOSE:  # closing the designer only hides it
-            page.window.visible = False
-            page.update()
-
-    page.window.prevent_close = True
-    page.window.on_event = on_window_event
     page.update()
     studio.designer_built = True

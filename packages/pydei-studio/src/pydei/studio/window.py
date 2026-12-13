@@ -41,6 +41,8 @@ class Studio:
         self.bottom = BottomPanel(on_exit_flushed=lambda: self.refresh_run_controls())
 
     async def can_discard(self, page: ft.Page) -> bool:
+        if self.state is None:  # still loading the project: nothing to lose
+            return True
         return not self.state.dirty or await ask(page, TEXT["app_title"], TEXT["unsaved_changes"])
 
     def save(self) -> None:
@@ -69,18 +71,28 @@ class Studio:
         window = self.designer_page.window
         window.visible = True
         self.designer_page.update()
-        await window.to_front()
+        try:
+            await window.to_front()
+        except (RuntimeError, TimeoutError):  # the designer client is gone
+            pass
 
     async def close(self) -> None:
         """Stop everything and destroy both windows; both `run_async` calls then return."""
         self.closing = True
+        if not self.ready.is_set():  # closed while loading: release the designer window
+            self.failed = True
+            self.ready.set()
         if self.sync_process is not None and self.sync_process.poll() is None:
             kill_tree(self.sync_process)  # don't keep the Studio alive waiting for uv
         if self.runner is not None:
             self.runner.stop()
         for page in (self.designer_page, self.main_page):
-            if page is not None:
+            if page is None:
+                continue
+            try:
                 await page.window.destroy()
+            except (RuntimeError, TimeoutError):  # that window is already gone
+                pass
 
 
 async def run_studio(project_path: Path) -> None:

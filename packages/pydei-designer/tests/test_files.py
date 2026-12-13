@@ -291,3 +291,45 @@ def test_missing_path_raises(project):  # Review focus 4
     assert str(err.value) == "gone.py no longer exists"
     with pytest.raises(FileOpError, match="gone.py no longer exists"):
         delete(project, gone, trash=lambda p: None)
+
+
+def test_count_files_does_not_follow_junctions(tmp_path):  # final review 1
+    _winapi = pytest.importorskip("_winapi")
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "x.txt").write_text("")
+    try:
+        _winapi.CreateJunction(str(tmp_path), str(tmp_path / "a" / "loop"))
+    except OSError:
+        pytest.skip("cannot create junctions here")
+    assert count_files(tmp_path) == 1
+
+
+def test_rename_rejects_pydeiform(project):  # final review 3
+    with pytest.raises(FileOpError) as err:
+        rename(project, project.root / "README.md", "y.pydeiform")
+    assert str(err.value) == "Use File → New Form to create forms"
+
+
+def test_load_ignore_unreadable_file(tmp_path, monkeypatch):  # final review 8
+    (tmp_path / ".gitignore").write_text("*.log\n")
+
+    def fail(*args, **kwargs):
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(Path, "read_text", fail)
+    assert load_ignore(tmp_path).ignored("a.log", False) is False
+
+
+def test_count_files_skips_unreadable_folder(tmp_path, monkeypatch):
+    (tmp_path / "locked").mkdir()
+    (tmp_path / "locked" / "a.py").write_text("")
+    (tmp_path / "b.py").write_text("")
+    real = os.scandir
+
+    def scandir(path):
+        if Path(path).name == "locked":
+            raise PermissionError(path)
+        return real(path)
+
+    monkeypatch.setattr(os, "scandir", scandir)
+    assert count_files(tmp_path) == 1

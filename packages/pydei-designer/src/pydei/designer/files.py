@@ -65,9 +65,11 @@ class IgnoreRules:
 
 def load_ignore(root: Path) -> IgnoreRules:
     path = root / ".gitignore"
-    if not path.is_file():
+    try:
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:  # missing or unreadable: nothing is ignored
         return IgnoreRules([])
-    return IgnoreRules(path.read_text(encoding="utf-8-sig", errors="replace").splitlines())
+    return IgnoreRules(text.splitlines())
 
 
 @dataclass(frozen=True)
@@ -158,6 +160,8 @@ def check_name(folder: Path, name: str, current: Path | None = None) -> None:
         raise FileOpError("Names cannot end with a space or a dot")
     if name.split(".")[0].upper() in _RESERVED:
         raise FileOpError(f"{name} is a reserved name on Windows")
+    if name.casefold().endswith(".pydeiform"):
+        raise FileOpError("Use File → New Form to create forms")
     key = name.casefold()
     for item in folder.iterdir():
         if item.name.casefold() == key and item != current:
@@ -166,8 +170,6 @@ def check_name(folder: Path, name: str, current: Path | None = None) -> None:
 
 def create_file(folder: Path, name: str) -> Path:
     check_name(folder, name)
-    if name.casefold().endswith(".pydeiform"):
-        raise FileOpError("Use File → New Form to create forms")
     path = folder / name
     with open(path, "xb"):
         pass
@@ -205,7 +207,21 @@ def delete_targets(project: Project, path: Path) -> list[Path]:
 
 
 def count_files(folder: Path) -> int:
-    return sum(1 for p in folder.rglob("*") if p.is_file())
+    """Files inside `folder`, without following links (as the listing does)."""
+    total = 0
+    try:
+        with os.scandir(folder) as it:
+            items = list(it)
+    except OSError:
+        return 0
+    for item in items:
+        if item.is_symlink() or item.is_junction():
+            continue
+        if item.is_dir():
+            total += count_files(Path(item.path))
+        else:
+            total += 1
+    return total
 
 
 def delete(project: Project, path: Path, trash: Callable[[str], None] = send2trash) -> list[Path]:

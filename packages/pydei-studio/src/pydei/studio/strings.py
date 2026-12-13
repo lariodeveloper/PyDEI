@@ -76,6 +76,7 @@ TEXT: dict[str, str] = {
     "file_name": "Name",
     "delete_title": "Delete",
     "delete_files": "Move to the Recycle Bin?\n{files}",
+    "unsaved_lost": "The open form has unsaved changes. They will be lost.",
     "delete_folder": "Move {name} and its {count} files to the Recycle Bin?",
 }
 

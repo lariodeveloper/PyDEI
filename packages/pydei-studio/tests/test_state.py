@@ -152,3 +152,13 @@ def test_delete_other_file_keeps_form(state):
     path = _extra_form(state)
     state.delete_path(state.project.root / "README.md", trash=lambda p: None)
     assert state.form_path == path
+
+
+def test_would_lose_changes(state):  # final review 5
+    path = _extra_form(state)
+    folder = path.parent
+    assert not state.would_lose_changes([path])
+    state.dirty = True
+    assert state.would_lose_changes([path])
+    assert state.would_lose_changes([folder])
+    assert not state.would_lose_changes([state.project.root / "README.md"])

@@ -72,11 +72,28 @@ async def main(page: ft.Page, studio: Studio) -> None:
     page.title = TEXT["app_title"]
     page.window.maximized = True
     studio.main_page = page
-    project, env_usable = await _load_project(page, studio)
+
+    # Installed before any await: closing the window during the startup dialogs must close the
+    # whole Studio (and release the designer window, which waits for `ready`).
+    async def request_close(e: ft.Event | None = None) -> None:
+        if await studio.can_discard(page):
+            await studio.close()
+
+    async def on_window_event(e: ft.WindowEvent) -> None:
+        if e.type == ft.WindowEventType.CLOSE:
+            await request_close()
+
+    page.window.prevent_close = True
+    page.window.on_event = on_window_event
+    page.update()
+
+    try:
+        project, env_usable = await _load_project(page, studio)
+    except BaseException:
+        await studio.close()
+        raise
     if project is None:
-        studio.failed = True
-        studio.ready.set()
-        await page.window.close()
+        await studio.close()
         return
     state = studio.state = StudioState(project)
     bottom = studio.bottom
@@ -190,10 +207,6 @@ async def main(page: ft.Page, studio: Studio) -> None:
     restart_button.on_click = on_run
     stop_button.on_click = on_stop
 
-    async def request_close(e: ft.Event | None = None) -> None:
-        if await studio.can_discard(page):
-            await studio.close()
-
     async def on_about(e: ft.Event) -> None:
         await show_error(page, TEXT["about"], TEXT["about_text"])
 
@@ -293,12 +306,6 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     page.on_keyboard_event = on_keyboard
 
-    async def on_window_event(e: ft.WindowEvent) -> None:
-        if e.type == ft.WindowEventType.CLOSE:
-            await request_close()
-
-    page.window.prevent_close = True
-    page.window.on_event = on_window_event
     page.update()
 
     page.run_task(bottom.flush_loop)

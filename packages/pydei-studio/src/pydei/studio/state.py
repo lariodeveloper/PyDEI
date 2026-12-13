@@ -50,6 +50,10 @@ class StudioState:
     def _holds_form(self, path: Path) -> bool:
         return self.form_path is not None and self.form_path.is_relative_to(path)
 
+    def would_lose_changes(self, paths: list[Path]) -> bool:
+        """True when removing `paths` discards unsaved changes of the open form."""
+        return self.dirty and any(self._holds_form(p) for p in paths)
+
     def rename_path(self, path: Path, new_name: str) -> Path:
         """Rename a project file or folder; the open form follows a renamed folder."""
         moves_form = self._holds_form(path)

@@ -22,6 +22,7 @@ TEXT: dict[str, str] = {
     "inspector": "Object Inspector",
     "no_selection": "Select a component",
     "create": "Create",
+    "open": "Open",
     "cancel": "Cancel",
     "ok": "OK",
     "yes": "Yes",

@@ -12,9 +12,11 @@ from pathlib import Path
 import flet as ft
 
 from pydei.core import FormError
+from pydei.designer import CodeEditError
 
 from .bottom_panel import BottomPanel
 from .dialogs import ask, choose, show_error, show_message
+from .event_flow import open_event_method
 from .runner import AppRunner, kill_tree
 from .state import StudioState
 from .strings import TEXT
@@ -82,6 +84,22 @@ class Studio:
                 text = "; ".join(f"{w.path}: {w.message}" for w in warnings)
                 show_message(page, TEXT["form_warnings"].format(warnings=text))
         await self.show_designer()
+
+    async def open_event_method(
+        self, node_id: str, event: str, method_name: str, is_async: bool
+    ) -> None:
+        """Add the event's method if missing and show it in the editor (main window in front)."""
+        if self.editor is None:  # the main window is still starting
+            return
+        try:
+            await open_event_method(self.state, self.editor, node_id, event, method_name, is_async)
+        except (CodeEditError, OSError) as exc:
+            await show_error(self.designer_page, TEXT["error"], str(exc))
+            return
+        try:
+            await self.main_page.window.to_front()
+        except (RuntimeError, TimeoutError):  # the main client is gone
+            pass
 
     async def show_designer(self) -> None:
         if not self.designer_built:  # still starting: it shows up by itself

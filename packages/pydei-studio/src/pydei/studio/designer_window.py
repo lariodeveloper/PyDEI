@@ -44,7 +44,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     no_form = ft.Text(TEXT["no_form"], color=ft.Colors.ON_SURFACE_VARIANT)
     design = ft.Column(
-        [no_form, build_design_area(state)],
+        [no_form, build_design_area(state, studio.open_event_method)],
         expand=True,
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )
@@ -60,7 +60,9 @@ async def main(page: ft.Page, studio: Studio) -> None:
                     width=220,
                 ),
                 panel(TEXT["design_area"], design, expand=True),
-                panel(TEXT["inspector"], build_inspector(state), width=300),
+                panel(
+                    TEXT["inspector"], build_inspector(state, studio.open_event_method), width=300
+                ),
             ],
             expand=True,
             vertical_alignment=ft.CrossAxisAlignment.STRETCH,

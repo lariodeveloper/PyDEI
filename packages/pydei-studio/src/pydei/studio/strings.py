@@ -77,6 +77,20 @@ TEXT: dict[str, str] = {
     "delete_title": "Delete",
     "delete_files": "Move to the Recycle Bin?\n{files}",
     "unsaved_lost": "The open form has unsaved changes. They will be lost.",
+    # Tabbed editor (task 6)
+    "save_all": "Save All",
+    "dont_save": "Don't Save",
+    "save_changes_title": "Unsaved changes",
+    "save_changes": "Save changes to {name}?",
+    "changed_on_disk_title": "File changed on disk",
+    "changed_on_disk": "{name} changed on disk and has unsaved changes here.",
+    "reload": "Reload",
+    "keep_mine": "Keep mine",
+    "overwrite": "Overwrite",
+    "overwrite_prompt": "{name} changed on disk since it was opened. Overwrite it?",
+    "deleted_suffix": " (deleted)",
+    "close_studio": "Save changes before closing?\n{names}",
+    "close_tab": "Close",
     "delete_folder": "Move {name} and its {count} files to the Recycle Bin?",
 }
 

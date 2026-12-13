@@ -8,13 +8,9 @@ from pydei.designer import (
     FileOpError,
     Project,
     create_form,
-    default_handler_name,
     delete,
-    ensure_method,
     ops,
     rename,
-    user_class_name,
-    user_path,
     write_ui_module,
 )
 
@@ -101,15 +97,9 @@ class StudioState:
         self.apply(ops.remove_component, self.selected_id)
         self.select(None)
 
-    def create_event_handler(
-        self, node_id: str, event: str, is_async: bool, method_name: str | None = None
-    ) -> str:
-        """Bind the event, save, and add the method to the user's .py. Returns the method name."""
+    def bind_event(self, node_id: str, event: str, method_name: str) -> None:
+        """Bind the event to the method and save the form; nothing when already bound so."""
         node = ops.find_node(self.doc, node_id)
-        name = method_name or default_handler_name(node.name, event)
-        self.apply(ops.set_event, node_id, event, name)
-        self.save()
-        ensure_method(
-            user_path(self.form_path), user_class_name(self.form_path.stem), name, is_async
-        )
-        return name
+        if node.events.get(event) != method_name:
+            self.apply(ops.set_event, node_id, event, method_name)
+            self.save()

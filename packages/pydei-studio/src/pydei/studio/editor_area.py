@@ -157,6 +157,20 @@ class EditorArea:
         self._redraw()
         await self._check(tab)
 
+    # Edits from the designer
+
+    async def text_of(self, path: Path) -> str | None:
+        """The text of the tab showing `path` (unsaved changes included); None if not open."""
+        if self.tabs.find(path) is None:
+            return None
+        return await self.editor.get_text(path.as_uri())
+
+    async def insert(self, path: Path, line: int, text: str) -> None:
+        """Insert into the open tab of `path` as an edit; the file on disk is not touched."""
+        await self.editor.insert_text(path.as_uri(), line, text)
+        self.tabs.set_dirty(path, True)
+        self._redraw()
+
     # Saving and closing
 
     async def save(self, tab: Tab | None = None) -> bool:

@@ -27,6 +27,17 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Apagar um form pela metade deixa o form aberto | Se o `send2trash` falhar depois do primeiro dos três arquivos, o form continua aberto no designer, e salvar recria os arquivos apagados. | 0.4 |
 | Renomear formulários | Continua bloqueado no Explorer ("Renaming forms comes in 0.4"). Ver a pendência da 0.1. | 0.4 |
 
+### Studio: busca (tarefa 7)
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Substituir em vários arquivos | Só a busca no projeto entrou na 0.2; substituir continua dentro do arquivo (Ctrl+H). | 0.4 |
+| Filtros de inclusão e exclusão | Sem `*.py` ou `!tests/` no painel de busca. | 0.4 |
+| Busca lê o disco | Abas com alterações não salvas aparecem com o texto salvo, e a seleção do achado pode cair no lugar errado nessa aba. | 0.4 |
+| Resultados não se atualizam sozinhos | Depois de editar ou salvar, é preciso buscar de novo. | 0.4 |
+| Regex catastrófica prende a thread | Um padrão como `(a+)+$` numa linha longa pode demorar muito; o cancelamento só age entre arquivos. A janela não trava, mas a thread continua até terminar o arquivo. | Quando fizer falta |
+| Negrito do achado procurado de novo no trecho | Com lookbehind ou âncoras, o negrito pode marcar outra ocorrência da mesma linha; o clique seleciona a certa. | Sem prazo |
+
 ### Studio: editor com abas (tarefa 6)
 
 | Pendência | Detalhe | Quando |

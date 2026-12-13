@@ -37,7 +37,7 @@ git push origin main develop --tags
 | 4.1 | Cliente do Studio com extensões próprias | decisão da tarefa 4 | 4 | Concluída |
 | 5 | Explorador de arquivos do projeto | §3.1 ("gerenciar arquivos") | 1 | Concluída |
 | 6 | Editor com abas | RF-015 | 4.1, 5 | Concluída |
-| 7 | Busca e substituição | RF-015 | 6 | Pendente |
+| 7 | Busca e substituição | RF-015 | 6 | Concluída |
 | 8 | Integração entre designer e editor | RF-013, RF-014, §12 | 6 | Pendente |
 | 9 | Cliente do language server | RF-016, RNF-014 | 2, 6 | Pendente |
 | 10 | Diagnósticos | RF-016, RNF-005 | 9 | Pendente |

@@ -1,13 +1,16 @@
-"""Bottom panel with tabs (spec 2026-12-08-run-console). Today it has one tab: Console."""
+"""Bottom panel with tabs (spec 2026-12-08-run-console): Console, and Problems
+(spec 2026-12-13-diagnostics)."""
 
 import asyncio
 import queue
 import time
 import traceback
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 import flet as ft
 
+from .problems import ERROR, Problem
 from .strings import TEXT
 from .theme import CODE_FONT
 
@@ -40,17 +43,19 @@ class BottomPanel:
         # A new tab is one more Tab here and one more control in the TabBarView.
         # SelectionArea lets one drag select (and Ctrl+C copy) many lines at once.
         console_tab = ft.SelectionArea(content=self._console, expand=True)
-        self._view = ft.TabBarView(controls=[console_tab], expand=True)
+        self._problems = ft.ListView(spacing=0, expand=True)
+        self._problems_tab = ft.Tab(label=TEXT["problems"])
+        self._view = ft.TabBarView(controls=[console_tab, self._problems], expand=True)
         self._toggle = ft.IconButton(
             ft.Icons.EXPAND_MORE, on_click=lambda e: self._set_open(not self._open)
         )
-        clear = ft.IconButton(
+        clear = self._clear = ft.IconButton(
             ft.Icons.DELETE_SWEEP, tooltip=TEXT["clear"], on_click=lambda e: self.clear()
         )
         header = ft.Row(
             [
                 ft.TabBar(
-                    tabs=[ft.Tab(label=TEXT["console"])],
+                    tabs=[ft.Tab(label=TEXT["console"]), self._problems_tab],
                     tab_alignment=ft.TabAlignment.START,
                     expand=True,
                 ),
@@ -60,12 +65,69 @@ class BottomPanel:
             spacing=0,
         )
         self.control = ft.Container(
-            content=ft.Tabs(length=1, content=ft.Column([header, self._view], spacing=0)),
+            content=ft.Tabs(
+                length=2,
+                content=ft.Column([header, self._view], spacing=0),
+                on_change=self._on_tab,
+            ),
             height=_HEIGHT,
             bgcolor=ft.Colors.SURFACE,
             border=ft.Border.only(top=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
         )
         self._open = True
+
+    def _on_tab(self, e: ft.Event) -> None:
+        self._clear.visible = e.control.selected_index == 0  # clearing is for the console
+        self._clear.update()
+
+    def show_problems(
+        self, problems: list[Problem], root: Path, on_open: Callable[[Problem], Awaitable[None]]
+    ) -> None:
+        """Redraw the Problems tab: one row per problem; a click goes to it."""
+
+        def row(problem: Problem) -> ft.Control:
+            error = problem.severity == ERROR
+            try:
+                name = problem.path.relative_to(root).as_posix()
+            except ValueError:  # not under the project
+                name = str(problem.path)
+
+            async def go(e: ft.Event | None) -> None:
+                await on_open(problem)
+
+            return ft.Container(
+                content=ft.Row(
+                    [
+                        ft.Icon(
+                            ft.Icons.ERROR_OUTLINE if error else ft.Icons.WARNING_AMBER,
+                            color=ft.Colors.ERROR if error else ft.Colors.SECONDARY,
+                            size=16,
+                        ),
+                        ft.Text(problem.message, size=12, no_wrap=True),
+                        ft.Text(
+                            f"{name}:{problem.line + 1}",
+                            size=12,
+                            color=ft.Colors.ON_SURFACE_VARIANT,
+                            no_wrap=True,
+                        ),
+                    ],
+                    spacing=8,
+                ),
+                padding=ft.Padding.symmetric(horizontal=8, vertical=2),
+                on_click=go,
+            )
+
+        if problems:
+            self._problems.controls = [row(p) for p in problems]
+            self._problems_tab.label = TEXT["problems_count"].format(count=len(problems))
+        else:
+            empty = ft.Text(TEXT["no_problems"], size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+            self._problems.controls = [ft.Container(empty, padding=8)]
+            self._problems_tab.label = TEXT["problems"]
+        try:
+            self.control.update()
+        except RuntimeError:  # not on a page yet (tests)
+            pass
 
     def _set_open(self, open_: bool) -> None:
         self._open = open_

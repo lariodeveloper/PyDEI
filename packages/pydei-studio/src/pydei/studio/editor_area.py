@@ -20,6 +20,7 @@ from pydei.designer import (
 from pydei.editor import CodeEditor, language_for
 
 from .dialogs import choose, show_message
+from .problems import Problems, summary
 from .strings import TEXT
 from .tabs import Tab, TabSet
 from .theme import is_dark
@@ -42,6 +43,8 @@ class EditorArea:
         self.tabs = TabSet()
         self._checking = False  # a disk check is asking something: don't start another
         self.lsp = None  # the LanguageServer once the project's environment is ready
+        self.problems = Problems()
+        self.on_problems: Callable[[], None] = lambda: None  # the problem list changed
         self.editor = CodeEditor(
             expand=True,
             dark=is_dark(page),
@@ -71,6 +74,12 @@ class EditorArea:
         parts: list[ft.Control] = [ft.Text(name, italic=tab.preview, no_wrap=True)]
         if tab.dirty:
             parts.append(ft.Text("●"))
+        errors, others = self.problems.counts(tab.path.as_uri())
+        if errors or others:
+            color = ft.Colors.ERROR if errors else ft.Colors.SECONDARY
+            parts.append(
+                ft.Text(str(errors + others), color=color, size=12, tooltip=summary(errors, others))
+            )
         parts.append(
             ft.IconButton(
                 ft.Icons.CLOSE,
@@ -129,6 +138,33 @@ class EditorArea:
         if self.lsp is not None and _python(path):
             getattr(self.lsp, method)(path.as_uri(), *args)
 
+    # Diagnostics from the language server (spec 2026-12-13-diagnostics)
+
+    async def show_diagnostics(self, uri: str, diagnostics: list[dict]) -> None:
+        if self._tab_of(uri) is None:  # late news about a tab closed since
+            return
+        if self.problems.set(uri, diagnostics):
+            await self.editor.set_markers(uri, diagnostics)
+            self._redraw()
+            self.on_problems()
+
+    async def clear_diagnostics(self) -> None:
+        """The server went away: what it said no longer holds (it says it again on reopen)."""
+        uris = self.problems.uris()
+        if not uris:
+            return
+        self.problems.clear()
+        for uri in uris:
+            if self._tab_of(uri) is not None:
+                await self.editor.set_markers(uri, [])
+        self._redraw()
+        self.on_problems()
+
+    def _forget(self, path: Path) -> None:
+        """A document left the editor: its markers went with its model."""
+        if self.problems.clear(path.as_uri()):
+            self.on_problems()
+
     async def _on_shortcut(self, e: ft.Event) -> None:
         key = json.loads(e.data)["key"]
         if key == "ctrl+s":
@@ -160,6 +196,7 @@ class EditorArea:
         if replaced is not None:
             await self.editor.close_document(replaced.path.as_uri())
             self._lsp("close", replaced.path)
+            self._forget(replaced.path)
         language = language_for(path.name)
         await self.editor.open_document(path.as_uri(), file.text, language, tab.read_only)
         self._lsp("open", path, file.text)
@@ -242,6 +279,7 @@ class EditorArea:
         active = self.tabs.close(tab.path)
         await self.editor.close_document(tab.path.as_uri())
         self._lsp("close", tab.path)
+        self._forget(tab.path)
         if active is not None:
             await self.editor.show_document(active.path.as_uri())
         self._redraw()
@@ -303,6 +341,7 @@ class EditorArea:
             await self.editor.rename_document(
                 before.as_uri(), after.as_uri(), language_for(after.name)
             )
+            self._forget(before)
             if _python(before) and _python(after):
                 self._lsp("rename", before, after.as_uri())
             elif _python(before):
@@ -315,6 +354,7 @@ class EditorArea:
         for tab in self.tabs.remove(paths):
             await self.editor.close_document(tab.path.as_uri())
             self._lsp("close", tab.path)
+            self._forget(tab.path)
         if self.tabs.active is not None:
             await self.editor.show_document(self.tabs.active.path.as_uri())
         self._redraw()

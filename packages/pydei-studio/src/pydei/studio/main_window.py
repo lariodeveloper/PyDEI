@@ -23,6 +23,7 @@ from .editor_area import EditorArea
 from .environment import SyncError, UvNotFoundError, find_runtime_dir, recreate, run_sync
 from .explorer import Explorer
 from .lsp import LanguageServer
+from .problems import Problem, reveal_length
 from .runner import AppRunner
 from .search_panel import SearchPanel
 from .state import StudioState
@@ -171,8 +172,21 @@ async def main(page: ft.Page, studio: Studio) -> None:
     # The exit marker is flushed after the run's last lines; the controls read the runner's state
     # then, because a new run may have started since.
     runner = studio.runner = AppRunner(project.root, venv_python(project.root), on_output, on_exit)
+
+    def on_notification(method: str, params: dict) -> None:  # on a client thread
+        if method == "textDocument/publishDiagnostics" and studio.editor is not None:
+            page.run_task(studio.editor.show_diagnostics, params["uri"], params["diagnostics"])
+
+    def on_reset() -> None:  # on a client thread
+        if studio.editor is not None and not studio.closing:
+            page.run_task(studio.editor.clear_diagnostics)
+
     studio.lsp = LanguageServer(
-        project.root, venv_python(project.root), on_status=lambda m: bottom.write("info", m)
+        project.root,
+        venv_python(project.root),
+        on_notification=on_notification,
+        on_status=lambda m: bottom.write("info", m),
+        on_reset=on_reset,
     )
     studio.ready.set()
 
@@ -312,6 +326,18 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     editor = studio.editor = EditorArea(page, find_in_files)
     editor.lsp = studio.lsp
+
+    async def open_problem(problem: Problem) -> None:
+        await editor.open(problem.path, preview=False)
+        if editor.tabs.find(problem.path) is not None:  # opened (open shows why it didn't)
+            uri = problem.path.as_uri()
+            line, column = problem.line + 1, problem.column + 1
+            await editor.editor.reveal(uri, line, column, reveal_length(problem))
+
+    editor.on_problems = lambda: bottom.show_problems(
+        editor.problems.all(), project.root, open_problem
+    )
+    editor.on_problems()  # "No problems" until the server says otherwise
     center = editor.control
 
     async def open_match(match: Match) -> None:

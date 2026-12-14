@@ -92,3 +92,10 @@ def summary(errors: int, others: int) -> str:
             TEXT["problem_warning"] if others == 1 else TEXT["problem_warnings"].format(n=others)
         )
     return ", ".join(parts)
+
+
+def reveal_length(problem: Problem) -> int:
+    """How much to select when going to a problem: its range on one line, else 1."""
+    if problem.end_line == problem.line and problem.end_column > problem.column:
+        return problem.end_column - problem.column
+    return 1

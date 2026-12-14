@@ -1,6 +1,8 @@
 """Problems store (spec 2026-12-13-diagnostics)."""
 
-from pydei.studio.problems import Problems, summary, uri_path
+from pathlib import Path
+
+from pydei.studio.problems import Problem, Problems, reveal_length, summary, uri_path
 
 U = "file:///C:/p/a.py"
 V = "file:///C:/p/b.py"
@@ -70,3 +72,12 @@ def test_summary():
     assert summary(1, 0) == "1 error"
     assert summary(0, 3) == "3 warnings"
     assert summary(0, 0) == ""
+
+
+def test_reveal_length():
+    one_line = Problem(Path("a.py"), 2, 3, 2, 8, 1, "m")
+    many_lines = Problem(Path("a.py"), 2, 3, 4, 1, 1, "m")
+    empty = Problem(Path("a.py"), 2, 3, 2, 3, 1, "m")
+    assert reveal_length(one_line) == 5
+    assert reveal_length(many_lines) == 1
+    assert reveal_length(empty) == 1

@@ -13,6 +13,7 @@ from pydei.studio.editor_area import EditorArea
 class FakeEditor:
     def __init__(self) -> None:
         self.docs: dict[str, str] = {}
+        self.markers: list[tuple] = []
 
     async def open_document(self, uri, text, language, read_only=False):
         self.docs[uri] = text
@@ -27,6 +28,9 @@ class FakeEditor:
     async def show_document(self, uri): ...
     async def close_document(self, uri):
         self.docs.pop(uri, None)
+
+    async def set_markers(self, uri, markers):
+        self.markers.append((uri, markers))
 
     async def rename_document(self, old_uri, new_uri, language):
         self.docs[new_uri] = self.docs.pop(old_uri)
@@ -225,3 +229,128 @@ def test_lsp_edit_with_the_old_uri_during_a_rename_is_kept(tmp_path):
         return calls
 
     assert asyncio.run(flow())[-1] == ("change", a.as_uri(), [])
+
+
+# Diagnostics (spec 2026-12-13-diagnostics)
+
+
+def _diag(line, severity, message="m"):
+    r = {"start": {"line": line, "character": 0}, "end": {"line": line, "character": 1}}
+    return {"range": r, "severity": severity, "message": message}
+
+
+def _texts(control) -> list:
+    """Every ft.Text inside a tab chip."""
+    found, todo = [], [control]
+    while todo:
+        c = todo.pop()
+        if isinstance(c, ft.Text):
+            found.append(c)
+        for name in ("content", "controls"):
+            child = getattr(c, name, None)
+            if isinstance(child, list):
+                todo.extend(child)
+            elif child is not None:
+                todo.append(child)
+    return found
+
+
+def _diag_area():
+    area, _ = _area()
+    changed: list = []
+    area.on_problems = lambda: changed.append(True)
+    return area, changed
+
+
+def test_diagnostics_mark_and_count(tmp_path):
+    path = _write(tmp_path / "a.py")
+    uri = path.as_uri()
+    found = [_diag(0, 1), _diag(1, 2)]
+
+    async def flow():
+        area, changed = _diag_area()
+        await area.open(path)
+        await area.show_diagnostics(uri, found)
+        return area, changed
+
+    area, changed = asyncio.run(flow())
+    assert area.editor.markers == [(uri, found)]
+    assert area.problems.counts(uri) == (1, 1)
+    assert changed == [True]
+    count = [t for t in _texts(area._bar.controls[0]) if t.value == "2"]
+    assert count and count[0].color == ft.Colors.ERROR
+
+
+def test_diagnostics_warnings_only_use_the_warning_color(tmp_path):
+    path = _write(tmp_path / "a.py")
+
+    async def flow():
+        area, _ = _diag_area()
+        await area.open(path)
+        await area.show_diagnostics(path.as_uri(), [_diag(0, 2)])
+        return area
+
+    area = asyncio.run(flow())
+    count = [t for t in _texts(area._bar.controls[0]) if t.value == "1"]
+    assert count and count[0].color == ft.Colors.SECONDARY
+
+
+def test_diagnostics_for_closed_tab_are_ignored(tmp_path):
+    async def flow():
+        area, changed = _diag_area()
+        await area.show_diagnostics((tmp_path / "x.py").as_uri(), [_diag(0, 1)])
+        return area, changed
+
+    area, changed = asyncio.run(flow())
+    assert area.editor.markers == [] and area.problems.all() == [] and changed == []
+
+
+def test_close_and_delete_clear_problems(tmp_path):
+    a, b = _write(tmp_path / "a.py"), _write(tmp_path / "b.py")
+
+    async def flow():
+        area, changed = _diag_area()
+        await area.open(a, preview=False)
+        await area.open(b, preview=False)
+        await area.show_diagnostics(a.as_uri(), [_diag(0, 1)])
+        await area.show_diagnostics(b.as_uri(), [_diag(0, 1)])
+        changed.clear()
+        await area.close(area.tabs.find(a))
+        assert area.problems.of(a.as_uri()) == [] and changed
+        changed.clear()
+        await area.deleted([b])
+        assert area.problems.all() == [] and changed
+
+    asyncio.run(flow())
+
+
+def test_rename_clears_old_uri(tmp_path):
+    a = _write(tmp_path / "a.py")
+
+    async def flow():
+        area, _ = _diag_area()
+        await area.open(a, preview=False)
+        await area.show_diagnostics(a.as_uri(), [_diag(0, 1)])
+        await area.renamed(a, tmp_path / "b.py")
+        return area
+
+    assert asyncio.run(flow()).problems.of(a.as_uri()) == []
+
+
+def test_reset_clears_everything(tmp_path):
+    a, b = _write(tmp_path / "a.py"), _write(tmp_path / "b.py")
+
+    async def flow():
+        area, changed = _diag_area()
+        await area.open(a, preview=False)
+        await area.open(b, preview=False)
+        await area.show_diagnostics(a.as_uri(), [_diag(0, 1)])
+        await area.show_diagnostics(b.as_uri(), [_diag(0, 2)])
+        area.editor.markers.clear()
+        changed.clear()
+        await area.clear_diagnostics()
+        return area, changed
+
+    area, changed = asyncio.run(flow())
+    assert sorted(area.editor.markers) == sorted([(a.as_uri(), []), (b.as_uri(), [])])
+    assert area.problems.all() == [] and changed == [True]

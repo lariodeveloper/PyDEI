@@ -36,6 +36,10 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Arquivos alterados fora das abas | Sem `workspace/didChangeWatchedFiles`: o Jedi lê esses arquivos do disco quando precisa. | Quando incomodar |
 | `black` instalado sem uso | O `pylsp` 1.15 exige o `black` como dependência, mesmo sem o plugin de formatação. | Quando o `pylsp` deixar de exigir |
 | Erros do `pylsp` sem log | O stderr do servidor só aparece no console quando o Studio desiste de reiniciar (últimas 50 linhas). Não há arquivo de log. | Quando incomodar |
+| `pylsp` parado antes do sync | Quando o Jedi passar a abrir o Python do `.venv` (pedidos das tarefas 10 a 12), esse subprocesso pode prender arquivos `.pyd` e fazer o `uv sync` ou o "recriar ambiente" falharem no Windows. Parar o servidor antes do sync, como já se faz com o app. | 0.2, tarefa 10 |
+| Prazos e pedidos do servidor | `request()` não tem prazo; um `initialize` que responde erro deixa o servidor sem ficar pronto e sem aviso; pedidos do servidor (`client/registerCapability`, `window/workDoneProgress/create`) chegam ao `on_notification` como se fossem notificações. Tratar nas tarefas 10 a 12. | 0.2, tarefas 10 a 12 |
+| Corridas raras no ciclo de vida | Fechar o Studio enquanto um `start()` ainda para o servidor antigo pode abrir um `pylsp` novo, que morre quando o Studio termina. Os pedidos pendentes são compartilhados entre execuções, então uma queda tratada depois de um novo `start()` pode falhar um pedido da execução nova. | Quando incomodar |
+| `pylsp` fora do Windows | O `Popen` do servidor não usa `start_new_session`, então o `kill_tree` (`killpg`) do Linux e do macOS falharia. | Etapa Linux |
 | Inserção do designer não vista na tela | A inserção de um evento numa aba aberta foi verificada com um roteiro sobre o cliente real (o texto montado a partir dos eventos bateu com o do Monaco), não pelo designer na tela. | 0.2, tarefa 15 |
 
 ### Studio: identidade visual (tarefa 8.1)

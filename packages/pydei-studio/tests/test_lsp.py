@@ -317,3 +317,40 @@ def test_start_twice_restarts(tmp_path, quick):
         assert server._run.process is not first and server.is_running()
     finally:
         server.stop()
+
+
+def test_stuck_server_blocks_neither_edits_nor_stop(tmp_path, quick):
+    """Final review Important 1: a server that stops reading must not freeze the Studio."""
+    server, log = _server(tmp_path, "--stop-reading")
+    server.start()
+    assert _wait(lambda: "initialized" in _methods(log))
+    time.sleep(0.2)  # ready: document notifications are being written now
+    began = time.monotonic()
+    server.open(U, "x = 1\n" * 5000)  # 30 KB: far more than the pipe holds
+    for _ in range(50):
+        server.change(U, [{"range": _r(0, 0, 0, 0), "text": "#"}])
+    assert time.monotonic() - began < 1
+    process = server._run.process
+    began = time.monotonic()
+    server.stop()
+    assert time.monotonic() - began < 3
+    assert process.poll() is not None
+
+
+def test_ensure_restarts_only_when_the_environment_changed(tmp_path, quick):
+    """Final review Important 2: every Run syncs; only a sync that changed things restarts."""
+    server, _ = _server(tmp_path)
+    try:
+        server.ensure("v1")
+        _ready(server)
+        first = server._run.process
+        server.ensure("v1")
+        assert server._run.process is first
+        server.ensure("v2")
+        _ready(server)
+        assert server._run.process is not first and first.poll() is not None
+        server.stop()
+        server.ensure("v2")  # stopped (or given up): a sync starts it again
+        _ready(server)
+    finally:
+        server.stop()

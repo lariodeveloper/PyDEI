@@ -94,3 +94,15 @@ def test_close_stops_language_server():
     studio.lsp = SimpleNamespace(stop=lambda: stopped.append(True))
     asyncio.run(studio.close())
     assert stopped == [True]
+
+
+def test_environment_stamp_changes_with_the_lock_file(tmp_path):
+    import os
+
+    from pydei.studio import main_window
+
+    (tmp_path / "uv.lock").write_text("a", encoding="utf-8")
+    before = main_window._environment_stamp(tmp_path)
+    assert before == main_window._environment_stamp(tmp_path)
+    os.utime(tmp_path / "uv.lock", ns=(1, 1))
+    assert main_window._environment_stamp(tmp_path) != before

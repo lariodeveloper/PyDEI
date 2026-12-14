@@ -1,6 +1,7 @@
 """Talks to pylsp for the open project (spec 2026-12-13-language-server-client). No Flet here."""
 
 import os
+import queue
 import re
 import subprocess
 import sys
@@ -73,9 +74,12 @@ class _Dispatcher:
 class _Run:
     """One pylsp process and its conversation."""
 
-    def __init__(self, process: subprocess.Popen, endpoint: Endpoint) -> None:
+    def __init__(self, process: subprocess.Popen, dispatcher: "_Dispatcher") -> None:
         self.process = process
-        self.endpoint = endpoint
+        # Messages go through a queue to one writer thread: a server that stops reading fills the
+        # pipe, and then only that thread waits (never the Flet loop, and never under the lock).
+        self.outbox: queue.Queue[dict | None] = queue.Queue()
+        self.endpoint = Endpoint(dispatcher, self.outbox.put)
         self.ready = False
         self.stopping = False
         self.queued: list[tuple[str, dict, Future]] = []  # requests sent once ready
@@ -110,6 +114,7 @@ class LanguageServer:
         self._wanted = False  # between start() and stop()
         self._crashes: deque[float] = deque()
         self._timer: threading.Timer | None = None
+        self._environment: object = None  # what ensure() last started with
 
     # Process
 
@@ -120,6 +125,13 @@ class LanguageServer:
             self._wanted = True
             self._crashes.clear()
         self._relaunch()
+
+    def ensure(self, environment: object) -> None:
+        """Start pylsp unless it runs for this same environment (any comparable stamp)."""
+        if self.is_running() and environment == self._environment:
+            return
+        self._environment = environment
+        self.start()
 
     def _relaunch(self) -> None:
         with self._lock:
@@ -141,9 +153,9 @@ class LanguageServer:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
-        writer = JsonRpcStreamWriter(process.stdin)
-        run = _Run(process, Endpoint(_Dispatcher(self.on_notification), writer.write))
+        run = _Run(process, _Dispatcher(self.on_notification))
         self._run = run
+        threading.Thread(target=self._write, args=(run,), daemon=True).start()
         reader = JsonRpcStreamReader(process.stdout)
         threading.Thread(target=reader.listen, args=(run.endpoint.consume,), daemon=True).start()
         run.stderr_reader = threading.Thread(target=self._read_stderr, args=(run,), daemon=True)
@@ -177,6 +189,16 @@ class LanguageServer:
             run.queued.clear()
 
     @staticmethod
+    def _write(run: _Run) -> None:
+        writer = JsonRpcStreamWriter(run.process.stdin)
+        while (message := run.outbox.get()) is not None:
+            writer.write(message)  # logs and drops on a broken pipe
+        try:
+            run.process.stdin.close()
+        except OSError:  # the server is gone
+            pass
+
+    @staticmethod
     def _read_stderr(run: _Run) -> None:
         for line in run.process.stderr:
             run.stderr.append(line.decode("utf-8", errors="replace").rstrip())
@@ -189,6 +211,7 @@ class LanguageServer:
                 self._run = None
         if not crashed:
             return
+        run.outbox.put(None)
         run.endpoint.shutdown()
         self._fail_pending()
         now = time.monotonic()
@@ -228,21 +251,29 @@ class LanguageServer:
                 run.stopping = True
         if run is None:
             return
-        try:
-            if run.ready and run.process.poll() is None:
-                run.endpoint.request("shutdown").result(SHUTDOWN_TIMEOUT)
-                run.endpoint.notify("exit")
-                run.process.wait(SHUTDOWN_TIMEOUT)
-        except Exception:  # noqa: BLE001 - a stuck or dead server is killed below
-            pass
+        if run.ready and run.process.poll() is None:
+            # in a thread with a deadline: a server that stopped reading never gets these
+            polite = threading.Thread(target=self._shut_down, args=(run,), daemon=True)
+            polite.start()
+            polite.join(2 * SHUTDOWN_TIMEOUT)
         if run.process.poll() is None:
             kill_tree(run.process)
             try:
                 run.process.wait(SHUTDOWN_TIMEOUT)
             except subprocess.TimeoutExpired:
                 pass
+        run.outbox.put(None)
         run.endpoint.shutdown()
         self._fail_pending()
+
+    @staticmethod
+    def _shut_down(run: _Run) -> None:
+        try:
+            run.endpoint.request("shutdown").result(SHUTDOWN_TIMEOUT)
+            run.endpoint.notify("exit")
+            run.process.wait(SHUTDOWN_TIMEOUT)
+        except Exception:  # noqa: BLE001 - a stuck or dead server is killed by stop()
+            pass
 
     def is_running(self) -> bool:
         run = self._run

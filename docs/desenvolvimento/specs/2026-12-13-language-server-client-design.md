@@ -104,7 +104,8 @@ Até esse ponto, `request` devolve um `Future` que só é resolvido depois do `i
   2. chama `on_status` com uma linha curta e o código de saída;
   3. reinicia depois de 1 s.
 - **Limite:** três quedas em 60 s fazem o cliente desistir até o próximo `start()` explícito. Nesse caso, `on_status` recebe a mensagem de desistência com as últimas linhas do stderr.
-- Um `start()` com o servidor já rodando reinicia o servidor. O Studio usa isso depois de cada `uv sync` bem-sucedido, para o Jedi ver dependências novas.
+- Um `start()` com o servidor já rodando reinicia o servidor. Depois de cada `uv sync` bem-sucedido, o Studio chama `ensure(carimbo)`, que só (re)inicia quando o servidor não está rodando ou quando o carimbo do ambiente mudou (datas de `pyproject.toml`, `uv.lock` e `.venv/pyvenv.cfg`). Assim o Jedi vê dependências novas sem reiniciar a cada Run, que também sincroniza. *Mudado na revisão final.*
+- Todas as mensagens ao servidor passam por uma fila e uma thread de escrita por execução, e o `shutdown`/`exit` do `stop()` roda numa thread com prazo. Um servidor que para de ler a entrada nunca trava a digitação nem o fechamento. *Acrescentado na revisão final.*
 
 **Encerramento.**
 - `stop()` envia `shutdown`, espera até 2 s pela resposta, envia `exit` e espera até 2 s pelo fim do processo.

@@ -118,10 +118,11 @@ class EditorArea:
             self._redraw()
 
     def _on_edit(self, e: ft.Event) -> None:
-        data = json.loads(e.data)
-        tab = self._tab_of(data["uri"])
-        if tab is not None:
-            self._lsp("change", tab.path, data["changes"])
+        # By uri, not by tab: during a rename the tab already has its new path while Monaco
+        # still reports the old uri. The server only holds Python documents and ignores others.
+        if self.lsp is not None:
+            data = json.loads(e.data)
+            self.lsp.change(data["uri"], data["changes"])
 
     def _lsp(self, method: str, path: Path, *args) -> None:
         """Tell the language server about a Python document (others don't concern it)."""

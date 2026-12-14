@@ -1,6 +1,7 @@
 """A fake language server for test_lsp.py: logs what it receives; flags change its behavior.
 
-Usage: python fake_lsp.py LOG [--slow-init] [--ignore-shutdown]. LOG may hold "{n}": each run
+Usage: python fake_lsp.py LOG [--slow-init] [--ignore-shutdown] [--stop-reading].
+LOG may hold "{n}": each run
 then logs to the first free number, so restarts are told apart.
 """
 
@@ -30,6 +31,8 @@ def consume(message: dict) -> None:
     method = message.get("method")
     with open(log, "a", encoding="utf-8") as file:
         file.write(json.dumps({"method": method, "params": message.get("params")}) + "\n")
+    if method == "initialized" and "--stop-reading" in flags:
+        time.sleep(3600)  # stuck: stdin is no longer read, so the pipe fills up
     if method == "initialize":
         if "--slow-init" in flags:
             time.sleep(0.5)

@@ -81,6 +81,12 @@ def _menu(label: str, items: list[tuple[str, object]]) -> ft.SubmenuButton:
 PREFS_TIMEOUT = 5  # seconds; the client may never answer
 
 
+def _environment_stamp(root: Path) -> tuple:
+    """Changes when a sync may have changed the project's packages (or recreated the venv)."""
+    files = (root / "pyproject.toml", root / "uv.lock", root / ".venv" / "pyvenv.cfg")
+    return tuple(f.stat().st_mtime_ns if f.exists() else None for f in files)
+
+
 async def _saved_theme(studio: Studio) -> ft.ThemeMode:
     """The theme chosen last time; System when nothing (readable) was saved."""
     try:
@@ -268,8 +274,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
             break
         studio.sync_process = None
         if ready and not studio.closing:
-            # (re)started after every sync, so Jedi sees packages the sync just installed
-            await asyncio.to_thread(studio.lsp.start)
+            # restarted when the sync may have changed packages, so Jedi sees them
+            await asyncio.to_thread(studio.lsp.ensure, _environment_stamp(project.root))
         preparing = False
         refresh_run_controls()
         return ready

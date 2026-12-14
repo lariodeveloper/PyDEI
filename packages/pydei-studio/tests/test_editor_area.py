@@ -152,8 +152,7 @@ def test_lsp_ignores_non_python(tmp_path):
 
     async def flow():
         area, calls = _lsp_area()
-        await area.open(path)
-        area._on_edit(SimpleNamespace(data=json.dumps({"uri": path.as_uri(), "changes": []})))
+        await area.open(path)  # never opened there, so the server ignores its edits
         area.tabs.set_dirty(path, True)
         await area.save()
         await area.close(area.tabs.active)
@@ -212,3 +211,17 @@ def test_lsp_none_is_fine(tmp_path):
         return area.tabs.tabs
 
     assert asyncio.run(flow()) == []
+
+
+def test_lsp_edit_with_the_old_uri_during_a_rename_is_kept(tmp_path):
+    """Final review Important 4: an edit sent before Monaco saw the rename must still arrive."""
+    a = _write(tmp_path / "a.py")
+
+    async def flow():
+        area, calls = _lsp_area()
+        await area.open(a, preview=False)
+        area.tabs.rename(a, tmp_path / "b.py")  # what renamed() does before awaiting the editor
+        area._on_edit(SimpleNamespace(data=json.dumps({"uri": a.as_uri(), "changes": []})))
+        return calls
+
+    assert asyncio.run(flow())[-1] == ("change", a.as_uri(), [])

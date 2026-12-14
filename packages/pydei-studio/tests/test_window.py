@@ -106,3 +106,23 @@ def test_environment_stamp_changes_with_the_lock_file(tmp_path):
     assert before == main_window._environment_stamp(tmp_path)
     os.utime(tmp_path / "uv.lock", ns=(1, 1))
     assert main_window._environment_stamp(tmp_path) != before
+
+
+def test_must_stop_before_sync():
+    from pydei.studio import main_window
+
+    assert not main_window.must_stop_before_sync(None, (1, 2, 3))
+    assert not main_window.must_stop_before_sync((1, 2, 3), (1, 2, 9))  # only the venv was touched
+    assert main_window.must_stop_before_sync((1, 2, 3), (5, 2, 3))  # pyproject.toml changed
+    assert main_window.must_stop_before_sync(
+        (1, 2, 3), (1, None, 3)
+    )  # uv.lock changed or went away
+
+
+def test_failed_sync_restarts_with_a_stamp_that_forces_the_next_stop():
+    """Review Important 1: after a failed sync the next sync must still stop the server."""
+    from pydei.studio import main_window
+
+    now = (5, 6, 7)
+    assert main_window.restart_stamp(now, synced=True) == now
+    assert main_window.must_stop_before_sync(main_window.restart_stamp(now, synced=False), now)

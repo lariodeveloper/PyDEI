@@ -24,6 +24,8 @@ RESTART_DELAY = 1.0
 CRASH_WINDOW = 60.0
 MAX_CRASHES = 3  # crashes within CRASH_WINDOW before giving up until the next start()
 STDERR_LINES = 50
+WARMUP_NAME = "__pydei_warmup__.py"  # a document only the server sees: never on disk
+WARMUP_TEXT = "import os\nos."
 
 _EOL = re.compile(r"\r\n|\r|\n")
 
@@ -168,20 +170,39 @@ class LanguageServer:
             "rootUri": self.root.as_uri(),
             "rootPath": str(self.root),
             "workspaceFolders": [{"uri": self.root.as_uri(), "name": self.root.name}],
-            "capabilities": {"textDocument": {"synchronization": {"didSave": True}}},
+            "capabilities": {
+                "textDocument": {
+                    "synchronization": {"didSave": True},
+                    "completion": {  # Monaco takes snippets (method parameters) and markdown
+                        "completionItem": {
+                            "snippetSupport": True,
+                            "documentationFormat": ["markdown", "plaintext"],
+                        }
+                    },
+                }
+            },
         }
         initialized = run.endpoint.request("initialize", params)
         initialized.add_done_callback(lambda future: self._initialized(run, future))
 
     def _initialized(self, run: _Run, future: Future) -> None:
-        if future.cancelled() or future.exception() is not None:
+        if future.cancelled():
+            return
+        if future.exception() is not None:
+            if run is self._run:  # not from this reader thread: stop() kills what it reads
+                give_up = threading.Thread(
+                    target=self._give_up, args=(run, future.exception()), daemon=True
+                )
+                give_up.start()
             return
         with self._lock:
             if run is not self._run:
                 return
             run.endpoint.notify("initialized", {})
             jedi = {"environment": str(self.python)}
-            settings = {"pylsp": {"plugins": {"jedi": jedi}}}
+            # include_params has no default in pylsp: without it, methods come without parameters
+            plugins = {"jedi": jedi, "jedi_completion": {"include_params": True}}
+            settings = {"pylsp": {"plugins": plugins}}
             run.endpoint.notify("workspace/didChangeConfiguration", {"settings": settings})
             for uri in self._docs:
                 self._did_open(run, uri)
@@ -189,6 +210,28 @@ class LanguageServer:
             for method, params, result in run.queued:
                 self._send(run, method, params, result)
             run.queued.clear()
+            self._warm_up(run)
+
+    def _warm_up(self, run: _Run) -> None:
+        """Make Jedi load the project's Python now, not on the user's first completion."""
+        uri = (self.root / WARMUP_NAME).as_uri()
+        document = {"uri": uri, "languageId": "python", "version": 1, "text": WARMUP_TEXT}
+        run.endpoint.notify("textDocument/didOpen", {"textDocument": document})
+        position = {"line": 1, "character": 3}
+        params = {"textDocument": {"uri": uri}, "position": position}
+
+        def close(_: Future) -> None:
+            with self._lock:
+                if run is self._run and run.process.poll() is None:
+                    run.endpoint.notify("textDocument/didClose", {"textDocument": {"uri": uri}})
+
+        run.endpoint.request("textDocument/completion", params).add_done_callback(close)
+
+    def _give_up(self, run: _Run, error: BaseException) -> None:
+        if run is not self._run:  # restarted meanwhile: that one is not ours to stop
+            return
+        self.stop()  # also fails the queued requests; _wanted = False means no restart
+        self.on_status(f"{TEXT['lsp_gave_up']}\n{error}")
 
     @staticmethod
     def _write(run: _Run) -> None:
@@ -278,6 +321,11 @@ class LanguageServer:
             run.process.wait(SHUTDOWN_TIMEOUT)
         except Exception:  # noqa: BLE001 - a stuck or dead server is killed by stop()
             pass
+
+    @property
+    def environment(self) -> object:
+        """The stamp ensure() last started the server with; None before any."""
+        return self._environment
 
     def is_running(self) -> bool:
         run = self._run

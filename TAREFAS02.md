@@ -42,7 +42,7 @@ git push origin main develop --tags
 | 8.1 | Identidade visual do Studio | §8 (Studio), RNF de usabilidade | 8 | Concluída |
 | 9 | Cliente do language server | RF-016, RNF-014 | 2, 6 | Concluída |
 | 10 | Diagnósticos | RF-016, RNF-005 | 9 | Concluída |
-| 11 | Autocomplete | RF-016, RNF-004 | 6, 9 | Pendente |
+| 11 | Autocomplete | RF-016, RNF-004 | 6, 9 | Concluída |
 | 12 | Ir para definição | RF-016 | 9 | Pendente |
 | 13 | Pendências da 0.1 marcadas para a 0.2 | `docs/pendencias.md` | 3, 6 | Pendente |
 | 14 | Guia do usuário em inglês | §19.6, §23.1 | 3, 12 | Pendente |

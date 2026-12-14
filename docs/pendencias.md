@@ -27,6 +27,16 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Apagar um form pela metade deixa o form aberto | Se o `send2trash` falhar depois do primeiro dos três arquivos, o form continua aberto no designer, e salvar recria os arquivos apagados. | 0.4 |
 | Renomear formulários | Continua bloqueado no Explorer ("Renaming forms comes in 0.4"). Ver a pendência da 0.1. | 0.4 |
 
+### Studio: diagnósticos (tarefa 10)
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Problemas de arquivos fechados | A aba Problems só lista os arquivos abertos, porque o `pylsp` só analisa esses (opção C da spec, recusada). | Quando fizer falta |
+| Regras do pyflakes | Não há como desligar ou configurar regras, nem mudar a severidade. | Quando fizer falta |
+| Latência medida sem o Monaco | O teste automatizado mede do `change()` até o `publishDiagnostics` (p95 ≤ 1 s, cerca de 0,51 s hoje); a passagem ao Flet e o desenho do Monaco ficam fora. Na tela, o sublinhado apareceu antes do screenshot de 1,5 s, sem cronômetro. | Com testes de interface |
+| Teste de latência lento | `test_diagnostics_latency` leva cerca de 30 s (20 edições com 1,2 s entre elas) e dobra o tempo da suíte. Marcar como lento se incomodar no CI. | Quando incomodar |
+| Clique em Problems sem destaque | A linha da lista não muda de cor ao passar o mouse e não é alcançável pelo teclado. | 1.0 (acessibilidade) |
+
 ### Studio: language server (tarefa 9)
 
 | Pendência | Detalhe | Quando |

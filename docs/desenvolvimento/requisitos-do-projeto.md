@@ -1558,6 +1558,7 @@ Os principais resultados esperados são:
 | Janelas do Studio | Duas janelas abertas ao mesmo tempo, no mesmo processo Python: a principal (menu, barra de atividades, Explorer, editor e console) e a do designer (paleta, área de design, árvore e Inspector). O Flet não abre uma segunda janela pelo Python, então cada janela é um `ft.run_async` no mesmo loop, compartilhando o estado (spec `2026-12-09-project-explorer-design.md`) |
 | Aparência do Studio | Tema próprio "azul e dourado do Python", escuro e claro, com a escolha (Dark, Light, System) salva entre sessões; ícones e logo próprios; a área de design mantém a aparência do runtime (tarefa 8.1) |
 | Language server | `pylsp` no ambiente do Studio, com o Jedi apontado para o `.venv` do projeto; sincronização incremental das abas Python; reinício automático, limitado a três quedas em 60 s (tarefa 9) |
+| Diagnósticos | Pyflakes via `pylsp`; marcas no Monaco, total de problemas na aba e aba Problems com os arquivos abertos (não o projeto inteiro); diagnósticos também nos `_ui.py`; p95 ≤ 1 s medido por teste automatizado (tarefa 10) |
 | Eventos | Métodos síncronos e assíncronos |
 | Segurança ao abrir projetos | Modo de confiança do projeto |
 | Documentação do projeto | Site MkDocs + Material (`mkdocs.yml` na raiz, fontes em `docs/`); documentos de desenvolvimento em português em `docs/desenvolvimento/`; guia do usuário em inglês a partir da versão 0.2 |

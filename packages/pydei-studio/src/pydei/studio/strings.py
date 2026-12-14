@@ -13,6 +13,13 @@ TEXT: dict[str, str] = {
     "clear": "Clear",
     "run_separator": "▶ Run {time}",
     "process_exited": "Process exited with code {code}",
+    "problems": "Problems",
+    "problems_count": "Problems ({count})",
+    "no_problems": "No problems in open files",
+    "problem_error": "1 error",
+    "problem_errors": "{n} errors",
+    "problem_warning": "1 warning",
+    "problem_warnings": "{n} warnings",
     "lsp_restarting": "Language server stopped (exit {code}); restarting.",
     "lsp_gave_up": (
         "Language server keeps stopping; code intelligence is off until the project is synced"

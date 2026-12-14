@@ -106,3 +106,14 @@ def test_environment_stamp_changes_with_the_lock_file(tmp_path):
     assert before == main_window._environment_stamp(tmp_path)
     os.utime(tmp_path / "uv.lock", ns=(1, 1))
     assert main_window._environment_stamp(tmp_path) != before
+
+
+def test_must_stop_before_sync():
+    from pydei.studio import main_window
+
+    assert not main_window.must_stop_before_sync(None, (1, 2, 3))
+    assert not main_window.must_stop_before_sync((1, 2, 3), (1, 2, 9))  # only the venv was touched
+    assert main_window.must_stop_before_sync((1, 2, 3), (5, 2, 3))  # pyproject.toml changed
+    assert main_window.must_stop_before_sync(
+        (1, 2, 3), (1, None, 3)
+    )  # uv.lock changed or went away

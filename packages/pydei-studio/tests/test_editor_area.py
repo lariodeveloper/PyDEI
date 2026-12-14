@@ -1,6 +1,7 @@
 """EditorArea flows with a fake Monaco bridge (spec 2026-12-13-tabbed-editor)."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 
 import flet as ft
@@ -26,6 +27,17 @@ class FakeEditor:
     async def show_document(self, uri): ...
     async def close_document(self, uri):
         self.docs.pop(uri, None)
+
+    async def rename_document(self, old_uri, new_uri, language):
+        self.docs[new_uri] = self.docs.pop(old_uri)
+
+
+class FakeLsp:
+    def __init__(self) -> None:
+        self.calls: list[tuple] = []
+
+    def __getattr__(self, name):
+        return lambda *args: self.calls.append((name, *args))
 
 
 def _area() -> tuple[EditorArea, list]:
@@ -92,3 +104,111 @@ def test_form_file_opens_read_only(tmp_path):
         return area.tabs.active.read_only
 
     assert asyncio.run(flow()) is True
+
+
+# Language server (spec 2026-12-13-language-server-client)
+
+
+def _lsp_area():
+    area, _ = _area()
+    area.lsp = FakeLsp()
+    return area, area.lsp.calls
+
+
+def _write(path, text="x = 1\n"):
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return path
+
+
+def test_lsp_follows_python_tabs(tmp_path):
+    path = _write(tmp_path / "a.py")
+    uri = path.as_uri()
+    changes = [
+        {
+            "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 0}},
+            "text": "#",
+        }
+    ]
+
+    async def flow():
+        area, calls = _lsp_area()
+        await area.open(path, preview=False)
+        area._on_edit(SimpleNamespace(data=json.dumps({"uri": uri, "changes": changes})))
+        area.tabs.set_dirty(path, True)
+        assert await area.save()
+        assert await area.close(area.tabs.active)
+        return calls
+
+    assert asyncio.run(flow()) == [
+        ("open", uri, "x = 1\n"),
+        ("change", uri, changes),
+        ("save", uri),
+        ("close", uri),
+    ]
+
+
+def test_lsp_ignores_non_python(tmp_path):
+    path = _write(tmp_path / "notes.txt")
+
+    async def flow():
+        area, calls = _lsp_area()
+        await area.open(path)
+        area._on_edit(SimpleNamespace(data=json.dumps({"uri": path.as_uri(), "changes": []})))
+        area.tabs.set_dirty(path, True)
+        await area.save()
+        await area.close(area.tabs.active)
+        return calls
+
+    assert asyncio.run(flow()) == []
+
+
+def test_lsp_preview_replacement_closes(tmp_path):
+    a, b = _write(tmp_path / "a.py"), _write(tmp_path / "b.py")
+
+    async def flow():
+        area, calls = _lsp_area()
+        await area.open(a)
+        await area.open(b)  # replaces the preview tab of a
+        return calls
+
+    assert asyncio.run(flow()) == [
+        ("open", a.as_uri(), "x = 1\n"),
+        ("close", a.as_uri()),
+        ("open", b.as_uri(), "x = 1\n"),
+    ]
+
+
+def test_lsp_rename_and_delete(tmp_path):
+    a = _write(tmp_path / "a.py")
+    b, txt, back = tmp_path / "b.py", tmp_path / "b.txt", tmp_path / "c.py"
+
+    async def flow():
+        area, calls = _lsp_area()
+        await area.open(a, preview=False)
+        await area.renamed(a, b)
+        await area.renamed(b, txt)
+        await area.renamed(txt, back)
+        await area.deleted([back])
+        return calls
+
+    assert asyncio.run(flow()) == [
+        ("open", a.as_uri(), "x = 1\n"),
+        ("rename", a.as_uri(), b.as_uri()),
+        ("close", b.as_uri()),
+        ("open", back.as_uri(), "x = 1\n"),
+        ("close", back.as_uri()),
+    ]
+
+
+def test_lsp_none_is_fine(tmp_path):
+    path = _write(tmp_path / "a.py")
+
+    async def flow():
+        area, _ = _area()
+        await area.open(path)
+        area._on_edit(SimpleNamespace(data=json.dumps({"uri": path.as_uri(), "changes": []})))
+        await area.renamed(path, tmp_path / "b.py")
+        await area.deleted([tmp_path / "b.py"])
+        return area.tabs.tabs
+
+    assert asyncio.run(flow()) == []

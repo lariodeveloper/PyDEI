@@ -86,3 +86,11 @@ def test_saved_theme_gives_up_when_the_client_never_answers(monkeypatch):
     monkeypatch.setattr(main_window, "PREFS_TIMEOUT", 0.05)
     mode = asyncio.run(main_window._saved_theme(Studio(Path("."))))
     assert mode == ft.ThemeMode.SYSTEM
+
+
+def test_close_stops_language_server():
+    stopped: list = []
+    studio = Studio(Path("."))
+    studio.lsp = SimpleNamespace(stop=lambda: stopped.append(True))
+    asyncio.run(studio.close())
+    assert stopped == [True]

@@ -22,6 +22,7 @@ from .dialogs import ask, ask_text, show_error, show_message
 from .editor_area import EditorArea
 from .environment import SyncError, UvNotFoundError, find_runtime_dir, recreate, run_sync
 from .explorer import Explorer
+from .lsp import LanguageServer
 from .runner import AppRunner
 from .search_panel import SearchPanel
 from .state import StudioState
@@ -164,6 +165,9 @@ async def main(page: ft.Page, studio: Studio) -> None:
     # The exit marker is flushed after the run's last lines; the controls read the runner's state
     # then, because a new run may have started since.
     runner = studio.runner = AppRunner(project.root, venv_python(project.root), on_output, on_exit)
+    studio.lsp = LanguageServer(
+        project.root, venv_python(project.root), on_status=lambda m: bottom.write("info", m)
+    )
     studio.ready.set()
 
     async def on_new_form(e: ft.Event) -> None:
@@ -263,6 +267,9 @@ async def main(page: ft.Page, studio: Studio) -> None:
                     continue
             break
         studio.sync_process = None
+        if ready and not studio.closing:
+            # (re)started after every sync, so Jedi sees packages the sync just installed
+            await asyncio.to_thread(studio.lsp.start)
         preparing = False
         refresh_run_controls()
         return ready
@@ -298,6 +305,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
         await search.focus()
 
     editor = studio.editor = EditorArea(page, find_in_files)
+    editor.lsp = studio.lsp
     center = editor.control
 
     async def open_match(match: Match) -> None:

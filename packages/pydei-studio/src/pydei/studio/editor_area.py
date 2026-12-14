@@ -29,6 +29,10 @@ def _generated(path: Path) -> bool:
     return path.name.endswith("_ui.py") and bool(form_files(path))
 
 
+def _python(path: Path) -> bool:
+    return language_for(path.name) == "python"
+
+
 class EditorArea:
     def __init__(
         self, page: ft.Page, on_find_in_files: Callable[[], Awaitable[None]] | None = None
@@ -37,11 +41,13 @@ class EditorArea:
         self.on_find_in_files = on_find_in_files
         self.tabs = TabSet()
         self._checking = False  # a disk check is asking something: don't start another
+        self.lsp = None  # the LanguageServer once the project's environment is ready
         self.editor = CodeEditor(
             expand=True,
             dark=is_dark(page),
             shortcuts=["ctrl+s", "ctrl+w", "ctrl+shift+f"],
             on_change=self._on_change,
+            on_edit=self._on_edit,
             on_shortcut=self._on_shortcut,
         )
         self._bar = ft.Row(scroll=ft.ScrollMode.AUTO, spacing=0)
@@ -111,6 +117,17 @@ class EditorArea:
             self.tabs.set_dirty(tab.path, data["dirty"])
             self._redraw()
 
+    def _on_edit(self, e: ft.Event) -> None:
+        data = json.loads(e.data)
+        tab = self._tab_of(data["uri"])
+        if tab is not None:
+            self._lsp("change", tab.path, data["changes"])
+
+    def _lsp(self, method: str, path: Path, *args) -> None:
+        """Tell the language server about a Python document (others don't concern it)."""
+        if self.lsp is not None and _python(path):
+            getattr(self.lsp, method)(path.as_uri(), *args)
+
     async def _on_shortcut(self, e: ft.Event) -> None:
         key = json.loads(e.data)["key"]
         if key == "ctrl+s":
@@ -141,8 +158,10 @@ class EditorArea:
         tab.read_only = path.suffix == ".pydeiform" or _generated(path)
         if replaced is not None:
             await self.editor.close_document(replaced.path.as_uri())
+            self._lsp("close", replaced.path)
         language = language_for(path.name)
         await self.editor.open_document(path.as_uri(), file.text, language, tab.read_only)
+        self._lsp("open", path, file.text)
         self._redraw()
 
     async def activate(self, tab: Tab) -> None:
@@ -194,6 +213,7 @@ class EditorArea:
         # ponytail: keys typed between get_text and mark_saved count as saved; a version check
         # in the bridge would close that window if it ever matters.
         await self.editor.mark_saved(uri)
+        self._lsp("save", tab.path)
         tab.dirty = tab.deleted = False
         self._redraw()
         return True
@@ -220,6 +240,7 @@ class EditorArea:
                 return False
         active = self.tabs.close(tab.path)
         await self.editor.close_document(tab.path.as_uri())
+        self._lsp("close", tab.path)
         if active is not None:
             await self.editor.show_document(active.path.as_uri())
         self._redraw()
@@ -281,11 +302,18 @@ class EditorArea:
             await self.editor.rename_document(
                 before.as_uri(), after.as_uri(), language_for(after.name)
             )
+            if _python(before) and _python(after):
+                self._lsp("rename", before, after.as_uri())
+            elif _python(before):
+                self._lsp("close", before)
+            elif _python(after) and self.lsp is not None:
+                self._lsp("open", after, await self.editor.get_text(after.as_uri()))
         self._redraw()
 
     async def deleted(self, paths: list[Path]) -> None:
         for tab in self.tabs.remove(paths):
             await self.editor.close_document(tab.path.as_uri())
+            self._lsp("close", tab.path)
         if self.tabs.active is not None:
             await self.editor.show_document(self.tabs.active.path.as_uri())
         self._redraw()

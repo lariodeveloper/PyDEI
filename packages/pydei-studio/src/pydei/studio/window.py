@@ -17,6 +17,7 @@ from pydei.designer import CodeEditError
 from .bottom_panel import BottomPanel
 from .dialogs import ask, choose, show_error, show_message
 from .event_flow import open_event_method
+from .lsp import LanguageServer
 from .runner import AppRunner, kill_tree
 from .state import StudioState
 from .strings import TEXT
@@ -31,6 +32,7 @@ class Studio:
         self.project_path = project_path
         self.state: StudioState | None = None
         self.runner: AppRunner | None = None
+        self.lsp: LanguageServer | None = None
         self.editor = None  # EditorArea of the main window
         self.main_page: ft.Page | None = None
         self.designer_page: ft.Page | None = None
@@ -149,6 +151,8 @@ class Studio:
             kill_tree(self.sync_process)  # don't keep the Studio alive waiting for uv
         if self.runner is not None:
             self.runner.stop()
+        if self.lsp is not None:
+            await asyncio.to_thread(self.lsp.stop)  # up to a few seconds if pylsp is stuck
         for page in (self.designer_page, self.main_page):
             if page is None:
                 continue

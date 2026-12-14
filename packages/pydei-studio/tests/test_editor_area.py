@@ -354,3 +354,21 @@ def test_reset_clears_everything(tmp_path):
     area, changed = asyncio.run(flow())
     assert sorted(area.editor.markers) == sorted([(a.as_uri(), []), (b.as_uri(), [])])
     assert area.problems.all() == [] and changed == [True]
+
+
+def test_rename_away_from_python_removes_markers(tmp_path):
+    """Final review Important 1: the Monaco model (and its markers) survives a rename."""
+    a, txt = _write(tmp_path / "a.py"), tmp_path / "a.txt"
+
+    async def flow():
+        area, changed = _diag_area()
+        await area.open(a, preview=False)
+        await area.show_diagnostics(a.as_uri(), [_diag(0, 1)])
+        area.editor.markers.clear()
+        changed.clear()
+        await area.renamed(a, txt)
+        return area, changed
+
+    area, changed = asyncio.run(flow())
+    assert area.editor.markers == [(txt.as_uri(), [])]
+    assert area.problems.all() == [] and changed == [True]

@@ -341,7 +341,11 @@ class EditorArea:
             await self.editor.rename_document(
                 before.as_uri(), after.as_uri(), language_for(after.name)
             )
-            self._forget(before)
+            # Monaco keeps the model, markers included: clear them under the new uri (a
+            # Python file gets fresh ones from the server's next publish)
+            if self.problems.clear(before.as_uri()):
+                await self.editor.set_markers(after.as_uri(), [])
+                self.on_problems()
             if _python(before) and _python(after):
                 self._lsp("rename", before, after.as_uri())
             elif _python(before):

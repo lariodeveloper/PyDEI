@@ -35,6 +35,13 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Regras do pyflakes | Não há como desligar ou configurar regras, nem mudar a severidade. | Quando fizer falta |
 | Latência medida sem o Monaco | O teste automatizado mede do `change()` até o `publishDiagnostics` (p95 ≤ 1 s, cerca de 0,51 s hoje); a passagem ao Flet e o desenho do Monaco ficam fora. Na tela, o sublinhado apareceu antes do screenshot de 1,5 s, sem cronômetro. | Com testes de interface |
 | Teste de latência lento | `test_diagnostics_latency` leva cerca de 30 s (20 edições com 1,2 s entre elas) e dobra o tempo da suíte. Marcar como lento se incomodar no CI. | Quando incomodar |
+| Coluna errada em linhas com acento | Vem do `pylsp`: nos avisos do pyflakes a coluna inicial chega em bytes UTF-8 (em `s = "ação"; print(s, y)`, o `y` chega na coluna 23, e não 21), e nos erros de sintaxe ela chega deslocada em um caractere. A linha e a mensagem ficam certas; o sublinhado e a seleção do clique começam alguns caracteres à direita. Corrigir no cliente exige distinguir os dois casos; melhor resolver no `pylsp`. | Quando o `pylsp` corrigir, ou na 1.0 |
+| Publicação atrasada depois da desistência | Um `publishDiagnostics` ainda no pipe de um servidor que caiu pode chegar depois da limpeza; sem novo servidor (desistência), esses problemas ficam até a próxima sincronização. Repassar notificações só da execução atual. | Quando incomodar |
+| Limpeza e publicação intercaladas | `clear_diagnostics` limpa a lista e depois apaga as marcas aba por aba; uma publicação do servidor novo entre esses passos pode ficar sem marcas até a próxima edição. Improvável (o `pylsp` leva mais para subir). | Quando incomodar |
+| Caminho a partir do uri | `uri_path` perde o servidor de caminhos UNC (`\\servidor\pasta`) e, no Python 3.12, troca a letra do drive para maiúscula. Hoje o projeto sempre passa por `resolve()`; usar o caminho da aba em vez de converter o uri. | Quando incomodar |
+| Notificação durante o fechamento | `on_notification` não confere `studio.closing`; um diagnóstico publicado durante o fechamento só gera um traceback no stderr. | Quando incomodar |
+| Aba Problems redesenhada inteira | Cada mudança reconstrói todas as linhas e atualiza o painel todo. Atualizar só a lista e limitar o número de linhas (por exemplo 500). | Quando houver muitos problemas |
+| Teste de latência no CI | Mede cerca de 0,51 s contra o limite de 1 s; pode falhar num runner sobrecarregado. | Se falhar no CI |
 | Clique em Problems sem destaque | A linha da lista não muda de cor ao passar o mouse e não é alcançável pelo teclado. | 1.0 (acessibilidade) |
 
 ### Studio: language server (tarefa 9)

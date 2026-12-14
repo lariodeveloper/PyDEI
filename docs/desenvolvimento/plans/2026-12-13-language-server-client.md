@@ -44,7 +44,7 @@
 
 ---
 
-### Tarefa 1: dependência e `apply_changes`
+### Task 1: dependência e `apply_changes`
 
 **Arquivos:**
 - Modificar: `packages/pydei-studio/pyproject.toml` (dependencies: `"python-lsp-server>=1.15"`) e `uv.lock` (`uv lock`).
@@ -96,7 +96,7 @@ def test_apply_end_of_document():
 - [ ] **Passo 4:** rode o mesmo comando. Esperado: PASS.
 - [ ] **Passo 5:** `git add packages/pydei-studio/pyproject.toml uv.lock packages/pydei-studio/src/pydei/studio/lsp.py packages/pydei-studio/tests/test_lsp.py && git commit -m "feat(studio): language server dependency and LSP text edits"`
 
-### Tarefa 2: `LanguageServer`, conversa e documentos
+### Task 2: `LanguageServer`, conversa e documentos
 
 **Arquivos:**
 - Modificar: `packages/pydei-studio/src/pydei/studio/lsp.py`.
@@ -171,7 +171,7 @@ class LanguageServer:
 - [ ] **Passo 4:** mesmo comando. Esperado: PASS. O teste do `pylsp` real leva poucos segundos.
 - [ ] **Passo 5:** `git add packages/pydei-studio/src/pydei/studio/lsp.py packages/pydei-studio/tests/fake_lsp.py packages/pydei-studio/tests/test_lsp.py && git commit -m "feat(studio): language server client with document sync"`
 
-### Tarefa 3: quedas, reinício e encerramento firme
+### Task 3: quedas, reinício e encerramento firme
 
 **Arquivos:** `lsp.py` e `test_lsp.py`.
 
@@ -200,7 +200,7 @@ class LanguageServer:
 - [ ] **Passo 4:** rodar `test_lsp.py`. Esperado: PASS. Rode duas vezes para pegar instabilidade de tempo.
 - [ ] **Passo 5:** `git commit -am "feat(studio): restart the language server when it crashes"`, incluindo o `strings.py`.
 
-### Tarefa 4: o editor emite as edições
+### Task 4: o editor emite as edições
 
 **Arquivos:**
 - `packages/pydei-editor/src/pydei/editor/web/index.html`
@@ -223,7 +223,7 @@ class LanguageServer:
 - [ ] **Passo 4:** rodar o teste. Esperado: PASS. Depois, rode `uv run python -m pydei.editor.demo` com um handler de impressão temporário (não commitar) e confira que cada tecla imprime um `edit` com a posição certa. Se a demo não aceitar handlers, deixe essa verificação para o passo manual da tarefa 6.
 - [ ] **Passo 5:** `git commit -am "feat(editor): emit LSP-shaped edit events"`
 
-### Tarefa 5: o Studio liga o editor ao servidor
+### Task 5: o Studio liga o editor ao servidor
 
 **Arquivos:**
 - `packages/pydei-studio/src/pydei/studio/editor_area.py`
@@ -265,7 +265,7 @@ class LanguageServer:
 - [ ] **Passo 4:** o mesmo comando. Esperado: PASS. Depois, rode a suíte inteira com `ruff check .` e `ruff format --check .`. Esperado: tudo verde.
 - [ ] **Passo 5:** `git commit -am "feat(studio): keep the language server in sync with the editor tabs"`
 
-### Tarefa 6: verificação manual e fechamento
+### Task 6: verificação manual e fechamento
 
 **Arquivos:**
 - `docs/pendencias.md`

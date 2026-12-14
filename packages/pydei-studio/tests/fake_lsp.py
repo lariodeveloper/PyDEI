@@ -1,6 +1,6 @@
 """A fake language server for test_lsp.py: logs what it receives; flags change its behavior.
 
-Usage: python fake_lsp.py LOG [--slow-init] [--ignore-shutdown] [--stop-reading].
+Usage: python fake_lsp.py LOG [--slow-init] [--ignore-shutdown] [--stop-reading] [--fail-init].
 LOG may hold "{n}": each run
 then logs to the first free number, so restarts are told apart.
 """
@@ -36,14 +36,22 @@ def consume(message: dict) -> None:
     if method == "initialize":
         if "--slow-init" in flags:
             time.sleep(0.5)
-        reply(message, {"capabilities": {"textDocumentSync": 2}})
+        if "--fail-init" in flags:
+            error = {"code": -32603, "message": "init failed"}
+            writer.write({"jsonrpc": "2.0", "id": message["id"], "error": error})
+        else:
+            reply(message, {"capabilities": {"textDocumentSync": 2}})
     elif method == "shutdown" and "--ignore-shutdown" not in flags:
         reply(message, None)
     elif method == "exit" and "--ignore-shutdown" not in flags:
         os._exit(0)
     elif method == "test/echo":
         reply(message, message["params"])
-    elif method == "textDocument/didOpen" and "crash" in message["params"]["textDocument"]["uri"]:
+    elif method == "textDocument/completion":
+        reply(message, [])
+    elif method == "textDocument/didOpen" and message["params"]["textDocument"]["uri"].endswith(
+        "/crash.py"
+    ):
         os._exit(3)
     elif method == "test/publish":
         params = message["params"]

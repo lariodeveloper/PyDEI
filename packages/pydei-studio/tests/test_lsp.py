@@ -62,10 +62,19 @@ def _wait(cond, timeout=5.0):
     return False
 
 
-def _messages(log: Path) -> list[dict]:
+def _raw(log: Path) -> list[dict]:
     if not log.exists():
         return []
     return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+
+
+def _uri(message: dict) -> str:
+    return ((message["params"] or {}).get("textDocument") or {}).get("uri", "")
+
+
+def _messages(log: Path) -> list[dict]:
+    """What the server got, without the warm-up document's messages."""
+    return [m for m in _raw(log) if not _uri(m).endswith(lsp.WARMUP_NAME)]
 
 
 def _methods(log: Path) -> list[str]:
@@ -427,5 +436,111 @@ def test_diagnostics_latency(tmp_path):
             times.append(expected() - began)
             time.sleep(1.2)
         assert sorted(times)[18] <= 1.0, times
+    finally:
+        server.stop()
+
+
+# Warm-up and a failed initialize (spec 2026-12-14-autocomplete)
+
+
+def test_warm_up_opens_asks_and_closes(tmp_path):
+    server, log = _server(tmp_path)
+    server.start()
+    try:
+        _ready(server)
+        uri = (tmp_path / lsp.WARMUP_NAME).as_uri()
+
+        def warm():
+            return [m for m in _raw(log) if _uri(m) == uri]
+
+        assert _wait(
+            lambda: (
+                [m["method"] for m in warm()]
+                == ["textDocument/didOpen", "textDocument/completion", "textDocument/didClose"]
+            )
+        )
+        assert warm()[0]["params"]["textDocument"]["text"] == "import os\nos."
+        assert warm()[1]["params"]["position"] == {"line": 1, "character": 3}
+        assert server.text(uri) is None
+        assert not (tmp_path / lsp.WARMUP_NAME).exists()
+    finally:
+        server.stop()
+
+
+def test_failed_initialize_gives_up(tmp_path, quick):
+    status: list[str] = []
+    server, log = _server(tmp_path, "--fail-init", on_status=status.append)
+    server.start()
+    with pytest.raises(lsp.ServerStopped):
+        server.request("test/echo", {}).result(5)  # queued before ready
+    assert _wait(lambda: status)
+    assert status[0].startswith(TEXT["lsp_gave_up"]) and "init failed" in status[0]
+    time.sleep(0.3)  # several RESTART_DELAYs: no restart
+    assert not server.is_running()
+    assert _methods(log).count("initialize") == 1
+
+
+def test_environment_is_what_ensure_started_with(tmp_path, quick):
+    server, _ = _server(tmp_path)
+    assert server.environment is None
+    server.ensure(("a",))
+    try:
+        assert server.environment == ("a",)
+    finally:
+        server.stop()
+
+
+FORM_UI = """from pydei.runtime import Form
+from pydei.runtime.components import Label, TextField
+
+
+class FUI(Form):
+    status: Label
+    name: TextField
+"""
+
+FORM = """from .f_ui import FUI
+
+
+class F(FUI):
+    def on_click(self, e):
+        {}"""
+
+
+def test_completion_latency(tmp_path):
+    """RNF-004 (§19.4): completion within 500 ms in 95% of requests, after the warm-up."""
+    forms = tmp_path / "src" / "forms"
+    forms.mkdir(parents=True)
+    (forms / "f_ui.py").write_text(FORM_UI, encoding="utf-8")
+    path = forms / "f.py"
+    path.write_text(FORM.format("self."), encoding="utf-8")
+    uri = path.as_uri()
+    server = LanguageServer(tmp_path, Path(sys.executable))
+    server.start()
+
+    def complete(tail: str, timeout: float) -> tuple[float, list[str]]:
+        text = FORM.format(tail)
+        server.change(uri, [{"text": text}])
+        lines = text.split("\n")
+        position = {"line": len(lines) - 1, "character": len(lines[-1])}
+        params = {"textDocument": {"uri": uri}, "position": position}
+        began = time.monotonic()
+        result = server.request("textDocument/completion", params).result(timeout)
+        took = time.monotonic() - began
+        items = result["items"] if isinstance(result, dict) else result
+        return took, [item["label"] for item in items]
+
+    try:
+        server.open(uri, FORM.format("self."))
+        cases = [("self.", "status"), ("self.status.", "value")]
+        for tail, _ in cases:
+            complete(tail, 60)  # Jedi loads the modules once
+        times = []
+        for i in range(20):
+            tail, expected = cases[i % 2]
+            took, labels = complete(tail, 10)
+            assert expected in labels, (tail, labels)
+            times.append(took)
+        assert sorted(times)[18] <= 0.5, times
     finally:
         server.stop()

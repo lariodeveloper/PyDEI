@@ -92,6 +92,13 @@ require(['vs/editor/editor.main'], function () {
                       end: { line: r.endLineNumber - 1, character: r.endColumn - 1 } },
              text: c.text };
   }
+  function toMarker(d) {  // LSP diagnostic (0-based) -> Monaco marker (1-based)
+    const r = d.range, S = monaco.MarkerSeverity;
+    const severity = { 1: S.Error, 2: S.Warning, 3: S.Info, 4: S.Hint }[d.severity ?? 1] ?? S.Error;
+    return { startLineNumber: r.start.line + 1, startColumn: r.start.character + 1,
+             endLineNumber: r.end.line + 1, endColumn: r.end.character + 1,
+             severity, message: d.message, source: d.source };
+  }
   function refreshDirty(uri) {
     const d = docs[uri];
     const dirty = d.model.getAlternativeVersionId() !== d.saved;
@@ -136,6 +143,7 @@ require(['vs/editor/editor.main'], function () {
     }
     else if (!docs[m.uri] && !docs[m.old_uri] && m.type !== 'request') { /* closed: ignore */ }
     else if (m.type === 'show') show(m.uri);
+    else if (m.type === 'markers') monaco.editor.setModelMarkers(docs[m.uri].model, 'pydei', m.markers.map(toMarker));
     else if (m.type === 'close') {
       docs[m.uri].model.dispose();
       delete docs[m.uri];

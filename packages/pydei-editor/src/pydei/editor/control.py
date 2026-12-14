@@ -87,6 +87,10 @@ class CodeEditor(ft.LayoutControl):
         edit: it can be undone and leaves the document changed."""
         await self._post({"type": "insert", "uri": uri, "line": line, "text": text})
 
+    async def set_markers(self, uri: str, markers: list[dict]) -> None:
+        """Show LSP diagnostics (0-based ranges) as the document's markers; [] removes them."""
+        await self._post({"type": "markers", "uri": uri, "markers": markers})
+
     async def reveal(self, uri: str, line: int, column: int, length: int) -> None:
         """Show the document and select `length` UTF-16 units from line/column (1-based)."""
         message = {"uri": uri, "line": line, "column": column, "length": length}

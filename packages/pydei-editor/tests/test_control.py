@@ -130,3 +130,14 @@ def test_on_edit_is_declared():
 
     assert CodeEditor(on_edit=handler).on_edit is handler
     assert "on_edit" in CodeEditor.__doc__
+
+
+def test_set_markers_posts(monkeypatch):
+    diag = {
+        "range": {"start": {"line": 1, "character": 6}, "end": {"line": 1, "character": 7}},
+        "severity": 1,
+        "message": "undefined name 'y'",
+        "source": "pyflakes",
+    }
+    msg = _posted(monkeypatch, lambda ed: ed.set_markers("file:///a.py", [diag]))
+    assert msg == {"type": "markers", "uri": "file:///a.py", "markers": [diag]}

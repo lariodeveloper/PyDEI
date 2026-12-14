@@ -13,6 +13,11 @@ TEXT: dict[str, str] = {
     "clear": "Clear",
     "run_separator": "▶ Run {time}",
     "process_exited": "Process exited with code {code}",
+    "lsp_restarting": "Language server stopped (exit {code}); restarting.",
+    "lsp_gave_up": (
+        "Language server keeps stopping; code intelligence is off until the project is synced"
+        " again."
+    ),
     "process_stopped": "Process stopped",
     "palette": "Palette",
     "tree": "Components",

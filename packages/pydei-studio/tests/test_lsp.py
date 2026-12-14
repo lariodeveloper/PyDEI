@@ -6,7 +6,11 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
+from pydei.studio import lsp
 from pydei.studio.lsp import LanguageServer, apply_changes
+from pydei.studio.strings import TEXT
 
 
 def _r(l1, c1, l2, c2):
@@ -224,5 +228,92 @@ def test_real_pylsp_completes(tmp_path):
         result = server.request("textDocument/completion", params).result(60)
         items = result["items"] if isinstance(result, dict) else result
         assert any("path" in (item.get("insertText") or item["label"]) for item in items)
+    finally:
+        server.stop()
+
+
+# Crashes and restarts
+
+
+@pytest.fixture
+def quick(monkeypatch):
+    monkeypatch.setattr(lsp, "RESTART_DELAY", 0.05)
+    monkeypatch.setattr(lsp, "SHUTDOWN_TIMEOUT", 0.3)
+
+
+def test_crash_restarts_and_reopens(tmp_path, quick):
+    status: list[str] = []
+    server, log = _server(tmp_path, log_name="log{n}.jsonl", on_status=status.append)
+    server.start()
+    try:
+        _ready(server)
+        server.open(U, "x = 1\n")
+        with pytest.raises(lsp.ServerStopped):
+            server.request("test/crash", {}).result(5)
+        second = tmp_path / "log2.jsonl"
+        assert _wait(lambda: _of(second, "textDocument/didOpen"))
+        assert status == [TEXT["lsp_restarting"].format(code=3)]
+        assert _methods(second)[0] == "initialize"
+        assert _of(second, "textDocument/didOpen")[0]["textDocument"]["text"] == "x = 1\n"
+    finally:
+        server.stop()
+
+
+def test_gives_up_after_three_crashes(tmp_path, quick):
+    status: list[str] = []
+    server, _ = _server(tmp_path, log_name="log{n}.jsonl", on_status=status.append)
+    server.open("file:///C:/p/crash.py", "")  # reopened on every restart: it always crashes
+    server.start()
+    assert _wait(lambda: any(m.startswith(TEXT["lsp_gave_up"]) for m in status))
+    time.sleep(0.3)
+    assert not server.is_running()
+    assert (tmp_path / "log3.jsonl").exists() and not (tmp_path / "log4.jsonl").exists()
+    assert status[:2] == [TEXT["lsp_restarting"].format(code=3)] * 2
+    server.close("file:///C:/p/crash.py")
+    server.start()  # an explicit start tries again
+    try:
+        _ready(server)
+    finally:
+        server.stop()
+
+
+def test_pending_request_fails_on_crash(tmp_path, quick):
+    server, _ = _server(tmp_path)
+    server.start()
+    try:
+        _ready(server)
+        hanging = server.request("test/hang", {})
+        server.request("test/crash", {})
+        with pytest.raises(lsp.ServerStopped):
+            hanging.result(5)
+    finally:
+        server.stop()
+
+
+def test_stop_kills_server_that_ignores_shutdown(tmp_path, quick):
+    status: list[str] = []
+    server, _ = _server(tmp_path, "--ignore-shutdown", on_status=status.append)
+    server.start()
+    _ready(server)
+    process = server._run.process
+    began = time.monotonic()
+    server.stop()
+    assert time.monotonic() - began < 2
+    assert process.poll() is not None
+    time.sleep(0.2)
+    assert status == []
+    assert not server.is_running()
+
+
+def test_start_twice_restarts(tmp_path, quick):
+    server, _ = _server(tmp_path)
+    server.start()
+    try:
+        _ready(server)
+        first = server._run.process
+        server.start()
+        _ready(server)
+        assert first.poll() is not None
+        assert server._run.process is not first and server.is_running()
     finally:
         server.stop()

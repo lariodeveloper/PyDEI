@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 from collections import deque
 from collections.abc import Callable
 from concurrent.futures import Future
@@ -15,8 +16,12 @@ from pylsp_jsonrpc.endpoint import Endpoint
 from pylsp_jsonrpc.streams import JsonRpcStreamReader, JsonRpcStreamWriter
 
 from .runner import kill_tree
+from .strings import TEXT
 
 SHUTDOWN_TIMEOUT = 2.0  # seconds for the answer to shutdown, then again for the process to end
+RESTART_DELAY = 1.0
+CRASH_WINDOW = 60.0
+MAX_CRASHES = 3  # crashes within CRASH_WINDOW before giving up until the next start()
 STDERR_LINES = 50
 
 _EOL = re.compile(r"\r\n|\r|\n")
@@ -75,6 +80,7 @@ class _Run:
         self.stopping = False
         self.queued: list[tuple[str, dict, Future]] = []  # requests sent once ready
         self.stderr: deque[str] = deque(maxlen=STDERR_LINES)
+        self.stderr_reader: threading.Thread | None = None
 
 
 class LanguageServer:
@@ -101,6 +107,9 @@ class LanguageServer:
         self._docs: dict[str, list] = {}  # uri -> [text, version]
         self._run: _Run | None = None
         self._pending: set[Future] = set()
+        self._wanted = False  # between start() and stop()
+        self._crashes: deque[float] = deque()
+        self._timer: threading.Timer | None = None
 
     # Process
 
@@ -108,7 +117,21 @@ class LanguageServer:
         """Start pylsp (restart it when running); returns without waiting for it."""
         self.stop()
         with self._lock:
-            self._launch()
+            self._wanted = True
+            self._crashes.clear()
+        self._relaunch()
+
+    def _relaunch(self) -> None:
+        with self._lock:
+            if not self._wanted or self._run is not None:
+                return
+            try:
+                self._launch()
+                return
+            except OSError as exc:
+                self._wanted = False
+                message = f"{TEXT['lsp_gave_up']}\n{exc}"
+        self.on_status(message)
 
     def _launch(self) -> None:
         process = subprocess.Popen(
@@ -123,7 +146,8 @@ class LanguageServer:
         self._run = run
         reader = JsonRpcStreamReader(process.stdout)
         threading.Thread(target=reader.listen, args=(run.endpoint.consume,), daemon=True).start()
-        threading.Thread(target=self._read_stderr, args=(run,), daemon=True).start()
+        run.stderr_reader = threading.Thread(target=self._read_stderr, args=(run,), daemon=True)
+        run.stderr_reader.start()
         threading.Thread(target=self._wait, args=(run,), daemon=True).start()
         params = {
             "processId": os.getpid(),
@@ -158,11 +182,32 @@ class LanguageServer:
             run.stderr.append(line.decode("utf-8", errors="replace").rstrip())
 
     def _wait(self, run: _Run) -> None:
-        run.process.wait()
+        code = run.process.wait()
         with self._lock:
-            if self._run is run:
+            crashed = self._run is run and not run.stopping
+            if crashed:
                 self._run = None
+        if not crashed:
+            return
+        run.endpoint.shutdown()
         self._fail_pending()
+        now = time.monotonic()
+        with self._lock:
+            self._crashes.append(now)
+            while now - self._crashes[0] > CRASH_WINDOW:
+                self._crashes.popleft()
+            gave_up = len(self._crashes) >= MAX_CRASHES
+            if gave_up:
+                self._wanted = False
+            elif self._wanted:
+                self._timer = threading.Timer(RESTART_DELAY, self._relaunch)
+                self._timer.daemon = True
+                self._timer.start()
+        if gave_up:
+            run.stderr_reader.join(1)
+            self.on_status("\n".join([TEXT["lsp_gave_up"], *run.stderr]))
+        else:
+            self.on_status(TEXT["lsp_restarting"].format(code=code))
 
     def _fail_pending(self) -> None:
         with self._lock:
@@ -174,10 +219,15 @@ class LanguageServer:
     def stop(self) -> None:
         """Shut pylsp down: shutdown + exit, killed if it doesn't end in time. Never raises."""
         with self._lock:
+            self._wanted = False
+            if self._timer is not None:
+                self._timer.cancel()
+                self._timer = None
             run, self._run = self._run, None
+            if run is not None:
+                run.stopping = True
         if run is None:
             return
-        run.stopping = True
         try:
             if run.ready and run.process.poll() is None:
                 run.endpoint.request("shutdown").result(SHUTDOWN_TIMEOUT)

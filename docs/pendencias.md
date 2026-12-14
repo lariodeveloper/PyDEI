@@ -42,6 +42,20 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Notificação durante o fechamento | `on_notification` não confere `studio.closing`; um diagnóstico publicado durante o fechamento só gera um traceback no stderr. | Quando incomodar |
 | Aba Problems redesenhada inteira | Cada mudança reconstrói todas as linhas e atualiza o painel todo. Atualizar só a lista e limitar o número de linhas (por exemplo 500). | Quando houver muitos problemas |
 | Teste de latência no CI | Mede cerca de 0,51 s contra o limite de 1 s; pode falhar num runner sobrecarregado. | Se falhar no CI |
+
+### Studio: autocomplete (tarefa 11)
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Cancelar pedidos velhos | Pedidos que o Monaco abandonou continuam no `pylsp` até a resposta; mandar `$/cancelRequest`. | Quando pesar |
+| Documentação vazia nos componentes | O `completionItem/resolve` devolve o tipo, mas os componentes PyDEI não têm docstring (runtime). | Com as docstrings do runtime |
+| Sugestões em strings e comentários | `quickSuggestions` fica no padrão do Monaco: nada abre sozinho dentro de strings e comentários (o Ctrl+Espaço abre). | Quando fizer falta |
+| Parâmetros de métodos | O `pylsp` insere `nome($0)` para um parâmetro posicional (sem o nome dele) e só monta snippets nos 25 primeiros itens (`resolve_at_most`); `asyncio.wait_for` entra sem parâmetros. | Quando incomodar |
+| Referência a handler ganha parênteses | `botao.on_click = self.on_cl…` completa para `self.on_click()`. Aceitar, ou ligar `include_function_objects` (item duplicado sem parênteses). | Quando incomodar |
+| Caminhos dentro de strings | Com snippets ligados, o `pylsp` escapa `\` e `/` nos itens de arquivo e pasta sem marcar `insertTextFormat: 2`; o Monaco insere `forms\\`. Tratar os tipos 17 e 19 como snippet no `index.html`. | Quando incomodar |
+| Cancelamento no Monaco | As entradas de `waiting` no `index.html` só saem com a resposta; o token de cancelamento é ignorado. O Python sempre responde em até 5 s. | Quando incomodar |
+| Servidor que caiu durante o sync | Com o reinício de 1 s pendente, `is_running()` é falso e o sync não para o servidor; o temporizador pode religá-lo no meio do sync. Usar `lsp.environment` sem olhar `is_running()`. | Quando incomodar |
+| Corrida em `_give_up` | A conferência `run is self._run` e o `stop()` não ficam sob a mesma trava; um `start()` concorrente nesse intervalo seria parado. Janela mínima. | Quando incomodar |
 | Clique em Problems sem destaque | A linha da lista não muda de cor ao passar o mouse e não é alcançável pelo teclado. | 1.0 (acessibilidade) |
 
 ### Studio: language server (tarefa 9)

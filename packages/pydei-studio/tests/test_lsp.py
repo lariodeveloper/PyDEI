@@ -114,6 +114,8 @@ def test_handshake_order(tmp_path):
         init = _of(log, "initialize")[0]
         assert init["rootUri"] == tmp_path.as_uri()
         assert init["processId"] == os.getpid()
+        item = init["capabilities"]["textDocument"]["completion"]["completionItem"]
+        assert item["snippetSupport"] is True  # methods come with their parameters
         config = _of(log, "workspace/didChangeConfiguration")[0]
         jedi = {"environment": str(Path("C:/venv/python.exe"))}
         assert config == {"settings": {"pylsp": {"plugins": {"jedi": jedi}}}}

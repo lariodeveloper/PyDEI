@@ -170,7 +170,17 @@ class LanguageServer:
             "rootUri": self.root.as_uri(),
             "rootPath": str(self.root),
             "workspaceFolders": [{"uri": self.root.as_uri(), "name": self.root.name}],
-            "capabilities": {"textDocument": {"synchronization": {"didSave": True}}},
+            "capabilities": {
+                "textDocument": {
+                    "synchronization": {"didSave": True},
+                    "completion": {  # Monaco takes snippets (method parameters) and markdown
+                        "completionItem": {
+                            "snippetSupport": True,
+                            "documentationFormat": ["markdown", "plaintext"],
+                        }
+                    },
+                }
+            },
         }
         initialized = run.endpoint.request("initialize", params)
         initialized.add_done_callback(lambda future: self._initialized(run, future))

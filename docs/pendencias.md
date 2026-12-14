@@ -27,6 +27,17 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Apagar um form pela metade deixa o form aberto | Se o `send2trash` falhar depois do primeiro dos três arquivos, o form continua aberto no designer, e salvar recria os arquivos apagados. | 0.4 |
 | Renomear formulários | Continua bloqueado no Explorer ("Renaming forms comes in 0.4"). Ver a pendência da 0.1. | 0.4 |
 
+### Studio: language server (tarefa 9)
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Jedi executa o Python do projeto | Com `jedi.environment` apontando para o `.venv`, o Jedi roda o Python do projeto para descobrir o `sys.path`, e isso executa os `.pth` do projeto. O modo restrito precisa desligar essa configuração ou o servidor. Os plugins do `pylsp` vêm só do ambiente do Studio. | 0.4 (modo restrito) |
+| `pylsp` num Studio empacotado | O cliente abre `sys.executable -m pylsp`, que supõe um Python comum. O instalador precisa de outra forma de abrir o servidor. | 0.5 |
+| Arquivos alterados fora das abas | Sem `workspace/didChangeWatchedFiles`: o Jedi lê esses arquivos do disco quando precisa. | Quando incomodar |
+| `black` instalado sem uso | O `pylsp` 1.15 exige o `black` como dependência, mesmo sem o plugin de formatação. | Quando o `pylsp` deixar de exigir |
+| Erros do `pylsp` sem log | O stderr do servidor só aparece no console quando o Studio desiste de reiniciar (últimas 50 linhas). Não há arquivo de log. | Quando incomodar |
+| Inserção do designer não vista na tela | A inserção de um evento numa aba aberta foi verificada com um roteiro sobre o cliente real (o texto montado a partir dos eventos bateu com o do Monaco), não pelo designer na tela. | 0.2, tarefa 15 |
+
 ### Studio: identidade visual (tarefa 8.1)
 
 | Pendência | Detalhe | Quando |

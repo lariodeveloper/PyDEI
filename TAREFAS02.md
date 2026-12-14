@@ -40,7 +40,7 @@ git push origin main develop --tags
 | 7 | Busca e substituição | RF-015 | 6 | Concluída |
 | 8 | Integração entre designer e editor | RF-013, RF-014, §12 | 6 | Concluída |
 | 8.1 | Identidade visual do Studio | §8 (Studio), RNF de usabilidade | 8 | Concluída |
-| 9 | Cliente do language server | RF-016, RNF-014 | 2, 6 | Pendente |
+| 9 | Cliente do language server | RF-016, RNF-014 | 2, 6 | Concluída |
 | 10 | Diagnósticos | RF-016, RNF-005 | 9 | Pendente |
 | 11 | Autocomplete | RF-016, RNF-004 | 6, 9 | Pendente |
 | 12 | Ir para definição | RF-016 | 9 | Pendente |

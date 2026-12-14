@@ -94,6 +94,12 @@ def must_stop_before_sync(started: tuple | None, now: tuple) -> bool:
     return started is not None and started[:2] != now[:2]
 
 
+def restart_stamp(now: tuple, synced: bool) -> tuple:
+    """The stamp to restart the language server with after a sync: after a failed one, a stamp
+    that never matches, so the next sync stops the server again."""
+    return now if synced else ("unsynced",)
+
+
 async def _saved_theme(studio: Studio) -> ft.ThemeMode:
     """The theme chosen last time; System when nothing (readable) was saved."""
     try:
@@ -302,7 +308,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
         if (ready or stopped) and not studio.closing:
             # restarted when the sync may have changed packages, so Jedi sees them; and after a
             # failed sync too, when it was stopped for it
-            await asyncio.to_thread(studio.lsp.ensure, _environment_stamp(project.root))
+            stamp = restart_stamp(_environment_stamp(project.root), synced=ready)
+            await asyncio.to_thread(studio.lsp.ensure, stamp)
         preparing = False
         refresh_run_controls()
         return ready

@@ -91,7 +91,7 @@ class LanguageServer:
     """pylsp for one project, fed with the documents open in the editor.
 
     Callbacks run on the client's threads: on_notification(method, params) for what the server
-    sends, on_status(message) when it stops by itself.
+    sends, on_status(message) when it stops by itself, on_reset() whenever a server goes away.
     """
 
     def __init__(
@@ -101,11 +101,13 @@ class LanguageServer:
         on_notification: Callable[[str, dict], None] = lambda method, params: None,
         on_status: Callable[[str], None] = lambda message: None,
         command: list[str] | None = None,
+        on_reset: Callable[[], None] = lambda: None,
     ) -> None:
         self.root = root
         self.python = python
         self.on_notification = on_notification
         self.on_status = on_status
+        self.on_reset = on_reset  # what the server said (diagnostics) no longer holds
         self.command = command or [sys.executable, "-m", "pylsp"]
         self._lock = threading.RLock()
         self._docs: dict[str, list] = {}  # uri -> [text, version]
@@ -214,6 +216,7 @@ class LanguageServer:
         run.outbox.put(None)
         run.endpoint.shutdown()
         self._fail_pending()
+        self.on_reset()
         now = time.monotonic()
         with self._lock:
             self._crashes.append(now)
@@ -265,6 +268,7 @@ class LanguageServer:
         run.outbox.put(None)
         run.endpoint.shutdown()
         self._fail_pending()
+        self.on_reset()
 
     @staticmethod
     def _shut_down(run: _Run) -> None:

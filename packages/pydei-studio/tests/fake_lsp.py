@@ -45,6 +45,12 @@ def consume(message: dict) -> None:
         reply(message, message["params"])
     elif method == "textDocument/didOpen" and "crash" in message["params"]["textDocument"]["uri"]:
         os._exit(3)
+    elif method == "test/publish":
+        params = message["params"]
+        writer.write(
+            {"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": params}
+        )
+        reply(message, None)
     elif method == "test/crash":
         os._exit(3)
     # test/hang and anything else: no answer

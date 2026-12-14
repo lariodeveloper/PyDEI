@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -352,5 +353,79 @@ def test_ensure_restarts_only_when_the_environment_changed(tmp_path, quick):
         server.stop()
         server.ensure("v2")  # stopped (or given up): a sync starts it again
         _ready(server)
+    finally:
+        server.stop()
+
+
+# Diagnostics (spec 2026-12-13-diagnostics)
+
+
+def test_notifications_reach_on_notification(tmp_path):
+    seen: list = []
+    server, _ = _server(tmp_path, on_notification=lambda m, p: seen.append((m, p)))
+    server.start()
+    try:
+        params = {"uri": U, "diagnostics": []}
+        assert server.request("test/publish", params).result(5) is None
+        assert _wait(lambda: ("textDocument/publishDiagnostics", params) in seen)
+    finally:
+        server.stop()
+
+
+def test_on_reset_on_stop_and_crash(tmp_path, quick):
+    events: list[str] = []
+    server, _ = _server(
+        tmp_path,
+        on_reset=lambda: events.append("reset"),
+        on_status=lambda m: events.append("status"),
+    )
+    server.stop()  # nothing running: no reset
+    assert events == []
+    server.start()
+    _ready(server)
+    server.request("test/crash", {})
+    assert _wait(lambda: "status" in events)
+    assert events[:2] == ["reset", "status"]
+    assert _wait(server.is_running)  # restarted
+    _ready(server)
+    events.clear()
+    server.stop()
+    assert events == ["reset"]
+
+
+def test_diagnostics_latency(tmp_path):
+    """RNF-005 (§19.4): diagnostics at most 1 s after the last edit, in 95% of the edits."""
+    published: list[tuple[float, list]] = []
+    arrived = threading.Event()
+
+    def note(method, params):
+        if method == "textDocument/publishDiagnostics" and params["uri"] == uri:
+            published.append((time.monotonic(), params["diagnostics"]))
+            arrived.set()
+
+    uri = (tmp_path / "m.py").as_uri()
+    server = LanguageServer(tmp_path, Path(sys.executable), on_notification=note)
+    server.start()
+    try:
+        server.open(uri, "x = 1\n")
+        assert arrived.wait(30)
+        times = []
+        for i in range(20):
+            broken = i % 2 == 0
+            published.clear()
+            began = time.monotonic()
+            server.change(uri, [{"text": "x = 1\nprint(y)\n" if broken else "x = 1\n"}])
+
+            def expected(broken=broken):
+                for at, diagnostics in published:
+                    names = [d["message"] for d in diagnostics]
+                    if broken and "undefined name 'y'" in names or not broken and not names:
+                        return at
+                return None
+
+            assert _wait(lambda: expected() is not None, timeout=10)
+            times.append(expected() - began)
+            time.sleep(1.2)
+        assert sorted(times)[18] <= 1.0, times
     finally:
         server.stop()

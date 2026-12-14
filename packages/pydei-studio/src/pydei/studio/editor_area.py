@@ -4,6 +4,7 @@ One Monaco editor shows one document per tab; the tab rules live in `tabs.py` an
 reading and writing in `pydei.designer.textfile`.
 """
 
+import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -24,6 +25,8 @@ from .problems import Problems, summary
 from .strings import TEXT
 from .tabs import Tab, TabSet
 from .theme import is_dark
+
+COMPLETION_TIMEOUT = 5  # seconds; the editor must never wait for an answer that never comes
 
 
 def _generated(path: Path) -> bool:
@@ -52,6 +55,8 @@ class EditorArea:
             on_change=self._on_change,
             on_edit=self._on_edit,
             on_shortcut=self._on_shortcut,
+            on_complete=self._on_complete,
+            on_resolve=self._on_resolve,
         )
         self._bar = ft.Row(scroll=ft.ScrollMode.AUTO, spacing=0)
         bar = ft.Container(self._bar, bgcolor=ft.Colors.SURFACE)
@@ -132,6 +137,35 @@ class EditorArea:
         if self.lsp is not None:
             data = json.loads(e.data)
             self.lsp.change(data["uri"], data["changes"])
+
+    async def _ask(self, method: str, params: dict):
+        """The server's answer, or an exception (stopped, failed or later than the deadline)."""
+        future = asyncio.wrap_future(self.lsp.request(method, params))
+        return await asyncio.wait_for(future, COMPLETION_TIMEOUT)
+
+    async def _on_complete(self, e: ft.Event) -> None:
+        data = json.loads(e.data)
+        tab = self._tab_of(data["uri"])
+        items = []
+        if self.lsp is not None and tab is not None and _python(tab.path):
+            position = {"line": data["line"], "character": data["character"]}
+            params = {"textDocument": {"uri": data["uri"]}, "position": position}
+            try:
+                result = await self._ask("textDocument/completion", params)
+                items = result["items"] if isinstance(result, dict) else result or []
+            except Exception:  # noqa: BLE001 - no suggestions beats an editor left waiting
+                pass
+        await self.editor.answer(data["id"], items)
+
+    async def _on_resolve(self, e: ft.Event) -> None:
+        data = json.loads(e.data)
+        item = data["item"]
+        if self.lsp is not None:
+            try:
+                item = await self._ask("completionItem/resolve", item)
+            except Exception:  # noqa: BLE001 - the item as it came still works
+                pass
+        await self.editor.answer(data["id"], item)
 
     def _lsp(self, method: str, path: Path, *args) -> None:
         """Tell the language server about a Python document (others don't concern it)."""

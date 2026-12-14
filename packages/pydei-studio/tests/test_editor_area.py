@@ -2,18 +2,22 @@
 
 import asyncio
 import json
+import time
+from concurrent.futures import Future
 from types import SimpleNamespace
 
 import flet as ft
 
 from pydei.studio import editor_area
 from pydei.studio.editor_area import EditorArea
+from pydei.studio.lsp import ServerStopped
 
 
 class FakeEditor:
     def __init__(self) -> None:
         self.docs: dict[str, str] = {}
         self.markers: list[tuple] = []
+        self.answers: list[tuple] = []
 
     async def open_document(self, uri, text, language, read_only=False):
         self.docs[uri] = text
@@ -34,6 +38,9 @@ class FakeEditor:
 
     async def rename_document(self, old_uri, new_uri, language):
         self.docs[new_uri] = self.docs.pop(old_uri)
+
+    async def answer(self, id, result):
+        self.answers.append((id, result))
 
 
 class FakeLsp:
@@ -372,3 +379,113 @@ def test_rename_away_from_python_removes_markers(tmp_path):
     area, changed = asyncio.run(flow())
     assert area.editor.markers == [(txt.as_uri(), [])]
     assert area.problems.all() == [] and changed == [True]
+
+
+# Completion (spec 2026-12-14-autocomplete)
+
+
+class CompletingLsp(FakeLsp):
+    def __init__(self, result=None, error=None) -> None:
+        super().__init__()
+        self.requests: list[tuple] = []
+        self.result, self.error = result, error
+
+    def request(self, method, params):
+        self.requests.append((method, params))
+        future: Future = Future()
+        if self.error is not None:
+            future.set_exception(self.error)
+        elif self.result is not None:
+            future.set_result(self.result)
+        return future  # None: never answered
+
+
+def _event(**data):
+    return SimpleNamespace(data=json.dumps(data))
+
+
+async def _completing(tmp_path, name="a.py", **lsp):
+    area, _ = _area()
+    area.lsp = CompletingLsp(**lsp)
+    path = _write(tmp_path / name)
+    await area.open(path, preview=False)
+    return area, path.as_uri()
+
+
+ITEMS = [{"label": "status", "kind": 6}, {"label": "name", "kind": 6}]
+
+
+def test_complete_answers_the_items(tmp_path):
+    async def flow():
+        area, uri = await _completing(tmp_path, result=ITEMS)
+        await area._on_complete(_event(id=1, uri=uri, line=2, character=5))
+        return area, uri
+
+    area, uri = asyncio.run(flow())
+    assert area.editor.answers == [(1, ITEMS)]
+    params = {"textDocument": {"uri": uri}, "position": {"line": 2, "character": 5}}
+    assert area.lsp.requests == [("textDocument/completion", params)]
+
+
+def test_complete_list_becomes_items(tmp_path):
+    async def flow():
+        area, uri = await _completing(tmp_path, result={"isIncomplete": False, "items": ITEMS})
+        await area._on_complete(_event(id=1, uri=uri, line=0, character=0))
+        return area
+
+    assert asyncio.run(flow()).editor.answers == [(1, ITEMS)]
+
+
+def test_complete_non_python_or_unknown_answers_empty(tmp_path):
+    async def flow():
+        area, md = await _completing(tmp_path, "notes.md", result=ITEMS)
+        await area._on_complete(_event(id=1, uri=md, line=0, character=0))
+        await area._on_complete(_event(id=2, uri=(tmp_path / "x.py").as_uri(), line=0, character=0))
+        py = _write(tmp_path / "a.py")
+        await area.open(py, preview=False)
+        lsp, area.lsp = area.lsp, None
+        await area._on_complete(_event(id=3, uri=py.as_uri(), line=0, character=0))
+        return area, lsp
+
+    area, lsp = asyncio.run(flow())
+    assert area.editor.answers == [(1, []), (2, []), (3, [])]
+    assert lsp.requests == []
+
+
+def test_complete_timeout_answers_empty(tmp_path, monkeypatch):
+    monkeypatch.setattr(editor_area, "COMPLETION_TIMEOUT", 0.05)
+
+    async def flow():
+        area, uri = await _completing(tmp_path)  # never answered
+        await area._on_complete(_event(id=1, uri=uri, line=0, character=0))
+        return area
+
+    assert asyncio.run(flow()).editor.answers == [(1, [])]
+
+
+def test_complete_server_stopped_answers_empty(tmp_path):
+    async def flow():
+        area, uri = await _completing(tmp_path, error=ServerStopped())
+        began = time.monotonic()
+        await area._on_complete(_event(id=1, uri=uri, line=0, character=0))
+        return area, time.monotonic() - began
+
+    area, took = asyncio.run(flow())
+    assert area.editor.answers == [(1, [])]
+    assert took < 1
+
+
+def test_resolve_answers_resolved_or_original(tmp_path):
+    item = {"label": "status"}
+    resolved = {"label": "status", "detail": "Label"}
+
+    async def flow():
+        area, _ = await _completing(tmp_path, result=resolved)
+        await area._on_resolve(_event(id=1, item=item))
+        area.lsp.result, area.lsp.error = None, RuntimeError("boom")
+        await area._on_resolve(_event(id=2, item=item))
+        return area
+
+    area = asyncio.run(flow())
+    assert area.editor.answers == [(1, resolved), (2, item)]
+    assert area.lsp.requests[0] == ("completionItem/resolve", item)

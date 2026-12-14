@@ -35,8 +35,9 @@ class CodeEditor(ft.LayoutControl):
 
     Event `data` is always a JSON string: `on_change` {"uri", "dirty"} (sent when `dirty` flips),
     `on_edit` {"uri", "changes"} (every content change of any open document, LSP-shaped: 0-based
-    `range` in UTF-16 columns plus `text`), `on_shortcut` {"key"}. Texts cross the bridge with
-    "\n" line endings.
+    `range` in UTF-16 columns plus `text`), `on_shortcut` {"key"}, `on_complete` {"id", "uri",
+    "line", "character"} (0-based, UTF-16) and `on_resolve` {"id", "item"} (an LSP completion
+    item). Both wait for `answer(id, result)`. Texts cross the bridge with "\n" line endings.
     """
 
     dark: bool = True
@@ -48,6 +49,8 @@ class CodeEditor(ft.LayoutControl):
     on_change: ft.ControlEventHandler["CodeEditor"] | None = None
     on_edit: ft.ControlEventHandler["CodeEditor"] | None = None
     on_shortcut: ft.ControlEventHandler["CodeEditor"] | None = None
+    on_complete: ft.ControlEventHandler["CodeEditor"] | None = None
+    on_resolve: ft.ControlEventHandler["CodeEditor"] | None = None
 
     def init(self) -> None:
         self.web_dir = self.web_dir or str(WEB_DIR)
@@ -90,6 +93,10 @@ class CodeEditor(ft.LayoutControl):
     async def set_markers(self, uri: str, markers: list[dict]) -> None:
         """Show LSP diagnostics (0-based ranges) as the document's markers; [] removes them."""
         await self._post({"type": "markers", "uri": uri, "markers": markers})
+
+    async def answer(self, id: int, result: Any) -> None:
+        """Answer the page's `complete` or `resolve` request `id`."""
+        await self._post({"type": "answer", "id": id, "result": result})
 
     async def reveal(self, uri: str, line: int, column: int, length: int) -> None:
         """Show the document and select `length` UTF-16 units from line/column (1-based)."""

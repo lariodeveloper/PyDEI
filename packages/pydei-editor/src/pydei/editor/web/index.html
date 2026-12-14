@@ -9,7 +9,8 @@
 <script>
 // Bridge: messages are JSON text both ways. Dart -> page: init, config, focus, request and the
 // document messages (open, show, close, replace, saved, insert, rename). Page -> Dart: loaded, ready,
-// change {uri, dirty}, edit {uri, changes (LSP-shaped)}, shortcut, reply. One Monaco model per document, keyed by uri.
+// change {uri, dirty}, edit {uri, changes (LSP-shaped)}, shortcut, reply,
+// complete {id, uri, line, character} and resolve {id, item}, both answered by answer {id, result}. One Monaco model per document, keyed by uri.
 const post = m => window.chrome.webview.postMessage(m);
 require.config({ paths: { vs: 'https://pydei.monaco/vs' } });
 require(['vs/editor/editor.main'], function () {
@@ -99,6 +100,46 @@ require(['vs/editor/editor.main'], function () {
              endLineNumber: r.end.line + 1, endColumn: r.end.character + 1,
              severity, message: d.message, source: d.source };
   }
+  // Completion: the host asks the language server (spec 2026-12-14-autocomplete).
+  const KINDS = ['', 'Text', 'Method', 'Function', 'Constructor', 'Field', 'Variable', 'Class',
+    'Interface', 'Module', 'Property', 'Unit', 'Value', 'Enum', 'Keyword', 'Snippet', 'Color',
+    'File', 'Reference', 'Folder', 'EnumMember', 'Constant', 'Struct', 'Event', 'Operator',
+    'TypeParameter'];
+  const waiting = {};  // id -> resolve of the Promise waiting for the answer
+  let nextId = 0;
+  function ask(message) {
+    const id = ++nextId;
+    return new Promise(resolve => { waiting[id] = resolve; post({ ...message, id }); });
+  }
+  monaco.languages.registerCompletionItemProvider('python', {
+    triggerCharacters: ['.'],
+    async provideCompletionItems(model, position) {
+      const d = Object.values(docs).find(d => d.model === model);
+      if (!d) return { suggestions: [] };
+      const items = await ask({ type: 'complete', uri: d.uri,
+                                line: position.lineNumber - 1, character: position.column - 1 });
+      const word = model.getWordUntilPosition(position);
+      const range = { startLineNumber: position.lineNumber, endLineNumber: position.lineNumber,
+                      startColumn: word.startColumn, endColumn: word.endColumn };
+      const K = monaco.languages.CompletionItemKind;
+      return { suggestions: (items || []).map(i => ({
+        label: i.label, kind: K[KINDS[i.kind]] ?? K.Text, insertText: i.insertText ?? i.label,
+        insertTextRules: i.insertTextFormat === 2
+          ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet : undefined,
+        sortText: i.sortText, filterText: i.filterText, detail: i.detail, range, lsp: i })) };
+    },
+    async resolveCompletionItem(item) {
+      const r = await ask({ type: 'resolve', item: item.lsp });
+      if (r) {
+        item.detail = r.detail ?? item.detail;
+        const doc = r.documentation;
+        if (typeof doc === 'string' && doc) item.documentation = { value: doc };
+        else if (doc && doc.value) item.documentation = { value: doc.value };
+      }
+      return item;
+    },
+  });
+
   function refreshDirty(uri) {
     const d = docs[uri];
     const dirty = d.model.getAlternativeVersionId() !== d.saved;
@@ -140,6 +181,10 @@ require(['vs/editor/editor.main'], function () {
     else if (m.type === 'action') {  // a Monaco action on the active document; unknown: ignored
       const action = current ? ed.getAction(m.id) : null;
       if (action) { ed.focus(); action.run(); }
+    }
+    else if (m.type === 'answer') {  // no uri: before the closed-document guard; unknown id: ignored
+      const resolve = waiting[m.id];
+      if (resolve) { delete waiting[m.id]; resolve(m.result); }
     }
     else if (!docs[m.uri] && !docs[m.old_uri] && m.type !== 'request') { /* closed: ignore */ }
     else if (m.type === 'show') show(m.uri);

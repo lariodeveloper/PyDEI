@@ -141,3 +141,16 @@ def test_set_markers_posts(monkeypatch):
     }
     msg = _posted(monkeypatch, lambda ed: ed.set_markers("file:///a.py", [diag]))
     assert msg == {"type": "markers", "uri": "file:///a.py", "markers": [diag]}
+
+
+def test_answer_posts(monkeypatch):
+    sent = _posted(monkeypatch, lambda ed: ed.answer(7, [{"label": "status"}]))
+    assert sent == {"type": "answer", "id": 7, "result": [{"label": "status"}]}
+
+
+def test_on_complete_and_on_resolve_are_declared():
+    def handler(e): ...
+
+    editor = CodeEditor(on_complete=handler, on_resolve=handler)
+    assert editor.on_complete is handler and editor.on_resolve is handler
+    assert "on_complete" in CodeEditor.__doc__ and "on_resolve" in CodeEditor.__doc__

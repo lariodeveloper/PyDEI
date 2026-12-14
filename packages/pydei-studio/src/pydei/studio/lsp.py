@@ -200,7 +200,9 @@ class LanguageServer:
                 return
             run.endpoint.notify("initialized", {})
             jedi = {"environment": str(self.python)}
-            settings = {"pylsp": {"plugins": {"jedi": jedi}}}
+            # include_params has no default in pylsp: without it, methods come without parameters
+            plugins = {"jedi": jedi, "jedi_completion": {"include_params": True}}
+            settings = {"pylsp": {"plugins": plugins}}
             run.endpoint.notify("workspace/didChangeConfiguration", {"settings": settings})
             for uri in self._docs:
                 self._did_open(run, uri)

@@ -118,7 +118,8 @@ def test_handshake_order(tmp_path):
         assert item["snippetSupport"] is True  # methods come with their parameters
         config = _of(log, "workspace/didChangeConfiguration")[0]
         jedi = {"environment": str(Path("C:/venv/python.exe"))}
-        assert config == {"settings": {"pylsp": {"plugins": {"jedi": jedi}}}}
+        plugins = {"jedi": jedi, "jedi_completion": {"include_params": True}}
+        assert config == {"settings": {"pylsp": {"plugins": plugins}}}
     finally:
         server.stop()
 

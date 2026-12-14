@@ -9,7 +9,7 @@
 <script>
 // Bridge: messages are JSON text both ways. Dart -> page: init, config, focus, request and the
 // document messages (open, show, close, replace, saved, insert, rename). Page -> Dart: loaded, ready,
-// change {uri, dirty}, shortcut, reply. One Monaco model per document, keyed by uri.
+// change {uri, dirty}, edit {uri, changes (LSP-shaped)}, shortcut, reply. One Monaco model per document, keyed by uri.
 const post = m => window.chrome.webview.postMessage(m);
 require.config({ paths: { vs: 'https://pydei.monaco/vs' } });
 require(['vs/editor/editor.main'], function () {
@@ -81,11 +81,17 @@ require(['vs/editor/editor.main'], function () {
     setShortcuts(m.shortcuts || []);
   }
 
-  const docs = {};  // uri -> {model, saved, view, readOnly, dirty}
+  const docs = {};  // uri -> {uri, model, saved, view, readOnly, dirty}
   let current = null;  // uri shown in the editor
   let replacing = false;  // a reload is not an edit: no change event until it is marked saved
   const LF = monaco.editor.EndOfLinePreference.LF;
 
+  function toLsp(c) {  // Monaco change (1-based) -> LSP content change (0-based, UTF-16 columns)
+    const r = c.range;
+    return { range: { start: { line: r.startLineNumber - 1, character: r.startColumn - 1 },
+                      end: { line: r.endLineNumber - 1, character: r.endColumn - 1 } },
+             text: c.text };
+  }
   function refreshDirty(uri) {
     const d = docs[uri];
     const dirty = d.model.getAlternativeVersionId() !== d.saved;
@@ -117,8 +123,10 @@ require(['vs/editor/editor.main'], function () {
     else if (m.type === 'open') {
       if (!docs[m.uri]) {
         const model = monaco.editor.createModel(m.text, m.language);
-        docs[m.uri] = { model, saved: model.getAlternativeVersionId(), view: null,
-                        readOnly: !!m.read_only, dirty: false };
+        const d = docs[m.uri] = { uri: m.uri, model, saved: model.getAlternativeVersionId(),
+                                  view: null, readOnly: !!m.read_only, dirty: false };
+        // every change, reloads and designer inserts included: the language server must see it
+        model.onDidChangeContent(e => post({ type: 'edit', uri: d.uri, changes: e.changes.map(toLsp) }));
       }
       show(m.uri);
     }
@@ -166,6 +174,7 @@ require(['vs/editor/editor.main'], function () {
       const d = docs[m.old_uri];
       delete docs[m.old_uri];
       docs[m.new_uri] = d;
+      d.uri = m.new_uri;
       monaco.editor.setModelLanguage(d.model, m.language);
       if (current === m.old_uri) current = m.new_uri;
     }

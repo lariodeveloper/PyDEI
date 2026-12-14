@@ -34,7 +34,9 @@ class CodeEditor(ft.LayoutControl):
     """One Monaco editor showing one document (model) at a time; documents are keyed by `uri`.
 
     Event `data` is always a JSON string: `on_change` {"uri", "dirty"} (sent when `dirty` flips),
-    `on_shortcut` {"key"}. Texts cross the bridge with "\n" line endings.
+    `on_edit` {"uri", "changes"} (every content change of any open document, LSP-shaped: 0-based
+    `range` in UTF-16 columns plus `text`), `on_shortcut` {"key"}. Texts cross the bridge with
+    "\n" line endings.
     """
 
     dark: bool = True
@@ -44,6 +46,7 @@ class CodeEditor(ft.LayoutControl):
     monaco_dir: str = ""
     on_ready: ft.ControlEventHandler["CodeEditor"] | None = None
     on_change: ft.ControlEventHandler["CodeEditor"] | None = None
+    on_edit: ft.ControlEventHandler["CodeEditor"] | None = None
     on_shortcut: ft.ControlEventHandler["CodeEditor"] | None = None
 
     def init(self) -> None:

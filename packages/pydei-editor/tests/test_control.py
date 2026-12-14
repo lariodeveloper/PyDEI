@@ -123,3 +123,10 @@ def test_run_action_posts(monkeypatch):
 def test_insert_text_posts(monkeypatch):
     sent = _posted(monkeypatch, lambda ed: ed.insert_text("file:///a.py", 4, "x\n"))
     assert sent == {"type": "insert", "uri": "file:///a.py", "line": 4, "text": "x\n"}
+
+
+def test_on_edit_is_declared():
+    def handler(e): ...
+
+    assert CodeEditor(on_edit=handler).on_edit is handler
+    assert "on_edit" in CodeEditor.__doc__

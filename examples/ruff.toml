@@ -1,0 +1,6 @@
+# As in a user's project: `forms` is the app's own code and `pydei` a library.
+extend = "../pyproject.toml"
+src = ["*/src"]
+
+[lint.isort]
+known-first-party = []

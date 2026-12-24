@@ -1,3 +1,6 @@
+import subprocess
+import sys
+
 import pytest
 
 from pydei.core import load_form
@@ -118,3 +121,12 @@ def test_load_project_rejects_non_string_python(tmp_path):
     (tmp_path / "pyproject.toml").write_text("[tool.pydei]\npython = 3.12\n", encoding="utf-8")
     with pytest.raises(ProjectError, match="must be a string"):
         load_project(tmp_path)
+
+
+@pytest.mark.parametrize("command", [["check", "--select", "E,F,I,UP,B"], ["format", "--check"]])
+def test_new_project_passes_ruff(tmp_path, runtime, command):
+    root = tmp_path / "app"
+    create_project(root, "app", runtime)
+    ruff = [sys.executable, "-m", "ruff", *command, "--isolated", "--no-cache", "."]
+    result = subprocess.run(ruff, cwd=root, capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr

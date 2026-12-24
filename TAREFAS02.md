@@ -44,7 +44,7 @@ git push origin main develop --tags
 | 10 | Diagnósticos | RF-016, RNF-005 | 9 | Concluída |
 | 11 | Autocomplete | RF-016, RNF-004 | 6, 9 | Concluída |
 | 12 | Ir para definição | RF-016 | 9 | Concluída |
-| 13 | Pendências da 0.1 marcadas para a 0.2 | `docs/pendencias.md` | 3, 6 | Pendente |
+| 13 | Pendências da 0.1 marcadas para a 0.2 | `docs/pendencias.md` | 3, 6 | Concluída |
 | 14 | Guia do usuário em inglês | §19.6, §23.1 | 3, 12 | Pendente |
 | 15 | Aceitação e release 0.2.0 | todos acima | 1–14 | Pendente |
 

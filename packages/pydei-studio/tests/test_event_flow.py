@@ -232,3 +232,12 @@ def test_two_quick_requests_insert_once(setup):  # final review Minor 2
 
     asyncio.run(both())
     assert _doc(area, py).count("def on_button1_click") == 1
+
+
+def test_selects_the_body_after_a_form_feed(setup):
+    """Monaco breaks lines only at "\\n"; str.splitlines() also does at a form feed."""
+    state, area, btn, py = setup
+    py.write_bytes(b"# a\x0cb\n" + py.read_bytes())
+    _run(state, area, btn)
+    [(_, line, column, length)] = area.editor.revealed
+    assert _doc(area, py).split("\n")[line - 1][column - 1 :][:length] == "pass"

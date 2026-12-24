@@ -9,6 +9,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import IO
 
+from .strings import TEXT
+
 _JOIN_TIMEOUT = 2.0
 
 
@@ -51,22 +53,27 @@ class AppRunner:
         self.stop()
         self._run += 1
         self._stopped = False
-        self._process = subprocess.Popen(
-            [str(self.python), "src/main.py"],
-            cwd=self.project_root,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            env={
-                # FLET_VIEW_PATH points at PyDEI's own client; the app uses Flet's default one.
-                **{k: v for k, v in os.environ.items() if k != "FLET_VIEW_PATH"},
-                # The app belongs to the project's venv, not the Studio's (Flet installs into it).
-                "VIRTUAL_ENV": str(self.python.parent.parent),
-                "PYTHONUNBUFFERED": "1",
-                "PYTHONIOENCODING": "utf-8",
-                "PYDEI_STUDIO": "1",
-            },
-            start_new_session=sys.platform != "win32",
-        )
+        env = {
+            # FLET_VIEW_PATH points at PyDEI's own client; the app uses Flet's default one.
+            **{k: v for k, v in os.environ.items() if k != "FLET_VIEW_PATH"},
+            # The app belongs to the project's venv, not the Studio's (Flet installs into it).
+            "VIRTUAL_ENV": str(self.python.parent.parent),
+            "PYTHONUNBUFFERED": "1",
+            "PYTHONIOENCODING": "utf-8",
+            "PYDEI_STUDIO": "1",
+        }
+        try:
+            self._process = subprocess.Popen(
+                [str(self.python), "src/main.py"],
+                cwd=self.project_root,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                env=env,
+                start_new_session=sys.platform != "win32",
+            )
+        except OSError as exc:
+            self.on_output("stderr", TEXT["run_failed"].format(python=self.python, error=exc))
+            return
         run, process = self._run, self._process
         readers = [
             threading.Thread(target=self._read, args=(run, "stdout", process.stdout), daemon=True),

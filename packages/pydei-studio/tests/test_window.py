@@ -180,3 +180,21 @@ def test_stays_when_saving_the_form_fails(monkeypatch, question):
     studio, _ = _studio_with_form(monkeypatch, 0, save)
     assert asyncio.run(getattr(studio, question)(None)) is False
     assert errors == ["read-only disk"]
+
+
+@pytest.mark.parametrize("mode, follows", [("SYSTEM", True), ("DARK", False)])
+def test_system_theme_change(mode, follows):
+    import flet as ft
+
+    studio, logos = Studio(Path(".")), []
+    studio.theme_mode = ft.ThemeMode[mode]
+    studio.main_page = SimpleNamespace(
+        theme_mode=studio.theme_mode,
+        platform_brightness=ft.Brightness.DARK,
+        update=lambda: None,
+    )
+    studio.editor = SimpleNamespace(editor=SimpleNamespace(dark=None))
+    studio.on_theme = lambda: logos.append(True)
+    studio.system_theme_changed()
+    assert studio.editor.editor.dark is (True if follows else None)
+    assert logos == ([True] if follows else [])

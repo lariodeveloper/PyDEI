@@ -191,6 +191,8 @@ class Explorer:
             message = TEXT["delete_files"].format(files="\n".join(p.name for p in targets))
         if state.would_lose_changes(targets):
             message += "\n\n" + TEXT["unsaved_lost"]
+        if tabs := self.studio.editor.dirty_within(targets):
+            message += "\n\n" + TEXT["unsaved_tabs_lost"].format(files="\n".join(tabs))
         if not await ask(self.page, TEXT["delete_title"], message):
             return
         try:

@@ -318,15 +318,18 @@ async def main(page: ft.Page, studio: Studio) -> None:
         studio.save()
         if not await studio.editor.save_all():  # a cancelled save: don't run old code
             return
-        runner.stop()  # a running app locks files in .venv that uv may need to replace
+        # a running app locks files in .venv that uv may need to replace
+        await asyncio.to_thread(runner.stop)  # up to a few seconds
+        if studio.closing:
+            return
         bottom.expand()
         bottom.write("info", TEXT["run_separator"].format(time=time.strftime("%H:%M:%S")))
         if await prepare_env():
             runner.start()
             refresh_run_controls()
 
-    def on_stop(e: ft.Event) -> None:
-        runner.stop()
+    async def on_stop(e: ft.Event) -> None:
+        await asyncio.to_thread(runner.stop)
         refresh_run_controls()
 
     run_button.on_click = on_run
@@ -462,6 +465,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
         logo.src = str(logo_path(is_dark(page)))
 
     studio.on_theme = swap_logo
+    page.on_platform_brightness_change = lambda e: studio.system_theme_changed()
     title_bar = ft.Container(
         ft.Row(
             [logo, ft.Text("PyDEI", weight=ft.FontWeight.W_600), menu],

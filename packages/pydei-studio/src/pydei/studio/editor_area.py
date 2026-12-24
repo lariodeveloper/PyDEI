@@ -340,7 +340,13 @@ class EditorArea:
             if choice != 0:
                 return False
         uri = tab.path.as_uri()
-        text = await self.editor.get_text(uri)
+        try:
+            text = await self.editor.get_text(uri)
+        except (RuntimeError, TimeoutError):  # the client is gone or stuck
+            text = None
+        if text is None:
+            show_message(self.page, TEXT["save_no_answer"].format(name=tab.path.name))
+            return False
         try:
             tab.signature = write_text_file(tab.path, text, tab.bom, tab.eol)
         except OSError as exc:
@@ -385,6 +391,11 @@ class EditorArea:
 
     def dirty_names(self) -> list[str]:
         return [t.path.name for t in self.tabs.dirty_tabs()]
+
+    def dirty_within(self, paths: list[Path]) -> list[str]:
+        """The names of the changed tabs that removing `paths` would close."""
+        tabs = self.tabs.dirty_tabs()
+        return [t.path.name for t in tabs if any(t.path.is_relative_to(p) for p in paths)]
 
     # Changes made outside the Studio
 

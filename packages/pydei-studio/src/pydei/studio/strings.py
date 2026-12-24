@@ -93,7 +93,6 @@ TEXT: dict[str, str] = {
     "no_form": "Open a form from the Explorer",
     "no_file": "Open a file from the Explorer",
     "read_only": "read only",
-    "cannot_display": "Cannot display this file",
     "generated": "generated",
     "refresh": "Refresh",
     "more": "More actions",
@@ -104,6 +103,9 @@ TEXT: dict[str, str] = {
     "delete_title": "Delete",
     "delete_files": "Move to the Recycle Bin?\n{files}",
     "unsaved_lost": "The open form has unsaved changes. They will be lost.",
+    "unsaved_tabs_lost": "These files have unsaved changes that will be lost:\n{files}",
+    "save_no_answer": "{name} was not saved: the editor did not answer. Try again.",
+    "run_failed": "Could not start the app with {python}: {error}",
     # Tabbed editor (task 6)
     "save_all": "Save All",
     "dont_save": "Don't Save",

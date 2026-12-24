@@ -62,7 +62,7 @@ async def open_event_method(
     line, column = found
     uri = path.as_uri()
     if created:  # select the `pass`, ready to type over
-        body = text.splitlines()[line]
+        body = text.split("\n")[line]  # as Monaco: splitlines() also breaks at \x0c, \x85...
         start = len(body) - len(body.lstrip())
         await editor.editor.reveal(uri, line + 1, start + 1, len(body.strip()))
     else:

@@ -133,18 +133,27 @@ class Studio:
         for page in (self.main_page, self.designer_page):
             if page is not None:
                 apply_theme(page, mode)
-        if self.editor is not None:
-            self.editor.editor.dark = is_dark(self.main_page)
-        self.on_theme()
-        for page in (self.main_page, self.designer_page):
-            if page is not None:
-                page.update()
+        self._restyle()
         if self.prefs is not None:
             key = next(k for k, m in MODES.items() if m == mode)
             try:
                 await self.prefs.set("pydei.theme", key)
             except (RuntimeError, TimeoutError):  # not saved: the choice still applies now
                 pass
+
+    def system_theme_changed(self) -> None:
+        """Windows switched between light and dark: Flet restyles the windows by itself, but
+        not the code editor and the logo."""
+        if self.theme_mode == ft.ThemeMode.SYSTEM:
+            self._restyle()
+
+    def _restyle(self) -> None:
+        if self.editor is not None:
+            self.editor.editor.dark = is_dark(self.main_page)
+        self.on_theme()
+        for page in (self.main_page, self.designer_page):
+            if page is not None:
+                page.update()
 
     async def show_designer(self) -> None:
         if not self.designer_built:  # still starting: it shows up by itself

@@ -11,6 +11,7 @@ import pytest
 
 from pydei.studio import lsp
 from pydei.studio.lsp import LanguageServer, apply_changes
+from pydei.studio.problems import uri_path
 from pydei.studio.strings import TEXT
 
 
@@ -547,3 +548,25 @@ def test_completion_latency(tmp_path):
         assert sorted(times)[18] <= 0.5, times
     finally:
         server.stop()
+
+
+def test_real_pylsp_finds_component_definition(tmp_path):
+    forms = tmp_path / "src" / "forms"
+    forms.mkdir(parents=True)
+    target = forms / "f_ui.py"
+    target.write_text(FORM_UI, encoding="utf-8")
+    path, text = forms / "f.py", FORM.format("self.status")
+    path.write_text(text, encoding="utf-8")
+    server = LanguageServer(tmp_path, Path(sys.executable))
+    server.start()
+    try:
+        server.open(path.as_uri(), text)
+        lines = text.split("\n")
+        position = {"line": len(lines) - 1, "character": len(lines[-1]) - 1}
+        params = {"textDocument": {"uri": path.as_uri()}, "position": position}
+        [found] = server.request("textDocument/definition", params).result(60)
+    finally:
+        server.stop()
+    assert uri_path(found["uri"]) == target
+    line = FORM_UI.split("\n").index("    status: Label")
+    assert found["range"]["start"] == {"line": line, "character": 4}

@@ -6,6 +6,7 @@ reading and writing in `pydei.designer.textfile`.
 
 import asyncio
 import json
+from collections import deque
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from pydei.designer import (
 from pydei.editor import CodeEditor, language_for
 
 from .dialogs import choose, show_message
-from .problems import Problems, summary
+from .problems import Problems, summary, uri_path
 from .strings import TEXT
 from .tabs import Tab, TabSet
 from .theme import is_dark
@@ -37,6 +38,12 @@ def _python(path: Path) -> bool:
     return language_for(path.name) == "python"
 
 
+def _position(data: dict) -> dict:
+    """The LSP parameters for a position the editor asks about."""
+    position = {"line": data["line"], "character": data["character"]}
+    return {"textDocument": {"uri": data["uri"]}, "position": position}
+
+
 class EditorArea:
     def __init__(
         self, page: ft.Page, on_find_in_files: Callable[[], Awaitable[None]] | None = None
@@ -46,17 +53,22 @@ class EditorArea:
         self.tabs = TabSet()
         self._checking = False  # a disk check is asking something: don't start another
         self.lsp = None  # the LanguageServer once the project's environment is ready
+        self.root: Path | None = None  # the project's folder: files outside it are libraries
+        # where each go to definition left from: (path, line, column), 1-based
+        self._back: deque[tuple[Path, int, int]] = deque(maxlen=100)
         self.problems = Problems()
         self.on_problems: Callable[[], None] = lambda: None  # the problem list changed
         self.editor = CodeEditor(
             expand=True,
             dark=is_dark(page),
-            shortcuts=["ctrl+s", "ctrl+w", "ctrl+shift+f"],
+            shortcuts=["ctrl+s", "ctrl+w", "ctrl+shift+f", "alt+left"],
             on_change=self._on_change,
             on_edit=self._on_edit,
             on_shortcut=self._on_shortcut,
             on_complete=self._on_complete,
             on_resolve=self._on_resolve,
+            on_definition=self._on_definition,
+            on_goto=self._on_goto,
         )
         self._bar = ft.Row(scroll=ft.ScrollMode.AUTO, spacing=0)
         bar = ft.Container(self._bar, bgcolor=ft.Colors.SURFACE)
@@ -148,10 +160,8 @@ class EditorArea:
         tab = self._tab_of(data["uri"])
         items = []
         if self.lsp is not None and tab is not None and _python(tab.path):
-            position = {"line": data["line"], "character": data["character"]}
-            params = {"textDocument": {"uri": data["uri"]}, "position": position}
             try:
-                result = await self._ask("textDocument/completion", params)
+                result = await self._ask("textDocument/completion", _position(data))
                 items = result["items"] if isinstance(result, dict) else result or []
             except Exception:  # noqa: BLE001 - no suggestions beats an editor left waiting
                 pass
@@ -167,9 +177,61 @@ class EditorArea:
                 pass
         await self.editor.answer(data["id"], item)
 
+    # Go to definition (spec 2026-12-24-go-to-definition)
+
+    def _library(self, path: Path) -> bool:
+        """Code the user reads but doesn't own: outside the project, or installed in its .venv."""
+        root = self.root
+        return root is not None and (
+            not path.is_relative_to(root) or path.is_relative_to(root / ".venv")
+        )
+
+    def _target(self, location: dict) -> dict:
+        """An LSP location as the editor wants it: our uri, and the text of a file not open."""
+        path = uri_path(location["uri"]).resolve()  # pylsp's drive letter is lower case
+        tab, text = self.tabs.find(path), None
+        if tab is None:
+            try:
+                text = read_text_file(path).text
+            except (TextFileError, OSError):  # going there will tell why
+                pass
+        uri = (tab.path if tab is not None else path).as_uri()
+        return {"uri": uri, "range": location["range"], "text": text}
+
+    async def _on_definition(self, e: ft.Event) -> None:
+        data = json.loads(e.data)
+        found = []
+        if self.lsp is not None and _python(uri_path(data["uri"])):
+            try:
+                result = await self._ask("textDocument/definition", _position(data))
+                found = [self._target(location) for location in result or []]
+            except Exception:  # noqa: BLE001 - no definition beats an editor left waiting
+                pass
+        await self.editor.answer(data["id"], found)
+
+    async def _on_goto(self, e: ft.Event) -> None:
+        data = json.loads(e.data)
+        origin, to = data["from"], data["to"]
+        if await self._go(uri_path(to["uri"]), to["line"], to["column"], to["length"]):
+            self._back.append((uri_path(origin["uri"]), origin["line"], origin["column"]))
+
+    async def _go(self, path: Path, line: int, column: int, length: int = 0) -> bool:
+        await self.open(path)
+        tab = self.tabs.find(path)
+        if tab is None:  # open() showed why
+            return False
+        await self.editor.reveal(tab.path.as_uri(), line, column, length)
+        return True
+
+    async def go_back(self) -> None:
+        """Return to where the last go to definition left from."""
+        if self._back:
+            await self._go(*self._back.pop())
+
     def _lsp(self, method: str, path: Path, *args) -> None:
-        """Tell the language server about a Python document (others don't concern it)."""
-        if self.lsp is not None and _python(path):
+        """Tell the language server about a Python document of the project (others don't
+        concern it: opening a library there would fill Problems with its warnings)."""
+        if self.lsp is not None and _python(path) and not self._library(path):
             getattr(self.lsp, method)(path.as_uri(), *args)
 
     # Diagnostics from the language server (spec 2026-12-13-diagnostics)
@@ -207,6 +269,8 @@ class EditorArea:
             await self.close(self.tabs.active)
         elif key == "ctrl+shift+f" and self.on_find_in_files is not None:
             await self.on_find_in_files()
+        elif key == "alt+left":
+            await self.go_back()
 
     # Opening and switching
 
@@ -226,7 +290,7 @@ class EditorArea:
         tab, replaced = self.tabs.open(path, preview)
         tab.bom, tab.eol, tab.signature = file.bom, file.eol, file.signature
         # the designer edits the .pydeiform (a search hit opens it here only to look at)
-        tab.read_only = path.suffix == ".pydeiform" or _generated(path)
+        tab.read_only = path.suffix == ".pydeiform" or _generated(path) or self._library(path)
         if replaced is not None:
             await self.editor.close_document(replaced.path.as_uri())
             self._lsp("close", replaced.path)

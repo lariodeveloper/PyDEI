@@ -76,8 +76,7 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Arquivos alterados fora das abas | Sem `workspace/didChangeWatchedFiles`: o Jedi lê esses arquivos do disco quando precisa. | Quando incomodar |
 | `black` instalado sem uso | O `pylsp` 1.15 exige o `black` como dependência, mesmo sem o plugin de formatação. | Quando o `pylsp` deixar de exigir |
 | Erros do `pylsp` sem log | O stderr do servidor só aparece no console quando o Studio desiste de reiniciar (últimas 50 linhas). Não há arquivo de log. | Quando incomodar |
-| `pylsp` parado antes do sync | Quando o Jedi passar a abrir o Python do `.venv` (pedidos das tarefas 10 a 12), esse subprocesso pode prender arquivos `.pyd` e fazer o `uv sync` ou o "recriar ambiente" falharem no Windows. Parar o servidor antes do sync, como já se faz com o app. | 0.2, tarefa 10 |
-| Prazos e pedidos do servidor | `request()` não tem prazo; um `initialize` que responde erro deixa o servidor sem ficar pronto e sem aviso; pedidos do servidor (`client/registerCapability`, `window/workDoneProgress/create`) chegam ao `on_notification` como se fossem notificações. Tratar nas tarefas 10 a 12. | 0.2, tarefas 10 a 12 |
+| Pedidos do servidor tratados como notificações | `client/registerCapability` e `window/workDoneProgress/create` chegam ao `on_notification` como se fossem notificações e não recebem resposta. O `pylsp` funciona assim mesmo. | Quando incomodar |
 | Corridas raras no ciclo de vida | Fechar o Studio enquanto um `start()` ainda para o servidor antigo pode abrir um `pylsp` novo, que morre quando o Studio termina. Os pedidos pendentes são compartilhados entre execuções, então uma queda tratada depois de um novo `start()` pode falhar um pedido da execução nova. | Quando incomodar |
 | `pylsp` fora do Windows | O `Popen` do servidor não usa `start_new_session`, então o `kill_tree` (`killpg`) do Linux e do macOS falharia. | Etapa Linux |
 | Inserção do designer não vista na tela | A inserção de um evento numa aba aberta foi verificada com um roteiro sobre o cliente real (o texto montado a partir dos eventos bateu com o do Monaco), não pelo designer na tela. | 0.2, tarefa 15 |
@@ -129,7 +128,6 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Pendência | Detalhe | Quando |
 |---|---|---|
 | Quebras de linha misturadas viram uma só | Um arquivo com LF e CRLF misturados é salvo todo em CRLF depois de editado. Arquivo salvo sem edição não é regravado. | Quando fizer falta |
-| `uri` interno do Monaco não muda ao renomear | Renomear troca a chave do documento na ponte, mas o *model* continua com o `uri` antigo. O language server (tarefa 9) precisa do caminho novo. | 0.2, tarefa 9 |
 | Só UTF-8 e até 1 MB | Arquivos maiores ou em outra codificação não abrem (mensagem de erro). | Quando fizer falta |
 | Abas não são lembradas entre sessões | O Studio abre sem abas. | 0.4 |
 | Apagar no Explorer descarta edições da aba sem avisar | A confirmação de apagar só avisa das alterações do form; a aba do arquivo apagado fecha mesmo com alterações. | 0.4 |
@@ -168,12 +166,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 |---|---|---|
 | Erros de layout do Flutter não aparecem em lugar nenhum | No modo release, um erro de layout vira uma caixa cinza, sem mensagem no terminal. Foi assim que o bug do `expand=False` na `Row` com `wrap` passou despercebido até a aceitação. Falta um modo de depuração ou registro desses erros. | 0.3 |
 
-### Projetos gerados
-
-| Pendência | Detalhe | Quando |
-|---|---|---|
-| `main.py` gerado não passa no ruff do repositório | A regra de imports do repositório trata `pydei` como pacote próprio. Por isso `examples/` ficou fora do ruff. | 0.2 |
-
 ### Qualidade e infraestrutura
 
 | Pendência | Detalhe | Quando |
@@ -199,7 +191,7 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Testes de interface com `flet test` | O CI não testa a interface. Os testes de integração do Flet exigem o Flutter SDK e um build do app, e não está provado que a janela abre no runner Windows do GitHub. | 0.2, tarefa 6 |
+| Testes de interface com `flet test` | O CI não testa a interface. Os testes de integração do Flet exigem o Flutter SDK e um build do app, e não está provado que a janela abre no runner Windows do GitHub. | 0.4 |
 | CI no Linux | O CI roda só em `windows-latest`. O core e o designer não dependem do Windows. | Com o suporte a Linux |
 | Workflow sem `permissions:` explícito | O `GITHUB_TOKEN` usa o escopo padrão do repositório. O CI só precisa de leitura (`permissions: contents: read`). | Sem prazo |
 | `uv run` do job `docs` sem `--locked` | Hoje é seguro, porque o `uv sync --locked` vem antes. Um `env: UV_LOCKED: 1` no workflow garantiria o mesmo em todos os passos. | Sem prazo |
@@ -211,7 +203,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 | Projeto preso ao caminho do workspace | O `[tool.uv.sources]` aponta para o `pydei-runtime` do workspace do Studio (editável). O projeto só roda em máquinas com o workspace nesse caminho; o Studio corrige o caminho ao abrir. | Publicação no PyPI (0.5) |
 | Studio instalado fora do workspace não prepara ambientes | Sem o workspace, não há runtime para apontar; o Studio mostra `runtime_not_found` e desabilita o Run. | Publicação no PyPI (0.5) |
 | `[tool.pydei] python` vazio ou começando com `-` | `""` é ignorado sem aviso, e `-x` vira argumento do uv. O arquivo é do próprio usuário. | Sem prazo |
-| `test_sync_creates_working_venv` falha na suíte completa | Passa sozinho, mas falha quando roda com os outros testes: o `uv sync` recebe `VIRTUAL_ENV=C:\PyDEI\.venv` e diz que o `.venv` temporário "não é um ambiente Python válido". Provável vazamento de estado entre testes ou do `VIRTUAL_ENV` herdado. Visto em 2026-12-08, sem mudança de código no branch. | 0.2 |
 | `flet[desktop]` como dependência do runtime | Necessário para `python src/main.py` (RF-021). Conferir na estratégia de empacotamento se o `flet build`/`flet pack` precisa remover o `flet-desktop` do app gerado. | 0.5 |
 
 ### Execução e console
@@ -220,7 +211,7 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 |---|---|---|
 | Painel inferior sem redimensionar | A altura do painel aberto é fixa (200 px). Falta arrastar a borda. | 0.4 |
 | Copiar o console inteiro | A seleção (`SelectionArea`) só alcança as linhas já desenhadas, porque a lista é montada sob demanda. Falta um botão "Copy all". | 0.4 |
-| Clicar num traceback não abre o arquivo | Depende do editor. | 0.2, tarefa 8 |
+| Clicar num traceback não abre o arquivo | O editor já abre um arquivo numa linha (`CodeEditor.reveal`); falta reconhecer os caminhos no console. | 0.3, com o depurador |
 | Teste de tempo de abertura fora do CI | `test_startup_time.py` (RNF-006) é pulado no CI e quando `examples/hello/.venv` não existe. Medido em 1,97 s na máquina de desenvolvimento. | Com testes de interface no CI |
 | Restart demora quando o app trava a saída | Se o app não fecha os pipes em 2 s depois do Stop, as linhas atrasadas da execução antiga são descartadas. | Sem prazo |
 | Stop e Run param a interface por um instante | O `runner.stop()` roda no loop do Flet (`taskkill`, espera e `join` de até 2 s). Usar `asyncio.to_thread`. | Sem prazo |
@@ -233,17 +224,15 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Rótulo do editor no leitor de tela | Ao entrar no editor, o Narrador diz "inserir, inglês, ..." e não anuncia "Code editor", apesar do `ariaLabel` do Monaco e do `aria-label` no contêiner. A leitura das linhas funciona. Investigar o nome acessível do `textarea` do Monaco no WebView2 em textura e se o `lang="en"` da página causa o anúncio do idioma. | 0.2, tarefa 6 |
+| Rótulo do editor no leitor de tela | Ao entrar no editor, o Narrador diz "inserir, inglês, ..." e não anuncia "Code editor", apesar do `ariaLabel` do Monaco e do `aria-label` no contêiner. A leitura das linhas funciona. Investigar o nome acessível do `textarea` do Monaco no WebView2 em textura e se o `lang="en"` da página causa o anúncio do idioma. | 1.0 (acessibilidade) |
 | WebView no Linux e no macOS | O `webview_flutter_windows` só existe para Windows. A etapa Linux precisa de outro WebView para Flutter, ou do plano B (`code_forge`). | Etapa Linux |
 | Avisos de terceiros do editor na distribuição | O Monaco (MIT, com `ThirdPartyNotices.txt`) e o `webview_flutter_windows` (BSD-3) vão junto com o Studio. O instalador precisa levar as licenças e os avisos. | 0.5 |
 | Cliente do Studio baixado de uma release | Hoje quem desenvolve compila o cliente com `scripts/build_client.py` (cerca de 5 min na primeira vez). Publicar o cliente compilado numa release e baixá-lo. | 0.5 |
 | Monaco obsoleto no build AMD | A página usa `min/vs/loader.js`, que o Monaco marcou como obsoleto. Migrar para o build ESM quando o AMD sumir (ver `docs/operacao/monaco.md`). | Quando o Monaco remover o AMD |
-| Aviso de `build/windows` na pasta atual | O Studio só avisa (stderr) quando a pasta atual tem `build/windows/*.exe`, e o aviso não aparece quando o cliente ou o Monaco faltam. Avaliar `os.chdir` antes do `ft.run` ou checar isso primeiro. | 0.2, tarefa 6 |
-| Workers do Monaco em outra origem | A página fica em `https://pydei.editor` e o Monaco em `https://pydei.monaco`; os workers do Monaco (módulos) talvez não carreguem e rodem na thread da interface. Conferir no console do WebView; se falhar, servir tudo de um host só. | 0.2, tarefa 6 |
+| Aviso de `build/windows` na pasta atual | O Studio só avisa (stderr) quando a pasta atual tem `build/windows/*.exe`, e o aviso não aparece quando o cliente ou o Monaco faltam. Avaliar `os.chdir` antes do `ft.run` ou checar isso primeiro. | 0.4 |
 | Erros de rede e de tar no script do cliente | `IncompleteRead` e `tarfile.TarError` saem como traceback em vez de `error: ...` (sem estrago: a pasta não é tocada). | Quando incomodar |
 | Compilar com o Studio aberto | Com `flet.exe` em uso, a cópia para `build/studio-client` falha no meio. Copiar para uma pasta temporária e trocar, ou avisar para fechar o Studio. | Quando incomodar |
 | Versão do `flet-cli` fora da impressão | Mudar as versões fixadas em `scripts/build_client.py` não força recompilar; usar `--force`. | Ao atualizar o Flet |
 | Caminhos do `pydei-editor` só valem no workspace | `WEB_DIR` e `MONACO_DIR` partem da pasta do pacote no repositório; num wheel instalado não existem. | 0.5 (distribuição) |
-| `value` do `CodeEditor` é só o texto inicial | `set_value` não atualiza `value`, e as edições não voltam para a propriedade; se o widget for recriado, volta ao texto inicial. Definir na tarefa 6 (abas). | 0.2, tarefa 6 |
-| Atraso visível da tecla no Monaco | A medição (p95 de 4,4 ms) é interna ao JavaScript e não inclui a cópia da textura para o quadro do Flutter. | 0.2, tarefa 6 |
+| Atraso visível da tecla no Monaco | A medição (p95 de 4,4 ms) é interna ao JavaScript e não inclui a cópia da textura para o quadro do Flutter. | 1.0 |
 | Testes de interface automatizados precisam de DPI e scan code | Um roteiro de teste precisa chamar `SetProcessDPIAware` e mandar o scan code das teclas, senão cliques e Ctrl não chegam ao Flutter. Teclas dentro do WebView vão para o Monaco, não para o Flutter. | Com testes de interface |

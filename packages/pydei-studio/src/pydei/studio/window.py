@@ -15,7 +15,7 @@ from pydei.core import FormError
 from pydei.designer import CodeEditError
 
 from .bottom_panel import BottomPanel
-from .dialogs import ask, choose, show_error, show_message
+from .dialogs import choose, show_error, show_message
 from .event_flow import open_event_method
 from .lsp import LanguageServer
 from .runner import AppRunner, kill_tree
@@ -51,9 +51,24 @@ class Studio:
         self.bottom = BottomPanel(on_exit_flushed=lambda: self.refresh_run_controls())
 
     async def can_discard(self, page: ft.Page) -> bool:
-        if self.state is None:  # still loading the project: nothing to lose
+        """Ask to save the changed form before another one takes its place."""
+        if self.state is None or not self.state.dirty:
             return True
-        return not self.state.dirty or await ask(page, TEXT["app_title"], TEXT["unsaved_changes"])
+        options = [TEXT["save"], TEXT["dont_save"], TEXT["cancel"]]
+        message = TEXT["save_changes"].format(name=self.state.form_path.name)
+        choice = await choose(page, TEXT["save_changes_title"], message, options)
+        if choice == 0:
+            return await self._save_form(page)
+        return choice == 1
+
+    async def _save_form(self, page: ft.Page) -> bool:
+        """Save the form; when that fails, show why and return False."""
+        try:
+            self.save()
+        except OSError as exc:
+            await show_error(page, TEXT["error"], str(exc))
+            return False
+        return True
 
     async def can_close(self, page: ft.Page) -> bool:
         """Ask to save the changed tabs and form before closing the Studio."""
@@ -68,7 +83,8 @@ class Studio:
         message = TEXT["close_studio"].format(names="\n".join(names))
         choice = await choose(page, TEXT["save_changes_title"], message, options)
         if choice == 0:
-            self.save()
+            if not await self._save_form(page):
+                return False
             return self.editor is None or await self.editor.save_all()
         return choice == 1
 

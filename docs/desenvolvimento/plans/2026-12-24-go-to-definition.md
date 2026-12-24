@@ -34,9 +34,9 @@
 
 **Interfaces — Produces:** `CodeEditor.on_definition` (`{"id","uri","line","character"}`, answered through `answer(id, [{"uri","range","text"}])`) and `CodeEditor.on_goto` (`{"from": {"uri","line","column"}, "to": {"uri","line","column","length"}}`); `language_for("x.pyi") == "python"`.
 
-- [ ] Failing tests: `test_on_definition_and_on_goto_are_declared` (as the `on_complete` one) and `("builtins.pyi", "python")` in `test_language_for`.
-- [ ] Declare the events and `.pyi`; forward both messages in Dart; add provider, auxiliary models and opener to `index.html`.
-- [ ] Tests pass; commit `feat(editor): ask the host for definitions and jumps (RF-016)`.
+- [x] Failing tests: `test_on_definition_and_on_goto_are_declared` (as the `on_complete` one) and `("builtins.pyi", "python")` in `test_language_for`.
+- [x] Declare the events and `.pyi`; forward both messages in Dart; add provider, auxiliary models and opener to `index.html`.
+- [x] Tests pass; commit `feat(editor): ask the host for definitions and jumps (RF-016)`.
 
 ### Task 2: Studio
 
@@ -44,12 +44,12 @@
 
 **Interfaces — Consumes:** Task 1's events. **Produces:** `EditorArea.root: Path | None`, `async EditorArea.go_back() -> None`.
 
-- [ ] Failing tests, in `test_editor_area.py`: those named in Review Focus, plus `test_venv_file_is_read_only` and `test_back_without_history_does_nothing`. In `test_lsp.py`: `test_real_pylsp_finds_component_definition` (`self.status` → `f_ui.py`, line of `status: Label`).
-- [ ] Implement `_library(path)`, `_on_definition`, `_on_goto`, `_go`, `go_back`; `alt+left` in the editor's shortcuts and in `on_keyboard`; set `editor.root` in `main_window.py`.
-- [ ] Tests pass; commit `feat(studio): go to definition and back (RF-016)`.
+- [x] Failing tests, in `test_editor_area.py`: those named in Review Focus, plus `test_venv_file_is_read_only` and `test_back_without_history_does_nothing`. In `test_lsp.py`: `test_real_pylsp_finds_component_definition` (`self.status` → `f_ui.py`, line of `status: Label`).
+- [x] Implement `_library(path)`, `_on_definition`, `_on_goto`, `_go`, `go_back`; `alt+left` in the editor's shortcuts and in `on_keyboard`; set `editor.root` in `main_window.py`.
+- [x] Tests pass; commit `feat(studio): go to definition and back (RF-016)`.
 
 ### Task 3: Real client and closing
 
-- [ ] Rebuild the client and check, in the real client: same file, other file, library, Alt+Left, Ctrl+hover on a closed file.
-- [ ] Full tests on 3.14 and 3.12, lint, coverage of core and designer.
-- [ ] Update `docs/pendencias.md`, requirements §23, prototype spec §13, `TAREFAS02.md`; `graphify update .`; commit; PR to `develop`.
+- [x] Rebuild the client and check, in the real client: same file, other file, library, Alt+Left, Ctrl+hover on a closed file.
+- [x] Full tests on 3.14 and 3.12, lint, coverage of core and designer.
+- [x] Update `docs/pendencias.md`, requirements §23, prototype spec §13, `TAREFAS02.md`; `graphify update .`; commit; PR to `develop`.

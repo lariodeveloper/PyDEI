@@ -45,6 +45,7 @@ git push origin main develop --tags
 | 11 | Autocomplete | RF-016, RNF-004 | 6, 9 | Concluída |
 | 12 | Ir para definição | RF-016 | 9 | Concluída |
 | 13 | Pendências da 0.1 marcadas para a 0.2 | `docs/pendencias.md` | 3, 6 | Concluída |
+| 13.1 | Correções rápidas de pendências | `docs/pendencias.md` | 13 | Concluída |
 | 14 | Guia do usuário em inglês | §19.6, §23.1 | 3, 12 | Pendente |
 | 15 | Aceitação e release 0.2.0 | todos acima | 1–14 | Pendente |
 
@@ -333,6 +334,14 @@ Algumas tarefas podem andar em paralelo quando não dependem uma da outra: por e
 - Janela do app atrás do Studio, se a tarefa 3 não tiver resolvido.
 
 **Pronto quando:** esses itens foram resolvidos ou têm uma decisão registrada, e `docs/pendencias.md` está atualizado.
+
+## 13.1. Correções rápidas de pendências
+
+**Objetivo:** resolver, antes da release, as pendências pequenas que fazem perder código ou deixam o usuário sem resposta.
+
+**Escopo:** aviso ao apagar arquivo com aba alterada, salvar sem resposta do editor, app que não inicia, tema System, seleção do `pass`, Stop sem travar a interface, permissões do CI e textos sem uso (spec `2026-12-24-quick-fixes-design.md`).
+
+**Pronto quando:** esses itens saíram de `docs/pendencias.md`.
 
 ## 14. Guia do usuário em inglês
 

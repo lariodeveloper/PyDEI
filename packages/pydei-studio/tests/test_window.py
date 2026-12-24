@@ -4,6 +4,9 @@ import asyncio
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
+from pydei.studio import window
 from pydei.studio.window import Studio
 
 
@@ -126,3 +129,54 @@ def test_failed_sync_restarts_with_a_stamp_that_forces_the_next_stop():
     now = (5, 6, 7)
     assert main_window.restart_stamp(now, synced=True) == now
     assert main_window.must_stop_before_sync(main_window.restart_stamp(now, synced=False), now)
+
+
+def _studio_with_form(monkeypatch, choice, save=lambda: None, dirty=True):
+    """A Studio with a form open and the user's answer to the dialog; returns what was asked."""
+    asked: list = []
+
+    async def choose(page, title, message, options):
+        asked.append((message, options))
+        return choice
+
+    monkeypatch.setattr(window, "choose", choose)
+    studio = Studio(Path("."))
+    studio.state = SimpleNamespace(
+        dirty=dirty, form_path=Path("main_window.pydeiform"), doc=object(), save=save
+    )
+    return studio, asked
+
+
+@pytest.mark.parametrize(
+    "choice, proceeds, saves", [(0, True, 1), (1, True, 0), (2, False, 0), (None, False, 0)]
+)
+def test_can_discard_asks_what_to_do(monkeypatch, choice, proceeds, saves):
+    saved: list = []
+    studio, asked = _studio_with_form(monkeypatch, choice, lambda: saved.append(True))
+    assert asyncio.run(studio.can_discard(None)) is proceeds
+    assert len(saved) == saves
+    message, options = asked[0]
+    assert "main_window.pydeiform" in message
+    assert options == ["Save", "Don't Save", "Cancel"]
+
+
+def test_can_discard_clean_form_does_not_ask(monkeypatch):
+    studio, asked = _studio_with_form(monkeypatch, 2, dirty=False)
+    assert asyncio.run(studio.can_discard(None)) is True
+    assert asked == []
+
+
+@pytest.mark.parametrize("question", ["can_discard", "can_close"])
+def test_stays_when_saving_the_form_fails(monkeypatch, question):
+    errors: list = []
+
+    async def show_error(page, title, message):
+        errors.append(message)
+
+    def save():
+        raise PermissionError("read-only disk")
+
+    monkeypatch.setattr(window, "show_error", show_error)
+    studio, _ = _studio_with_form(monkeypatch, 0, save)
+    assert asyncio.run(getattr(studio, question)(None)) is False
+    assert errors == ["read-only disk"]

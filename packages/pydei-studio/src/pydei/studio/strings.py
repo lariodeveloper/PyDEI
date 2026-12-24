@@ -43,7 +43,6 @@ TEXT: dict[str, str] = {
     "method_name": "Method name",
     "sync": "sync",
     "async": "async",
-    "unsaved_changes": "The form has unsaved changes. Discard them?",
     "create_project_prompt": "There is no PyDEI project in {path}. Create one here?",
     "create_project_title": "New project",
     "error": "Error",

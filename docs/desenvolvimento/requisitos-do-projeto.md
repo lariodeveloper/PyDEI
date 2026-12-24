@@ -1560,6 +1560,7 @@ Os principais resultados esperados são:
 | Language server | `pylsp` no ambiente do Studio, com o Jedi apontado para o `.venv` do projeto; sincronização incremental das abas Python; reinício automático, limitado a três quedas em 60 s (tarefa 9) |
 | Diagnósticos | Pyflakes via `pylsp`; marcas no Monaco, total de problemas na aba e aba Problems com os arquivos abertos (não o projeto inteiro); diagnósticos também nos `_ui.py`; p95 ≤ 1 s medido por teste automatizado (tarefa 10) |
 | Autocomplete | Jedi via `pylsp`; a lista abre sozinha ao digitar (padrão do Monaco) e com Ctrl+Espaço; o item selecionado mostra tipo e documentação (`completionItem/resolve`); métodos entram com parâmetros como snippet; aquecimento do Jedi ao subir o servidor; p95 ≤ 500 ms medido por teste automatizado (tarefa 11) |
+| Ir para definição | Jedi via `pylsp`; F12, Ctrl+clique e Peek nativos do Monaco, com o texto dos arquivos fechados enviado ao editor; o destino abre em aba de prévia; arquivos fora do projeto e do `.venv` abrem somente leitura e não vão para o language server; Alt+← volta à posição de origem (tarefa 12) |
 | Eventos | Métodos síncronos e assíncronos |
 | Segurança ao abrir projetos | Modo de confiança do projeto |
 | Documentação do projeto | Site MkDocs + Material (`mkdocs.yml` na raiz, fontes em `docs/`); documentos de desenvolvimento em português em `docs/desenvolvimento/`; guia do usuário em inglês a partir da versão 0.2 |

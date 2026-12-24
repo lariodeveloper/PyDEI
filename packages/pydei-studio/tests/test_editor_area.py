@@ -18,6 +18,7 @@ class FakeEditor:
         self.docs: dict[str, str] = {}
         self.markers: list[tuple] = []
         self.answers: list[tuple] = []
+        self.revealed: list[tuple] = []
 
     async def open_document(self, uri, text, language, read_only=False):
         self.docs[uri] = text
@@ -38,6 +39,9 @@ class FakeEditor:
 
     async def rename_document(self, old_uri, new_uri, language):
         self.docs[new_uri] = self.docs.pop(old_uri)
+
+    async def reveal(self, uri, line, column, length):
+        self.revealed.append((uri, line, column, length))
 
     async def answer(self, id, result):
         self.answers.append((id, result))
@@ -489,3 +493,149 @@ def test_resolve_answers_resolved_or_original(tmp_path):
     area = asyncio.run(flow())
     assert area.editor.answers == [(1, resolved), (2, item)]
     assert area.lsp.requests[0] == ("completionItem/resolve", item)
+
+
+# Go to definition (spec 2026-12-24-go-to-definition)
+
+RANGE = {"start": {"line": 3, "character": 6}, "end": {"line": 3, "character": 9}}
+
+
+def _located(path) -> list[dict]:
+    """What pylsp answers: on Windows its uris have a lower-case drive letter."""
+    uri = path.as_uri()
+    return [{"uri": uri[:8] + uri[8].lower() + uri[9:], "range": RANGE}]
+
+
+def _jump(origin, target) -> SimpleNamespace:
+    to = {"uri": target.as_uri(), "line": 4, "column": 7, "length": 3}
+    return _event(**{"from": {"uri": origin.as_uri(), "line": 2, "column": 5}, "to": to})
+
+
+def test_definition_answers_location_and_text(tmp_path):
+    target = _write(tmp_path / "b.py", "y = 2\n")
+
+    async def flow():
+        area, uri = await _completing(tmp_path, result=_located(target))
+        await area._on_definition(_event(id=1, uri=uri, line=2, character=5))
+        return area, uri
+
+    area, uri = asyncio.run(flow())
+    found = {"uri": target.resolve().as_uri(), "range": RANGE, "text": "y = 2\n"}
+    assert area.editor.answers == [(1, [found])]
+    params = {"textDocument": {"uri": uri}, "position": {"line": 2, "character": 5}}
+    assert area.lsp.requests == [("textDocument/definition", params)]
+
+
+def test_definition_in_open_tab_has_no_text(tmp_path):
+    async def flow():
+        area, uri = await _completing(tmp_path, result=_located(tmp_path / "a.py"))
+        await area._on_definition(_event(id=1, uri=uri, line=0, character=0))
+        return area, uri
+
+    area, uri = asyncio.run(flow())
+    assert area.editor.answers == [(1, [{"uri": uri, "range": RANGE, "text": None}])]
+
+
+def test_definition_unreadable_target_has_no_text(tmp_path):
+    target = tmp_path / "b.py"
+    target.write_bytes(b"caf\xe9 = 1\n")
+
+    async def flow():
+        area, uri = await _completing(tmp_path, result=_located(target))
+        await area._on_definition(_event(id=1, uri=uri, line=0, character=0))
+        return area
+
+    [(_, [found])] = asyncio.run(flow()).editor.answers
+    assert found == {"uri": target.resolve().as_uri(), "range": RANGE, "text": None}
+
+
+def test_definition_failures_answer_empty(tmp_path, monkeypatch):
+    monkeypatch.setattr(editor_area, "COMPLETION_TIMEOUT", 0.05)
+
+    async def flow():
+        area, uri = await _completing(tmp_path, error=ServerStopped())
+        await area._on_definition(_event(id=1, uri=uri, line=0, character=0))
+        area.lsp = CompletingLsp()  # never answers
+        await area._on_definition(_event(id=2, uri=uri, line=0, character=0))
+        md = (tmp_path / "notes.md").as_uri()
+        await area._on_definition(_event(id=3, uri=md, line=0, character=0))
+        area.lsp = None
+        await area._on_definition(_event(id=4, uri=uri, line=0, character=0))
+        return area
+
+    assert asyncio.run(flow()).editor.answers == [(1, []), (2, []), (3, []), (4, [])]
+
+
+def test_goto_and_back(tmp_path):
+    a, b = _write(tmp_path / "a.py"), _write(tmp_path / "b.py")
+
+    async def flow():
+        area, _ = _area()
+        await area.open(a)  # a preview tab: the jump replaces it
+        await area._on_goto(_jump(a, b))
+        there = area.tabs.active.path
+        await area.go_back()
+        return area, there
+
+    area, there = asyncio.run(flow())
+    assert there == b and area.tabs.active.path == a
+    assert area.editor.revealed == [(b.as_uri(), 4, 7, 3), (a.as_uri(), 2, 5, 0)]
+
+
+def test_goto_that_fails_keeps_no_history(tmp_path):
+    a = _write(tmp_path / "a.py")
+
+    async def flow():
+        area, shown = _area()
+        await area.open(a)
+        await area._on_goto(_jump(a, tmp_path / "gone.py"))
+        await area.go_back()
+        return area, shown
+
+    area, shown = asyncio.run(flow())
+    assert shown and area.editor.revealed == []
+    assert area.tabs.active.path == a
+
+
+def test_back_without_history_does_nothing(tmp_path):
+    async def flow():
+        area, _ = _area()
+        await area.go_back()
+        return area
+
+    assert asyncio.run(flow()).editor.revealed == []
+
+
+def test_library_file_is_read_only_and_not_sent_to_the_server(tmp_path):
+    project = tmp_path / "proj"
+    project.mkdir()
+    library = _write(tmp_path / "lib.py")
+
+    async def flow():
+        area, _ = _area()
+        area.root = project
+        area.lsp = CompletingLsp(result=[])
+        await area.open(library)
+        event = _event(id=1, uri=library.as_uri(), line=0, character=0)
+        await area._on_definition(event)
+        read_only = area.tabs.active.read_only
+        await area.close(area.tabs.active)
+        return area, read_only
+
+    area, read_only = asyncio.run(flow())
+    assert read_only and area.lsp.calls == []
+    assert [method for method, _ in area.lsp.requests] == ["textDocument/definition"]
+
+
+def test_venv_file_is_read_only(tmp_path):
+    (tmp_path / ".venv").mkdir()
+    inside, own = _write(tmp_path / ".venv" / "m.py"), _write(tmp_path / "a.py")
+
+    async def flow():
+        area, _ = _area()
+        area.root = tmp_path
+        await area.open(inside, preview=False)
+        await area.open(own, preview=False)
+        return [t.read_only for t in area.tabs.tabs]
+
+    assert asyncio.run(flow()) == [True, False]

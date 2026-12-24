@@ -93,6 +93,7 @@ def test_no_value_api_left():
     [
         ("main.py", "python"),
         ("tool.pyw", "python"),
+        ("builtins.pyi", "python"),
         ("pyproject.toml", "ini"),
         ("data.json", "json"),
         ("x.pydeiform", "json"),
@@ -154,3 +155,11 @@ def test_on_complete_and_on_resolve_are_declared():
     editor = CodeEditor(on_complete=handler, on_resolve=handler)
     assert editor.on_complete is handler and editor.on_resolve is handler
     assert "on_complete" in CodeEditor.__doc__ and "on_resolve" in CodeEditor.__doc__
+
+
+def test_on_definition_and_on_goto_are_declared():
+    def handler(e): ...
+
+    editor = CodeEditor(on_definition=handler, on_goto=handler)
+    assert editor.on_definition is handler and editor.on_goto is handler
+    assert "on_definition" in CodeEditor.__doc__ and "on_goto" in CodeEditor.__doc__

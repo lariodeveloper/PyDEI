@@ -86,6 +86,8 @@ class _CodeEditorState extends State<_CodeEditor> {
         widget.control.triggerEvent("shortcut", jsonEncode({"key": msg["key"]}));
       case "complete":
       case "resolve":
+      case "definition":
+      case "goto":
         widget.control.triggerEvent(msg["type"] as String, jsonEncode(msg));
     }
   }

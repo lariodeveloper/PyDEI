@@ -43,6 +43,15 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Aba Problems redesenhada inteira | Cada mudança reconstrói todas as linhas e atualiza o painel todo. Atualizar só a lista e limitar o número de linhas (por exemplo 500). | Quando houver muitos problemas |
 | Teste de latência no CI | Mede cerca de 0,51 s contra o limite de 1 s; pode falhar num runner sobrecarregado. | Se falhar no CI |
 
+### Studio: ir para definição (tarefa 12)
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Propriedades dos componentes | F12 em `self.status.value` não acha nada: o Jedi não devolve a definição das propriedades declaradas só por anotação nos componentes do runtime. `self.status` funciona. | Com as docstrings do runtime |
+| Avançar (Alt+→) | Só existe a volta. O histórico também não guarda saltos do Problems, da busca nem a troca de abas. | Quando fizer falta |
+| Histórico sem acompanhar mudanças | As posições guardadas não seguem edições (voltam para a mesma linha, limitada ao fim do arquivo) nem renomeações (voltar a um arquivo renomeado mostra o erro de arquivo inexistente). | Quando incomodar |
+| *Models* auxiliares não são descartados | Cada arquivo consultado fica na memória do Monaco até o Studio fechar. Descartar os antigos se pesar. | Quando pesar |
+
 ### Studio: autocomplete (tarefa 11)
 
 | Pendência | Detalhe | Quando |

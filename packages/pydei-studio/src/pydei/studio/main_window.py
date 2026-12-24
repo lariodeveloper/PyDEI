@@ -346,6 +346,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     editor = studio.editor = EditorArea(page, find_in_files)
     editor.lsp = studio.lsp
+    editor.root = project.root
 
     async def open_problem(problem: Problem) -> None:
         await editor.open(problem.path, preview=False)
@@ -525,6 +526,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
             await editor.save()
         elif e.ctrl and e.key.upper() == "W" and editor.tabs.active is not None:
             await editor.close(editor.tabs.active)
+        elif e.alt and e.key == "Arrow Left":
+            await editor.go_back()
 
     page.on_keyboard_event = on_keyboard
 

@@ -10,7 +10,8 @@
 // Bridge: messages are JSON text both ways. Dart -> page: init, config, focus, request and the
 // document messages (open, show, close, replace, saved, insert, rename). Page -> Dart: loaded, ready,
 // change {uri, dirty}, edit {uri, changes (LSP-shaped)}, shortcut, reply,
-// complete {id, uri, line, character} and resolve {id, item}, both answered by answer {id, result}. One Monaco model per document, keyed by uri.
+// complete {id, uri, line, character}, resolve {id, item} and definition {id, uri, line, character},
+// all answered by answer {id, result}, and goto {from, to}. One Monaco model per document, keyed by uri.
 const post = m => window.chrome.webview.postMessage(m);
 require.config({ paths: { vs: 'https://pydei.monaco/vs' } });
 require(['vs/editor/editor.main'], function () {
@@ -137,6 +138,50 @@ require(['vs/editor/editor.main'], function () {
         else if (doc && doc.value) item.documentation = { value: doc.value };
       }
       return item;
+    },
+  });
+
+  // Go to definition (spec 2026-12-24-go-to-definition). Ctrl+hover and Peek need a model of the
+  // target, so files that aren't open get an auxiliary one, which is not a document.
+  const targets = {};  // Monaco uri of an auxiliary model -> the host's uri
+  function hostUri(model) {
+    const d = Object.values(docs).find(d => d.model === model);
+    return d ? d.uri : targets[model.uri.toString()];
+  }
+  function targetUri(uri, text) {  // the host's uri -> the Monaco uri of the model showing it
+    if (docs[uri]) return docs[uri].model.uri;
+    const u = monaco.Uri.parse(uri);
+    targets[u.toString()] = uri;
+    if (typeof text === 'string') {
+      const model = monaco.editor.getModel(u);
+      if (!model) monaco.editor.createModel(text, 'python', u);
+      else if (model.getValue(LF) !== text) model.setValue(text);
+    }
+    return u;
+  }
+  monaco.languages.registerDefinitionProvider('python', {
+    async provideDefinition(model, position) {
+      const uri = hostUri(model);
+      if (!uri) return [];
+      const found = await ask({ type: 'definition', uri,
+                                line: position.lineNumber - 1, character: position.column - 1 });
+      return (found || []).map(f => ({ uri: targetUri(f.uri, f.text), range: {
+        startLineNumber: f.range.start.line + 1, startColumn: f.range.start.character + 1,
+        endLineNumber: f.range.end.line + 1, endColumn: f.range.end.character + 1 } }));
+    },
+  });
+  monaco.editor.registerEditorOpener({
+    openCodeEditor(source, resource, at) {  // every jump, inside the same document included
+      const model = monaco.editor.getModel(resource);
+      const uri = model ? hostUri(model) : targets[resource.toString()];
+      if (!uri || !current) return false;
+      const line = at ? at.startLineNumber ?? at.lineNumber : 1;
+      const column = at ? at.startColumn ?? at.column : 1;
+      const word = model && model.getWordAtPosition(model.validatePosition({ lineNumber: line, column }));
+      const from = ed.getPosition();  // the outer editor, also when jumping from inside a Peek
+      post({ type: 'goto', from: { uri: current, line: from.lineNumber, column: from.column },
+             to: { uri, line, column, length: word ? word.endColumn - column : 0 } });
+      return true;
     },
   });
 

@@ -11,6 +11,7 @@ from pydei.editor.client import MONACO_DIR, WEB_DIR
 _LANGUAGES = {
     ".py": "python",
     ".pyw": "python",
+    ".pyi": "python",
     ".toml": "ini",  # Monaco has no TOML
     ".json": "json",
     ".pydeiform": "json",
@@ -37,7 +38,11 @@ class CodeEditor(ft.LayoutControl):
     `on_edit` {"uri", "changes"} (every content change of any open document, LSP-shaped: 0-based
     `range` in UTF-16 columns plus `text`), `on_shortcut` {"key"}, `on_complete` {"id", "uri",
     "line", "character"} (0-based, UTF-16) and `on_resolve` {"id", "item"} (an LSP completion
-    item). Both wait for `answer(id, result)`. Texts cross the bridge with "\n" line endings.
+    item). Both wait for `answer(id, result)`, and so does `on_definition` {"id", "uri", "line",
+    "character"}: a list of {"uri", "range", "text"}, with `text` None when the document is open
+    here or can't be read. `on_goto` {"from": {"uri", "line", "column"}, "to": {"uri", "line",
+    "column", "length"}} (1-based, as in `reveal`) asks to show a definition the user went to.
+    Texts cross the bridge with "\n" line endings.
     """
 
     dark: bool = True
@@ -51,6 +56,8 @@ class CodeEditor(ft.LayoutControl):
     on_shortcut: ft.ControlEventHandler["CodeEditor"] | None = None
     on_complete: ft.ControlEventHandler["CodeEditor"] | None = None
     on_resolve: ft.ControlEventHandler["CodeEditor"] | None = None
+    on_definition: ft.ControlEventHandler["CodeEditor"] | None = None
+    on_goto: ft.ControlEventHandler["CodeEditor"] | None = None
 
     def init(self) -> None:
         self.web_dir = self.web_dir or str(WEB_DIR)
@@ -95,7 +102,7 @@ class CodeEditor(ft.LayoutControl):
         await self._post({"type": "markers", "uri": uri, "markers": markers})
 
     async def answer(self, id: int, result: Any) -> None:
-        """Answer the page's `complete` or `resolve` request `id`."""
+        """Answer the page's `complete`, `resolve` or `definition` request `id`."""
         await self._post({"type": "answer", "id": id, "result": result})
 
     async def reveal(self, uri: str, line: int, column: int, length: int) -> None:

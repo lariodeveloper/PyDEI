@@ -3,10 +3,13 @@
 import importlib.util
 import shutil
 import subprocess
+import time
 from collections.abc import Callable
 from pathlib import Path
 
 from pydei.designer import Project, is_runtime_dir, sync_command
+
+REMOVE_TIMEOUT = 5  # seconds
 
 
 class UvNotFoundError(Exception):
@@ -57,11 +60,24 @@ def run_sync(
         raise SyncError(stderr.decode("utf-8", errors="replace"))
 
 
+def _remove(folder: Path) -> None:
+    """Delete a folder for sure. On Windows a delete can stop halfway ("directory not empty")
+    while a file just closed is still going away, and uv rejects what is left of a .venv."""
+    deadline = time.monotonic() + REMOVE_TIMEOUT
+    while folder.exists():
+        shutil.rmtree(folder, ignore_errors=True)
+        if not folder.exists():
+            return
+        if time.monotonic() > deadline:
+            raise SyncError(f"could not delete {folder}: it is in use by another program")
+        time.sleep(0.2)
+
+
 def recreate(
     project: Project,
     uv: str = "uv",
     on_start: Callable[[subprocess.Popen], None] = lambda process: None,
 ) -> None:
-    """Delete the project's .venv and sync again."""
-    shutil.rmtree(project.root / ".venv", ignore_errors=True)
+    """Delete the project's .venv and sync again. Raises SyncError when it can't be deleted."""
+    _remove(project.root / ".venv")
     run_sync(project, uv, on_start)

@@ -4,6 +4,7 @@ import subprocess
 import pytest
 
 from pydei.designer import Project, create_project, is_runtime_dir, venv_python
+from pydei.studio import environment
 from pydei.studio.environment import (
     SyncError,
     UvNotFoundError,
@@ -63,3 +64,37 @@ def test_sync_creates_working_venv(tmp_path):
     assert imports_runtime()
     recreate(project)
     assert imports_runtime()
+
+
+def _with_venv(tmp_path, monkeypatch):
+    """A project with a .venv, and the list of what the sync found in its place."""
+    synced: list = []
+    (tmp_path / ".venv" / "Lib").mkdir(parents=True)
+    monkeypatch.setattr(
+        environment, "run_sync", lambda *args: synced.append((tmp_path / ".venv").exists())
+    )
+    return Project(tmp_path, "x", tmp_path / "f"), synced
+
+
+def test_recreate_retries_a_partial_delete(tmp_path, monkeypatch):
+    """On Windows a delete can stop halfway ("directory not empty"); uv rejects the remains."""
+    project, synced = _with_venv(tmp_path, monkeypatch)
+    real, calls = shutil.rmtree, []
+
+    def rmtree(path, ignore_errors=False):
+        calls.append(path)
+        if len(calls) > 1:
+            real(path, ignore_errors)
+
+    monkeypatch.setattr(environment.shutil, "rmtree", rmtree)
+    recreate(project)
+    assert len(calls) == 2 and synced == [False]
+
+
+def test_recreate_gives_up_when_the_folder_stays(tmp_path, monkeypatch):
+    project, synced = _with_venv(tmp_path, monkeypatch)
+    monkeypatch.setattr(environment, "REMOVE_TIMEOUT", 0.3, raising=False)
+    monkeypatch.setattr(environment.shutil, "rmtree", lambda path, ignore_errors=False: None)
+    with pytest.raises(SyncError, match="in use"):
+        recreate(project)
+    assert synced == []

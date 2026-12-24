@@ -7,6 +7,7 @@ from concurrent.futures import Future
 from types import SimpleNamespace
 
 import flet as ft
+import pytest
 
 from pydei.studio import editor_area
 from pydei.studio.editor_area import EditorArea
@@ -639,3 +640,23 @@ def test_venv_file_is_read_only(tmp_path):
         return [t.read_only for t in area.tabs.tabs]
 
     assert asyncio.run(flow()) == [True, False]
+
+
+@pytest.mark.parametrize("answer", [None, TimeoutError(), RuntimeError("client gone")])
+def test_save_without_an_answer_keeps_the_tab_dirty(tmp_path, answer):
+    path = _write(tmp_path / "a.py")
+
+    async def get_text(uri):
+        if answer is not None:
+            raise answer
+
+    async def flow():
+        area, shown = _area()
+        await area.open(path, preview=False)
+        area.tabs.set_dirty(path, True)
+        area.editor.get_text = get_text
+        return await area.save(), area.tabs.active.dirty, shown
+
+    saved, dirty, shown = asyncio.run(flow())
+    assert saved is False and dirty and len(shown) == 1
+    assert path.read_text(encoding="utf-8") == "x = 1\n"

@@ -90,7 +90,6 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Ícones na paleta | Os componentes da paleta são só texto. | 0.3 |
 | Ícone do `.exe` do cliente | O `build_client.py` copia a logo para `client/src/assets/icon.png`, mas o `flet.exe` só muda depois de recompilar o cliente; não foi conferido. A janela já usa a logo (`page.window.icon`). | 0.2, tarefa 15 |
 | Nome da empresa do cliente | A escolha de tema fica em `%APPDATA%\Your Company\pydei-studio-client`, o nome padrão do `flet build`. Definir `company` no `pyproject.toml.in` do cliente (isso muda a pasta, e a escolha salva se perde uma vez). | 0.2, tarefa 15 |
-| Tema "System" não acompanha a troca do Windows com o Studio aberto | Ninguém trata `page.on_platform_brightness_change`: a janela muda, mas o Monaco e a logo do menu ficam no tema anterior até trocar o tema pelo menu. | 0.3 |
 | Cores do Monaco duplicadas | `index.html` repete as cores do `theme.py` sem teste que as amarre. | 0.3 |
 | Seleção na área de design usa o azul padrão do Material | `PRIMARY` é resolvido dentro do tema padrão do formulário, não no azul do Studio. Só cosmético. | Quando fizer falta |
 | Ponto dourado na barra de status | O ponto de "Running" sobre o azul tem contraste abaixo de 3:1; o texto ao lado carrega o significado. | Quando fizer falta |
@@ -105,7 +104,6 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Métodos órfãos | Não há como desvincular um evento pelo Inspector, e um método sem evento continua no `.py`. | 0.4 |
 | Atraso do clique simples | Com `on_double_tap` no mesmo `GestureDetector`, o Flutter espera o tempo do duplo clique antes de entregar o clique simples, então selecionar um componente ficou um pouco mais lento. | 0.3 |
 | Método inexistente no Inspector | O Inspector não avisa quando o evento aponta para um método que não existe no código. | 0.4 |
-| Seleção errada com quebras de linha raras | Depois de criar o método, o `pass` é achado com `str.splitlines()`, que também quebra em `\x0c`, `\x1c`, `\x85` e `\u2028`; um desses acima do método desloca a seleção uma linha. Trocar por `split("\n")`. | 0.3 |
 | Duplo clique antes da janela principal ficar pronta | Não faz nada e não avisa. | 0.3 |
 
 ### Studio: busca (tarefa 7)
@@ -130,12 +128,8 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Quebras de linha misturadas viram uma só | Um arquivo com LF e CRLF misturados é salvo todo em CRLF depois de editado. Arquivo salvo sem edição não é regravado. | Quando fizer falta |
 | Só UTF-8 e até 1 MB | Arquivos maiores ou em outra codificação não abrem (mensagem de erro). | Quando fizer falta |
 | Abas não são lembradas entre sessões | O Studio abre sem abas. | 0.4 |
-| Apagar no Explorer descarta edições da aba sem avisar | A confirmação de apagar só avisa das alterações do form; a aba do arquivo apagado fecha mesmo com alterações. | 0.4 |
 | Aba fica "(deleted)" quando o arquivo volta com a mesma data | Restaurar da Lixeira mantém o `mtime`; a assinatura bate e a marca não sai. | 0.4 |
-| `get_text` sem resposta | Se a ponte devolver `null` (documento desconhecido) ou estourar o tempo, salvar levanta uma exceção em vez de mostrar uma mensagem. | 0.4 |
 | Prévia substituída antes do evento de alteração | Digitar na aba de prévia e abrir outro arquivo em poucos milissegundos, antes de o `change` chegar, descarta o que foi digitado. | 0.4 |
-| Tema do editor lido uma vez | Com o tema do sistema, trocar o tema do Windows com o Studio aberto não muda o Monaco. | Com o seletor de tema |
-| Mensagem "cannot display" sem uso | O Studio mostra o texto do `TextFileError` ("x is larger than 1 MB"); `TEXT["cannot_display"]` ficou sem uso. | 0.4 |
 | Clique na aba espera o duplo clique | O `GestureDetector` com `on_double_tap` atrasa o `on_tap` em cerca de 300 ms. | 0.4 |
 | "Reload" no aviso de salvar conta como salvo | Se o Reload falhar, o Run continua. O usuário já escolheu descartar as edições. | Sem prazo |
 
@@ -176,7 +170,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Assinatura de `create_form` desatualizada na especificação | A seção 6.4 diz `create_form(project, folder, name)`, mas a implementação segue o plano: `create_form(folder, name)`. | Próxima revisão da especificação |
 | Guia do usuário em inglês | Previsto nos requisitos a partir da 0.2. | 0.2 |
 
 ### Idioma do Studio
@@ -193,8 +186,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 |---|---|---|
 | Testes de interface com `flet test` | O CI não testa a interface. Os testes de integração do Flet exigem o Flutter SDK e um build do app, e não está provado que a janela abre no runner Windows do GitHub. | 0.4 |
 | CI no Linux | O CI roda só em `windows-latest`. O core e o designer não dependem do Windows. | Com o suporte a Linux |
-| Workflow sem `permissions:` explícito | O `GITHUB_TOKEN` usa o escopo padrão do repositório. O CI só precisa de leitura (`permissions: contents: read`). | Sem prazo |
-| `uv run` do job `docs` sem `--locked` | Hoje é seguro, porque o `uv sync --locked` vem antes. Um `env: UV_LOCKED: 1` no workflow garantiria o mesmo em todos os passos. | Sem prazo |
 
 ### Ambiente do projeto
 
@@ -214,10 +205,8 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 | Clicar num traceback não abre o arquivo | O editor já abre um arquivo numa linha (`CodeEditor.reveal`); falta reconhecer os caminhos no console. | 0.3, com o depurador |
 | Teste de tempo de abertura fora do CI | `test_startup_time.py` (RNF-006) é pulado no CI e quando `examples/hello/.venv` não existe. Medido em 1,97 s na máquina de desenvolvimento. | Com testes de interface no CI |
 | Restart demora quando o app trava a saída | Se o app não fecha os pipes em 2 s depois do Stop, as linhas atrasadas da execução antiga são descartadas. | Sem prazo |
-| Stop e Run param a interface por um instante | O `runner.stop()` roda no loop do Flet (`taskkill`, espera e `join` de até 2 s). Usar `asyncio.to_thread`. | Sem prazo |
 | Saída atrasada depois do separador | Se o `join` de 2 s estourar, linhas da execução antiga podem aparecer depois do separador da nova, porque o contador de execução só muda no `start()`. | Sem prazo |
 | Clear fora do loop do Flet | O handler síncrono do Clear roda numa thread enquanto o `flush_loop` mexe na lista; no pior caso, uma linha se perde. | Sem prazo |
-| Falha ao iniciar o app sem tratamento | Se o `Popen` falhar (interpretador do `.venv` sumiu depois do sync), o erro não vai para o console. | Sem prazo |
 | Stop junto com a saída natural do app | O console mostra "Process stopped" em vez do código de saída. | Sem prazo |
 
 ### Validação técnica do editor

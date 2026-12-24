@@ -189,3 +189,13 @@ def test_app_does_not_inherit_the_studio_client(tmp_path, monkeypatch):
     runner.start()
     wait_until(lambda: exits)
     assert result.read_text() == "-"
+
+
+def test_start_failure_is_reported(tmp_path):
+    lines: list = []
+    missing = tmp_path / ".venv" / "Scripts" / "python.exe"
+    runner = AppRunner(tmp_path, missing, on_output=lambda *line: lines.append(line))
+    runner.start()
+    assert not runner.is_running()
+    [(stream, text)] = lines
+    assert stream == "stderr" and str(missing) in text

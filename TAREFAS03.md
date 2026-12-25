@@ -24,7 +24,7 @@ Os passos da release estão na tarefa 12.
 
 | # | Tarefa | Requisitos | Depende de | Situação |
 |---|---|---|---|---|
-| 1 | Validação técnica do debugpy | RF-018, §10.3, §13.2 | — | Pendente |
+| 1 | Validação técnica do debugpy | RF-018, §10.3, §13.2 | — | Concluída |
 | 2 | Cliente do debugger | RF-018 | 1 | Pendente |
 | 3 | Breakpoints no editor | RF-018 | 1 | Pendente |
 | 4 | Depurar: pausar, continuar e passo a passo | RF-018, §10.3 | 2, 3 | Pendente |
@@ -37,7 +37,7 @@ Os passos da release estão na tarefa 12.
 | 11 | Guia: depurar um app | §19.6 | 5, 6, 9 | Pendente |
 | 12 | Aceitação e release 0.3.0 | todos acima | 1–11 | Pendente |
 
-A tarefa 1 vem antes de tudo o que é debugger, porque o resultado dela pode mudar as tarefas 2 a 6. As tarefas 7, 8 e 10 não dependem do debugger e podem entrar a qualquer momento.
+A tarefa 1 veio antes de tudo o que é debugger, e as tarefas 2 a 6 já estão ajustadas ao resultado dela. As tarefas 7, 8 e 10 não dependem do debugger e podem entrar a qualquer momento.
 
 ---
 
@@ -65,21 +65,25 @@ A tarefa 1 vem antes de tudo o que é debugger, porque o resultado dela pode mud
 
 **Pronto quando:** a especificação tem a decisão, com o resultado de cada protótipo, e as tarefas 2 a 6 são ajustadas conforme ela.
 
+**Resultado:** o debugpy serve. Ele fica só no Studio e executa o app com o Python do projeto; numa pausa, o app inteiro para. Resultados e decisões em `docs/desenvolvimento/specs/2026-12-25-debugpy-validation-design.md`.
+
 ## 2. Cliente do debugger
 
 **Objetivo:** um módulo do Studio, sem Flet, que abre o app com o debugpy e conversa com ele pelo DAP. É a base das tarefas 4, 5 e 6, testável sem janelas, como o `lsp.py`.
 
 **Escopo:**
-- Abrir o app no `.venv` do projeto, com o mesmo ambiente do `AppRunner`.
+- `debugpy` como dependência do `pydei-studio`, com o debugpy (MIT) e o `pydevd` (EPL-1.0) em `THIRD_PARTY_LICENSES.md`.
+- Abrir o app pelo `AppRunner`, com o Python do projeto e outro comando: `<pasta do debugpy> --listen 127.0.0.1:<porta livre> --wait-for-client <arquivo>`. A saída no console não muda.
+- `PYDEVD_DISABLE_FILE_VALIDATION=1` no ambiente, para evitar um aviso no console.
+- Tentativas curtas de conexão (0,1 s), porque as longas atrasam a abertura do app.
 - Mensagens do DAP: pedidos, respostas e avisos, com prazo para as respostas.
-- Sequência de início: `initialize`, `launch` ou `attach`, breakpoints e `configurationDone`.
-- Avisos de pausa, continuação, saída de texto e fim do app.
+- Sequência de início: `initialize`, `attach`, breakpoints e `configurationDone`. O `attach` leva as `rules` que tiram o `pydei-runtime` e o `pydei-core` do código do usuário.
+- Avisos de pausa e continuação. O fim do app é decidido pelo processo, não pelas mensagens.
 - Encerrar sem deixar processos, inclusive com o app pausado e quando o Studio fecha.
 - Um servidor falso nos testes, como o `fake_lsp.py`, e pelo menos um teste com o debugpy real.
 
 **Perguntas para o brainstorming:**
-- O cliente estende o `AppRunner` ou fica ao lado dele? A saída no console deve ser igual nos dois modos.
-- Vale usar uma biblioteca pronta de DAP, ou o necessário é pequeno?
+- O app pausado fica congelado se o Studio cair sem se despedir do debugger. Tratar agora ou manter como pendência?
 
 **Pronto quando:** um teste com o debugpy real para num breakpoint, lê uma variável, continua e termina sem processos sobrando.
 
@@ -93,12 +97,13 @@ A tarefa 1 vem antes de tudo o que é debugger, porque o resultado dela pode mud
 - A marca acompanha a linha quando o texto acima muda.
 - Breakpoints guardados por projeto e devolvidos ao reabrir o arquivo e o Studio.
 - Renomear ou apagar o arquivo no Explorer atualiza os breakpoints.
-- Marca diferente quando o debugger não aceita a linha (por exemplo, um comentário).
+- Mover a marca para a linha que o debugger devolver: numa linha que não executa, como um comentário, ele move o breakpoint para uma próxima.
 
 **Fora do escopo:** breakpoints condicionais, com contagem de passagens e logpoints.
 
 **Perguntas para o brainstorming:**
 - Onde guardar? São preferências da pessoa, então não deveriam ir para o `pyproject.toml` nem para o Git.
+- Na linha de um `def` ou `class`, o app para ao importar o arquivo, e não quando o método é chamado. Avisar, mover para a primeira linha do corpo ou aceitar?
 - Breakpoints no `_ui.py` gerado e em arquivos de bibliotecas, que abrem somente para leitura: permitir?
 
 **Pronto quando:** os breakpoints aparecem, acompanham as edições e continuam lá depois de fechar e abrir o Studio.
@@ -111,14 +116,14 @@ A tarefa 1 vem antes de tudo o que é debugger, porque o resultado dela pode mud
 - Botão Debug na barra, ao lado do Run, e itens no menu Run (pendência "Modo debug na barra de ferramentas").
 - Ao parar, o Studio vem para a frente, abre o arquivo e destaca a linha atual.
 - Continue, Pause, Step over, Step into, Step out, Stop e Restart, com botões e atalhos.
-- Estado "Paused" na barra de status.
+- Estado "Paused" na barra de status, dizendo que a janela do app não responde até o Continue. Os cliques feitos nela durante a pausa são entregues ao continuar.
+- Estado de pausa pedida: com o app ocioso, o Pause só para no próximo evento.
 - Colocar e retirar breakpoints com o app em execução.
 - Eventos `def` e `async def` (§10.3).
 - Step into fica no código do usuário e não entra no Flet nem no runtime.
 
 **Perguntas para o brainstorming:**
 - Atalhos: os do VS Code (F5 depura, Ctrl+F5 executa) mudariam o F5 de hoje, que executa. Manter o F5 no Run e dar outro atalho ao Debug?
-- O que mostrar quando o usuário clica na janela do app pausado, que não responde?
 - Editar o código com o app pausado deixa a linha destacada errada. Avisar, bloquear ou aceitar?
 
 **Pronto quando:** no `examples/notes`, um breakpoint em `on_add_button_click` para o app, o passo a passo anda pelas linhas e o Continue devolve o controle à janela do app.
@@ -133,9 +138,8 @@ A tarefa 1 vem antes de tudo o que é debugger, porque o resultado dela pode mud
 - Variáveis locais e globais em árvore, com os filhos carregados só ao expandir.
 - Valores longos cortados, com o texto completo ao pedir.
 - Componentes do PyDEI legíveis: `self.note_field` mostra nome, tipo e propriedades, e não os detalhes do Flet.
-- Lista de threads, só se a tarefa 1 mostrar que é necessária.
 
-**Fora do escopo:** alterar valores, janela de watch e avaliar expressões no console. O brainstorming pode trazer uma delas, se sair barata.
+**Fora do escopo:** lista de threads (a pausa para o app inteiro), alterar valores, janela de watch e avaliar expressões no console. O brainstorming pode trazer uma delas, se sair barata.
 
 **Perguntas para o brainstorming:**
 - Onde fica: painel inferior, barra lateral ou os dois? Fazer mockups antes.
@@ -148,7 +152,7 @@ A tarefa 1 vem antes de tudo o que é debugger, porque o resultado dela pode mud
 
 **Objetivo:** o app para na linha que causou o erro, com as variáveis à vista (RF-018).
 
-**O que já se sabe:** o `dispatch` do runtime captura toda exceção dos eventos, para mostrar o aviso no app sem derrubá-lo (§10.3). Para o debugpy, essas exceções são tratadas, então a opção comum "exceções não tratadas" não pararia nelas. É o caso mais frequente num app PyDEI.
+**O que já se sabe:** o `dispatch` do runtime captura toda exceção dos eventos, para mostrar o aviso no app sem derrubá-lo (§10.3). Para o debugpy, essas exceções são tratadas, então a opção comum "exceções não tratadas" não pararia nelas. É o caso mais frequente num app PyDEI. O filtro `userUnhandled` do debugpy resolve: com as `rules` da tarefa 2, ele para na linha do erro em `def` e em `async def`, ignora os erros que o usuário trata, e o runtime não muda.
 
 **Escopo:**
 - Parar nas exceções que saem de um evento do usuário, `def` ou `async def`, e nas não tratadas fora de eventos.
@@ -157,8 +161,7 @@ A tarefa 1 vem antes de tudo o que é debugger, porque o resultado dela pode mud
 - Ao continuar, o app segue como hoje: aviso na janela e traceback no console.
 
 **Perguntas para o brainstorming:**
-- Usar o filtro do debugpy para exceções que saem do código do usuário, ou mudar o runtime no modo de depuração? O runtime vai junto com os apps, então precisa continuar pequeno.
-- Oferecer também "parar em toda exceção", inclusive nas tratadas?
+- Oferecer também "parar em toda exceção", inclusive nas tratadas? É outro filtro do debugpy (`raised`) e custa pouco.
 
 **Pronto quando:** um erro proposital num evento `def` e num `async def` para o app na linha do erro, e um `try/except` do usuário não para.
 

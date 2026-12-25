@@ -4,6 +4,17 @@ Pendências conhecidas do PyDEI: ajustes adiados, limitações e decisões em ab
 
 As decisões de produto que ainda dependem de validação ficam na seção 23.2 dos requisitos, não aqui.
 
+## Versão 0.3
+
+### Debugger: validação técnica (tarefa 1)
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| App congelado se o Studio cair durante uma pausa | Sem o pedido `disconnect`, o app continua parado e precisa ser encerrado pelo Gerenciador de Tarefas. O fechamento normal do Studio é tratado na tarefa 2; a queda, não. | A decidir na tarefa 2 da 0.3 |
+| Debugger com o Python embutido não verificado | A validação usou o Python do workspace. Falta conferir com o Studio instalado. | 0.5 |
+| Licença do `pydevd` na distribuição | O instalador do Studio precisa levar o texto da EPL-1.0 e dizer onde está o código-fonte (requisitos §2.6). | 0.5 |
+| Depurar apps que criam outros processos Python | Não verificado. | Sem versão definida |
+
 ## Versão 0.2
 
 ### Runtime

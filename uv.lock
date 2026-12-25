@@ -1094,7 +1094,7 @@ wheels = [
 
 [[package]]
 name = "pydei-core"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/pydei-core" }
 dependencies = [
     { name = "pydantic" },
@@ -1105,7 +1105,7 @@ requires-dist = [{ name = "pydantic", specifier = "==2.14.4" }]
 
 [[package]]
 name = "pydei-designer"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/pydei-designer" }
 dependencies = [
     { name = "parso" },
@@ -1122,7 +1122,7 @@ requires-dist = [
 
 [[package]]
 name = "pydei-editor"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/pydei-editor" }
 dependencies = [
     { name = "flet" },
@@ -1133,7 +1133,7 @@ requires-dist = [{ name = "flet", specifier = "==1.1.4" }]
 
 [[package]]
 name = "pydei-runtime"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/pydei-runtime" }
 dependencies = [
     { name = "flet", extra = ["desktop"] },
@@ -1148,7 +1148,7 @@ requires-dist = [
 
 [[package]]
 name = "pydei-studio"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/pydei-studio" }
 dependencies = [
     { name = "flet" },

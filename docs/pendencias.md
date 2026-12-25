@@ -54,6 +54,7 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Editores especializados que faltam | Seletor de cor, de fonte e editor de espaçamentos. Dependem das propriedades acima. | 0.4 |
 | Componentes novos na biblioteca | Grid, Stack, CheckBox, ComboBox (`Select`), TabView e ScrollArea já estão no escopo da 1.0. Radio, Switch, Slider, Panel e DataGrid aparecem na proposta e estão fora dele: decidir. | 0.4 |
 | Canvas: aparência | Grid pontilhado (só como referência visual), moldura de janela em volta do form, limites de Rows e Columns, indicador de inserção mais claro e etiqueta com o nome do componente selecionado. | 0.4 |
+| Canvas: `expand` sem efeito | O canvas põe `expand` no `Draggable` de cada componente, e o Flet 1.1.4 o ignora: um componente com `expand` ligado não ocupa o espaço no designer, só no app. Pôr o `Draggable` dentro de um `Container(expand=...)`, como na biblioteca. | 0.4 |
 | Canvas: navegação | Zoom de 25% a 400% e pan. | 0.4 |
 | Canvas: tema do app em desenho | O canvas não segue o tema da IDE, mas segue o do Windows. Falta escolher claro ou escuro para o app. | 0.4 |
 | Canvas: edição | Undo/redo (RF-008), seleção múltipla e alças que ajustam largura e altura quando o layout permite. | 0.4 |

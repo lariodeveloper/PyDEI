@@ -26,8 +26,10 @@ TEXT: dict[str, str] = {
         " again."
     ),
     "process_stopped": "Process stopped",
-    "palette": "Palette",
-    "tree": "Components",
+    "palette": "Components",
+    "search_components": "Search components",
+    "no_components": "No components found",
+    "tree": "Component Tree",
     "design_area": "Design Area",
     "properties": "Properties",
     "events": "Events",

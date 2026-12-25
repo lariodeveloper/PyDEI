@@ -1,8 +1,8 @@
-"""Palette and design area (spec 8.3): the form drawn by the runtime renderer, in design mode."""
+"""Design area (spec 8.3): the form drawn by the runtime renderer, in design mode."""
 
 import flet as ft
 
-from pydei.core import REGISTRY, Node, get_spec
+from pydei.core import Node, get_spec
 from pydei.designer import OperationError, default_handler_name, ops
 from pydei.runtime.renderer import build_control
 
@@ -11,41 +11,17 @@ from .event_flow import default_event
 from .state import StudioState
 from .strings import TEXT
 
-_GROUP = "component"
+GROUP = "component"  # what the palette drags and the drop slots accept
 _SELECTED = ft.Colors.PRIMARY
 _SLOT = 16  # thickness of a drop slot
 _SLOT_ACTIVE = ft.Colors.with_opacity(0.6, ft.Colors.PRIMARY)
 
 
-def _feedback(text: str) -> ft.Control:
+def feedback(text: str) -> ft.Control:
     """What follows the pointer while dragging (a Card gives the text a Material style)."""
     return ft.Card(
         ft.Container(ft.Text(text), padding=ft.Padding.symmetric(horizontal=12, vertical=6))
     )
-
-
-def build_palette(state: StudioState) -> ft.Control:
-    """One draggable per component type, grouped by category."""
-    items: list[ft.Control] = []
-    categories: dict[str, list[str]] = {}
-    for spec in REGISTRY.values():
-        if spec.type != "Form":
-            categories.setdefault(spec.category, []).append(spec.type)
-    for category, types in categories.items():
-        items.append(ft.Text(category, italic=True, color=ft.Colors.ON_SURFACE_VARIANT))
-        for type_name in types:
-            items.append(
-                ft.Draggable(
-                    group=_GROUP,
-                    data=f"new:{type_name}",
-                    content=ft.Container(
-                        ft.Text(type_name),
-                        padding=ft.Padding.symmetric(horizontal=12, vertical=4),
-                    ),
-                    content_feedback=_feedback(type_name),
-                )
-            )
-    return ft.Column(items, spacing=2)
 
 
 def build_design_area(state: StudioState, on_event_method) -> ft.Control:
@@ -91,7 +67,7 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
                 show_message(e.page, str(exc))
 
         return ft.DragTarget(
-            group=_GROUP,
+            group=GROUP,
             content=box,
             on_will_accept=on_will_accept,
             on_leave=on_leave,
@@ -132,10 +108,10 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
             framed.expand = expand
             return framed
         return ft.Draggable(
-            group=_GROUP,
+            group=GROUP,
             data=f"move:{node.id}",
             content=framed,
-            content_feedback=_feedback(node.name),
+            content_feedback=feedback(node.name),
             expand=expand,
         )
 

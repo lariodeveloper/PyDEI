@@ -11,7 +11,7 @@ def test_containers():
 
 def test_button_spec():
     spec = get_spec("Button")
-    assert spec.category == "Buttons"
+    assert spec.category == "Basic Controls"
     assert spec.events == ("on_click",)
     assert spec.prop("text").default == "Button"
     assert spec.prop("missing") is None

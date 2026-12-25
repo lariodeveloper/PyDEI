@@ -417,7 +417,10 @@ async def _completing(tmp_path, name="a.py", **lsp):
     return area, path.as_uri()
 
 
-ITEMS = [{"label": "status", "kind": 6}, {"label": "name", "kind": 6}]
+ITEMS = [
+    {"label": "status", "kind": 6, "filterText": "status"},
+    {"label": "name", "kind": 6, "filterText": "name"},
+]
 
 
 def test_complete_answers_the_items(tmp_path):
@@ -439,6 +442,19 @@ def test_complete_list_becomes_items(tmp_path):
         return area
 
     assert asyncio.run(flow()).editor.answers == [(1, ITEMS)]
+
+
+def test_complete_filters_by_name_only(tmp_path):
+    """Else the list matches a call typed in full, stays open and swallows the Enter after it."""
+    items = [{"label": "clear_notes()"}, {"label": "add(a, b)", "filterText": "sum"}]
+
+    async def flow():
+        area, uri = await _completing(tmp_path, result=items)
+        await area._on_complete(_event(id=1, uri=uri, line=0, character=0))
+        return area
+
+    ((_, answer),) = asyncio.run(flow()).editor.answers
+    assert [i["filterText"] for i in answer] == ["clear_notes", "sum"]
 
 
 def test_complete_non_python_or_unknown_answers_empty(tmp_path):

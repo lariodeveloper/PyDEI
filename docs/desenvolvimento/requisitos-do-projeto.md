@@ -200,6 +200,8 @@ Ordem de preferência:
 
 Dependências LGPL poderão ser avaliadas quando houver justificativa técnica e condições de cumprimento de suas obrigações.
 
+Exceção aprovada: o `pydevd` (EPL-1.0), que vem dentro do debugpy (MIT). Ele é usado só no Studio, sem alterações, e nunca vai junto com as aplicações geradas. O Studio distribuído deverá incluir o texto da licença e indicar onde está o código-fonte.
+
 Dependências GPL deverão ser evitadas nas partes distribuídas com aplicações geradas, salvo quando houver uma exceção ou arquitetura de distribuição juridicamente compatível e previamente aprovada.
 
 Todas as dependências diretas e transitivas deverão ser auditadas.
@@ -1564,6 +1566,7 @@ Os principais resultados esperados são:
 | Autocomplete | Jedi via `pylsp`; a lista abre sozinha ao digitar (padrão do Monaco) e com Ctrl+Espaço; o item selecionado mostra tipo e documentação (`completionItem/resolve`); métodos entram com parâmetros como snippet; aquecimento do Jedi ao subir o servidor; p95 ≤ 500 ms medido por teste automatizado (tarefa 11) |
 | Ir para definição | Jedi via `pylsp`; F12, Ctrl+clique e Peek nativos do Monaco, com o texto dos arquivos fechados enviado ao editor; o destino abre em aba de prévia; arquivos fora do projeto e do `.venv` abrem somente leitura e não vão para o language server; Alt+← volta à posição de origem (tarefa 12) |
 | Eventos | Métodos síncronos e assíncronos |
+| Debugger | debugpy, dependência só do Studio: o app é executado pela pasta do debugpy do Studio com o Python do projeto, e nada é instalado no projeto. O Studio conversa com ele por um cliente DAP próprio. Numa pausa, o app inteiro para, em eventos `def` e `async def`. A parada em exceções usa o filtro `userUnhandled`, sem mudar o runtime. O RNF-014 (Python puro) não se aplica. O `pydevd` (EPL-1.0) é exceção de licença, §2.6 (spec `2026-12-25-debugpy-validation-design.md`) |
 | Segurança ao abrir projetos | Modo de confiança do projeto |
 | Documentação do projeto | Site MkDocs + Material (`mkdocs.yml` na raiz, fontes em `docs/`); documentos de desenvolvimento em português em `docs/desenvolvimento/`; site em inglês, com o guia do usuário em `docs/guide/` a partir da versão 0.2, publicado no GitHub Pages a cada release (`main`) |
 | Nomes de componentes | Identificador Python único, sem palavras reservadas, sem prefixos `_` e `on_`, e sem os nomes usados pela classe `Form` (`components`, `controls`, `handler`, `load_event`, `page`) |

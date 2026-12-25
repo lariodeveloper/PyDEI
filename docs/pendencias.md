@@ -63,7 +63,7 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 
 ### Studio: redesenho da interface
 
-Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-24-redesign/`) que ficaram para depois da 0.2. O que entra na 0.2 está nas tarefas 13.2 a 13.4 de `TAREFAS02.md`.
+Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-24-redesign/`) que ficaram para depois da 0.2.
 
 | Pendência | Detalhe | Quando |
 |---|---|---|

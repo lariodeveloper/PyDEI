@@ -73,7 +73,7 @@ If your editor keeps `.venv` locked, run the 3.12 tests in a separate environmen
 
 ## Branches and commits
 
-- The project uses **git flow**. Each version is split into small tasks listed in `TAREFASxx.md` at the repository root (for 0.3: [`TAREFAS03.md`](TAREFAS03.md)).
+- The project uses **git flow**. Each version is split into small tasks listed in `TAREFASxx.md` at the repository root (for 0.4: [`TAREFAS04.md`](TAREFAS04.md)).
 - One task is one branch from `develop` (`feature/<topic>` or `bugfix/<topic>`, for example with `git flow feature start <topic>`) and one pull request **against `develop`**.
 - `main` only receives releases (`git flow release start/finish X.Y.Z`, which also creates the tag) and hotfixes.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), in English, with the package as the scope when it helps:

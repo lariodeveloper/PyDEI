@@ -1,0 +1,389 @@
+# Tarefas da versão 0.4
+
+A versão 0.4 entrega o **designer completo e os componentes da versão 1.0** (requisitos §21.8): undo/redo, copy/paste, seleção múltipla, preview, propriedades de aparência e os dez componentes que faltam. Ela também resolve as pendências marcadas para a 0.4, inclusive o modo de confiança do projeto.
+
+Este arquivo divide a 0.4 em partes menores, como o `TAREFAS03.md` fez com a 0.3. Cada parte é especificada, planejada, implementada, testada e revisada sozinha, e entra no `develop` por uma pull request própria. Quando todas estiverem prontas, a versão vai para o `main` por uma release do git flow.
+
+## Como executar cada tarefa
+
+1. **Branch:** `git flow feature start <slug>`, criada a partir do `develop`. Use `git flow bugfix start <slug>` para correções.
+2. **Brainstorming:** rode o `superpowers:brainstorming` com o texto da tarefa (objetivo, escopo e perguntas abertas). Leia antes as seções indicadas dos requisitos e da especificação.
+3. **Spec:** grave em `docs/desenvolvimento/specs/AAAA-MM-DD-<slug>-design.md`.
+4. **Plano:** `superpowers:writing-plans`, gravado em `docs/desenvolvimento/plans/AAAA-MM-DD-<slug>.md`.
+5. **Implementação:** em TDD, seguindo o plano. O que muda a tela é conferido no Studio real.
+6. **Fechamento:**
+   - Registre em `docs/pendencias.md` o que ficou para depois, e retire o que foi resolvido.
+   - Atualize os requisitos (§23) e a especificação quando uma decisão mudar.
+   - Atualize o guia (`docs/guide/`) quando o uso do Studio mudar. As tabelas de componentes do guia são conferidas por um teste.
+   - Marque a tarefa como concluída na tabela abaixo.
+7. **Pull request:** abra a PR para o `develop` (não para o `main`) e faça o merge depois da revisão.
+
+Os passos da release estão na tarefa 18.
+
+## Situação
+
+| # | Tarefa | Requisitos | Depende de | Situação |
+|---|---|---|---|---|
+| 1 | Validação técnica dos componentes e do canvas | RF-011, §7.2 | — | Pendente |
+| 2 | Tipos de propriedade e propriedades comuns | RF-007, RF-011, RF-024 | 1 | Pendente |
+| 3 | Editores do Object Inspector | RF-007, §7.6 | 2 | Pendente |
+| 4 | Undo/redo | RF-008 | — | Pendente |
+| 5 | Copy/paste e seleção múltipla | RF-009, §7.2 | 4 | Pendente |
+| 6 | Designer pelo teclado | RNF-011, §19.7 | 5 | Pendente |
+| 7 | Componentes simples | RF-011 | 2, 3 | Pendente |
+| 8 | Componentes de layout | RF-011, §9 | 1, 2, 3 | Pendente |
+| 9 | Table e Dialog | RF-011 | 1, 2, 3 | Pendente |
+| 10 | Canvas: aparência e navegação | RF-004, §7.2 | 1 | Pendente |
+| 11 | Preview | RF-010 | 7, 8 | Pendente |
+| 12 | Eventos e métodos em sincronia | RF-013, RF-014, §10.1 | 4 | Pendente |
+| 13 | Renomear formulários | §7.5 | — | Pendente |
+| 14 | Abrir projetos e modo de confiança | RF-001, RF-002, RF-003, §16.1 | — | Pendente |
+| 15 | Busca, abas e janelas | RF-015 | — | Pendente |
+| 16 | Desempenho do designer e testes de interface | RNF-002, RNF-003, §19.5 | 5, 8, 10 | Pendente |
+| 17 | Guia: designer e componentes | §19.6 | 3–12 | Pendente |
+| 18 | Aceitação e release 0.4.0 | todos acima | 1–17 | Pendente |
+
+A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tarefas 2, 8, 9 e 10. As tarefas 4, 13, 14 e 15 não dependem dela e podem entrar a qualquer momento.
+
+---
+
+## 1. Validação técnica dos componentes e do canvas
+
+**Objetivo:** antes de construir, confirmar como o Flet 1.1.4 atende os componentes que faltam e o canvas novo. É uma tarefa de investigação, com protótipos descartáveis em `spikes/`. O resultado são decisões registradas na especificação, não código de produto.
+
+**O que já se sabe:**
+- O Flet 1.1.4 tem `GridView`, `ResponsiveRow`, `Stack`, `Tabs`, `Checkbox`, `Dropdown`, `Image`, `DataTable`, `AlertDialog` e `InteractiveViewer`.
+- O designer põe faixas de inserção entre os filhos de Column e Row. Isso não serve direto para uma grade, uma pilha ou abas.
+- Uma coluna com rolagem em volta dos `Draggable` impediu o arrasto de começar. Por isso a paleta não rola, e ela vai transbordar com mais componentes.
+- O registro só tem propriedades de tipo texto, inteiro e booleano. Select, Table e TabView precisam de listas.
+
+**Escopo:** protótipos que respondam:
+- Qual controle do Flet serve a cada componente: Grid, Stack, ScrollView, TabView, TextArea, CheckBox, Select, Image, Table e Dialog?
+- Como soltar um componente dentro de Grid, Stack e TabView no modo de design, e como mostrar uma aba que não é a primeira?
+- Como mostrar um Dialog no designer, se no app ele aparece por cima da janela?
+- Arrastar da paleta e entre containers funciona com a área em zoom e com pan? E numa paleta com rolagem?
+- Dá para desenhar alças, contornos e etiquetas por cima do componente selecionado sem mudar o layout dele?
+- O app pode ter tema claro ou escuro próprio dentro do canvas, sem seguir o Windows?
+
+**Pronto quando:** a especificação tem a decisão de cada componente e do canvas, com o resultado de cada protótipo, e as tarefas 2, 8, 9 e 10 estão ajustadas conforme ela.
+
+## 2. Tipos de propriedade e propriedades comuns
+
+**Objetivo:** o Core e o runtime passam a aceitar as propriedades de que o designer completo e os componentes novos precisam. É a base das tarefas 3, 7, 8 e 9.
+
+**Escopo:**
+- Tipos novos no registro: cor, lista e valor vazio ("automático") para tamanhos.
+- Tamanho: largura, altura, mínimo e máximo (§7.2).
+- Espaçamento: margem e *padding*.
+- Aparência: cor de fundo, cor do texto e raio.
+- Tipografia: fonte, tamanho e negrito onde houver texto.
+- `visible` e `semantics_label` (RF-024).
+- Validação, serialização determinística e JSON Schema dos tipos novos.
+- Atributos tipados na classe gerada, para o autocomplete.
+- Os formulários existentes abrem e, salvos sem alteração, ficam idênticos byte a byte.
+
+**Perguntas para o brainstorming:**
+- Todos os componentes ganham todas as propriedades comuns, ou só as que fazem sentido para cada um?
+- O `schema_version` muda para 2? Um arquivo da 0.4 aberto na 0.3 teria um erro claro, mas seria preciso escrever a migração da versão 1.
+- A cor é um valor fixo (`#253142`), um papel do tema (`primary`) ou os dois? O valor fixo não acompanha o tema escuro.
+
+**Pronto quando:** um app com cor, margem, tamanho e rótulo acessível definidos no `.pydeiform` aparece certo, e as propriedades também podem ser mudadas pelo código com a tela atualizada.
+
+## 3. Editores do Object Inspector
+
+**Objetivo:** editar as propriedades novas sem digitar o valor à mão (RF-007).
+
+**Escopo:**
+- Seletor de cor, com o texto da cor também editável.
+- Seletor de fonte e editor de espaçamentos (os quatro lados juntos ou separados).
+- Editor de lista, para as opções do Select, as colunas da Table e as abas do TabView.
+- Tamanho com a opção "automático".
+- Categorias Appearance, Typography e Accessibility.
+- Restaurar o valor padrão, como hoje.
+
+**Perguntas para o brainstorming:**
+- O Flet não tem seletor de cor próprio. Paleta pronta com campo de texto, ou um seletor completo feito no Studio?
+
+**Pronto quando:** cada propriedade da tarefa 2 tem um editor, e um valor inválido mostra o erro sem perder o que foi digitado.
+
+## 4. Undo/redo
+
+**Objetivo:** desfazer e refazer qualquer operação do designer (RF-008).
+
+**O que já se sabe:** toda mudança do formulário passa por `StudioState.apply`, então há um ponto único para guardar o estado anterior.
+
+**Escopo:**
+- Ctrl+Z, Ctrl+Y e Ctrl+Shift+Z na janela do designer, com botões.
+- Desfazer adicionar, mover, apagar, renomear e mudar propriedades.
+- A seleção volta junto.
+- Digitar numa propriedade conta como uma mudança só.
+- O formulário deixa de aparecer como alterado quando volta ao estado salvo.
+
+**Perguntas para o brainstorming:**
+- Criar um evento grava o formulário na hora e acrescenta o método no `.py`. O undo desfaz só a ligação, avisa ou não alcança essa operação?
+- Num campo de texto do Inspector, o Ctrl+Z desfaz a digitação ou a última operação do formulário?
+
+**Pronto quando:** uma sequência de operações de todos os tipos, desfeita por inteiro, devolve o arquivo original byte a byte.
+
+## 5. Copy/paste e seleção múltipla
+
+**Objetivo:** copiar, colar e agir em vários componentes de uma vez (RF-009, §7.2).
+
+**Escopo:**
+- Ctrl+C, Ctrl+X, Ctrl+V e Ctrl+D (duplicar), com os filhos junto e nomes novos sem conflito.
+- Colar entre formulários do mesmo projeto.
+- Seleção múltipla com Ctrl+clique e Shift+clique, na área de design e na árvore.
+- Apagar, mover e copiar a seleção inteira.
+- Envolver a seleção num container novo ("Wrap in Row").
+- Menu de contexto na área de design e na árvore.
+
+**Perguntas para o brainstorming:**
+- Os eventos do componente copiado continuam ligados ao mesmo método ou ficam vazios?
+- Com vários componentes selecionados, o Inspector edita as propriedades em comum ou só mostra quantos são?
+
+**Pronto quando:** uma Row com botões é copiada para outro formulário, com nomes válidos, e cada operação é desfeita com um Ctrl+Z.
+
+## 6. Designer pelo teclado
+
+**Objetivo:** montar um formulário sem usar o mouse (RNF-011, §19.7).
+
+**Escopo:**
+- Andar pela área de design e pela árvore com as setas.
+- Mover e reordenar o componente selecionado, e colocá-lo dentro ou fora de um container, como alternativa a arrastar.
+- Adicionar um componente da paleta com Enter, no lugar da seleção.
+- Expandir e recolher os containers da árvore (§7.5).
+- Rótulos acessíveis nos controles do designer.
+
+**O que já se sabe:** a área de design não recebe foco de propósito, para o Tab do Inspector não cair num controle que será refeito. Esta tarefa precisa rever isso com cuidado.
+
+**Perguntas para o brainstorming:**
+- O zoom e o alto contraste da interface (RNF-011) ficam para a 1.0, como hoje, ou entram aqui?
+
+**Pronto quando:** o formulário do tutorial "Your first app" é montado só com o teclado.
+
+## 7. Componentes simples
+
+**Objetivo:** TextArea, CheckBox, Select e Image (RF-011).
+
+**Escopo:** para cada componente:
+- Registro, validação, componente tipado no runtime e desenho no modo de design.
+- Eventos próprios, como `on_change`, com o valor novo.
+- Ícone na paleta, e foco desligado na área de design (`_take_no_focus`).
+- Tabela no guia.
+- Image: arquivos de `src/assets`, escolhidos no Inspector, com o texto alternativo.
+
+**Perguntas para o brainstorming:**
+- TextArea é um componente próprio ou uma propriedade `multiline` do TextField?
+- As opções do Select têm só texto ou também um valor?
+- Radio, Switch e Slider aparecem na proposta de redesenho e estão fora da 1.0 (§21.4). Continuam fora?
+
+**Pronto quando:** um formulário de cadastro com os quatro componentes funciona, e o código lê e muda os valores.
+
+## 8. Componentes de layout
+
+**Objetivo:** Grid, Stack, ScrollView e TabView (RF-011, §9), com inserção por arrastar.
+
+**Escopo:**
+- Registro, runtime e modo de design dos quatro, com o caminho escolhido na tarefa 1.
+- Indicador de inserção próprio de cada um.
+- TabView: criar, renomear, reordenar e apagar abas; no designer, clicar numa aba a mostra.
+- Mover componentes entre os containers novos e os antigos.
+
+**Perguntas para o brainstorming:**
+- O ScrollView é um componente próprio ou basta o `scroll` que a Column já tem?
+- No Grid, o filho escolhe quantas colunas ocupa? Se sim, essa propriedade só vale dentro de um Grid.
+
+**Pronto quando:** um formulário com abas, e uma grade dentro de uma delas, é montado só arrastando e aparece igual no app.
+
+## 9. Table e Dialog
+
+**Objetivo:** mostrar listas de dados e abrir diálogos (RF-011).
+
+**Escopo:**
+- **Table:** colunas definidas no designer, linhas preenchidas pelo código, seleção de linha com evento e rolagem com muitas linhas.
+- **Dialog:** desenhado no designer, aberto e fechado pelo código, com o resultado devolvido a quem o abriu, em eventos `def` e `async def`.
+- Mensagem e confirmação prontas, para o caso comum.
+
+**Perguntas para o brainstorming:**
+- O Dialog é um componente dentro do formulário ou um formulário próprio, com os três arquivos, aberto por outro? O segundo caminho também resolve a navegação entre formulários, que ainda está em aberto (§23.2).
+- Quantas linhas a Table precisa aguentar? O `DataTable` do Flet desenha todas de uma vez.
+
+**Pronto quando:** um cadastro lista registros numa tabela e edita um deles num diálogo, sem usar o Flet diretamente.
+
+## 10. Canvas: aparência e navegação
+
+**Objetivo:** a área de design mostra o formulário como ele vai ficar e deixa claro onde cada coisa está. A referência é `docs/desenvolvimento/propostas/2026-12-24-redesign/`.
+
+**Escopo:**
+- Moldura de janela em volta do formulário, no tamanho dele, sobre um fundo pontilhado.
+- Limites visíveis dos containers e indicador de inserção mais claro.
+- Etiqueta com o nome do componente selecionado, e alças que ajustam largura e altura quando o layout permite.
+- Zoom de 25% a 400% e pan.
+- Tema claro ou escuro para o app em desenho.
+- Paleta com rolagem, e paleta e árvore com a mesma largura.
+
+**Fora do escopo:** snap to grid e guias de alinhamento, que dependem do container `Canvas` (depois da 1.0).
+
+**Perguntas para o brainstorming:**
+- O tema do canvas é só uma visualização no designer ou vira uma configuração do app?
+- Fazer mockups antes, a partir da proposta?
+
+**Pronto quando:** num formulário com containers aninhados, dá para ver onde cada componente começa e termina, e o arrasto continua certo em qualquer zoom.
+
+## 11. Preview
+
+**Objetivo:** testar o formulário em vários tamanhos de janela, sem as marcações do designer e sem executar o app (RF-010).
+
+**Escopo:**
+- Modo de preview na janela do designer, com o formulário desenhado pelo mesmo runtime.
+- Tamanhos prontos e tamanho livre.
+- Os componentes respondem (digitar, marcar, trocar de aba), mas o código do usuário não roda.
+- Tema claro e escuro.
+
+**Perguntas para o brainstorming:**
+- O preview fica no lugar da área de design ou numa janela própria?
+
+**Pronto quando:** o preview de um formulário responsivo em três tamanhos bate com o app executado nos mesmos tamanhos.
+
+## 12. Eventos e métodos em sincronia
+
+**Objetivo:** o formulário e o `.py` não ficam mais desencontrados (RF-013, RF-014).
+
+**Escopo:**
+- Renomear um componente ou um handler oferece renomear o método no `.py`.
+- Desvincular um evento pelo Inspector.
+- Escolher um método que já existe, em vez de criar outro.
+- Avisar no Inspector quando o método não existe no código.
+- Eventos novos: `on_close` do formulário, e `on_focus` e `on_blur` onde fizerem sentido (§10.1).
+
+**O que já se sabe:** hoje o designer só acrescenta métodos ao `.py` e nunca muda outro byte. Renomear quebra essa regra, que é uma promessa do produto.
+
+**Perguntas para o brainstorming:**
+- Renomear só a linha do `def`, ou também as chamadas ao método? Pedir confirmação com o que vai mudar?
+- O que fazer com um método que ficou sem evento: mostrar, ou deixar para o usuário?
+- O `on_close` pode impedir o fechamento da janela (por exemplo, "salvar antes de sair?")?
+
+**Pronto quando:** renomear um componente com evento mantém o app funcionando, e o `diff` do `.py` só mostra o nome trocado.
+
+## 13. Renomear formulários
+
+**Objetivo:** renomear um formulário pelo Studio, com os três arquivos e a classe (pendências da 0.1 e da 0.2).
+
+**Escopo:**
+- Renomear pelo Explorer e pelo campo `name` do Inspector.
+- Renomear os três arquivos, a classe do usuário e o import do `_ui.py`.
+- Atualizar o `main_form` do `pyproject.toml` e o import do `main.py`.
+- Atualizar abas abertas, breakpoints e configurações de execução.
+- Se uma etapa falhar, voltar ao estado anterior.
+- Apagar um formulário pela metade: fechar o form no designer mesmo quando só parte dos arquivos foi para a Lixeira.
+
+**Perguntas para o brainstorming:**
+- Outros arquivos que importam o formulário: atualizar também, com confirmação, ou só listar?
+
+**Pronto quando:** o formulário principal de um projeto é renomeado e o app abre em seguida, sem edição manual.
+
+## 14. Abrir projetos e modo de confiança
+
+**Objetivo:** criar e abrir projetos por dentro do Studio, sem executar código de um projeto em que a pessoa ainda não confia (RF-001, RF-002, RF-003, §16.1).
+
+**O que já se sabe:** hoje o projeto só vem pela linha de comando. Abrir um projeto já executa coisas dele: o `uv sync` e o Jedi, que roda o Python do `.venv` do projeto. A lista completa do que não pode rodar está no §16.1.
+
+**Escopo:**
+- Tela inicial com projetos recentes, New Project e Open Project.
+- Assistente com nome, pasta e versão do Python, com o template "Desktop App".
+- Pergunta de confiança ao abrir um projeto pela primeira vez, registrada por pasta, nas preferências do Studio.
+- Modo restrito: ver e editar arquivos e formulários, sem Run, Debug, `uv sync` nem o Python do projeto no language server.
+- Faixa visível no modo restrito, com o botão para confiar, e um jeito de revogar a confiança.
+- Projetos criados no Studio já são confiáveis.
+
+**Perguntas para o brainstorming:**
+- Trocar de projeto na mesma janela ou abrir outro Studio?
+- No modo restrito, o language server funciona sem o ambiente do projeto ou fica desligado?
+
+**Pronto quando:** um teste abre um projeto com código malicioso no `.pth` e no `pyproject.toml`, sem confiar nele, e nada é executado.
+
+## 15. Busca, abas e janelas
+
+**Objetivo:** resolver as pendências do editor e do Explorer marcadas para a 0.4.
+
+**Escopo:**
+- **Busca:** substituir em vários arquivos, com prévia; filtros de inclusão e exclusão; procurar também no texto não salvo das abas; atualizar os resultados depois de editar.
+- **Sessão:** lembrar as abas abertas, e a posição e o tamanho das duas janelas; abrir maximizado sempre que for o caso.
+- **Explorer:** ver mudanças feitas fora do Studio e arrastar arquivos para mover.
+- **Abas:** a marca "(deleted)" que não sai quando o arquivo volta, e a prévia substituída antes de o editor avisar da digitação.
+- **Abertura:** o designer não aparece vazio enquanto o projeto carrega.
+- **Cliente:** aviso de `build/windows` na pasta atual.
+
+**Perguntas para o brainstorming:**
+- É muita coisa para uma PR. Dividir em duas: busca, e sessão com Explorer?
+
+**Pronto quando:** `docs/pendencias.md` não tem itens do editor e do Explorer marcados para a 0.4, ou os que sobraram foram remarcados com o motivo.
+
+## 16. Desempenho do designer e testes de interface
+
+**Objetivo:** o designer continua rápido em formulários grandes, e a interface passa a ter alguma verificação automática.
+
+**O que já se sabe:** a área de design é refeita por inteiro a cada operação, e a otimização foi deixada para a 0.4 (especificação §13, item 8).
+
+**Escopo:**
+- Medir a resposta ao arrastar com 200 componentes (RNF-003: 50 ms) e a abertura de um projeto com 20 formulários (RNF-002: 3 s).
+- Refazer só o que mudou, se a medida pedir.
+- Testes automatizados das duas metas.
+- Verificar se o `flet test` roda no runner Windows do GitHub e, se rodar, criar um teste do designer e um da execução.
+
+**Perguntas para o brainstorming:**
+- Se a janela não abrir no GitHub, vale manter os testes de interface só na máquina de desenvolvimento, num roteiro do repositório?
+
+**Pronto quando:** as duas metas são medidas por testes e atendidas, e há uma decisão registrada sobre os testes de interface.
+
+## 17. Guia: designer e componentes
+
+**Objetivo:** ensinar o designer completo no guia do usuário, em inglês (§19.6).
+
+**Escopo:**
+- Página do Designer: undo, copiar e colar, teclado, zoom e preview.
+- Componentes em páginas próprias, com imagem e um exemplo curto de cada um. As tabelas de propriedades continuam conferidas pelo registro.
+- Como usar tabela e diálogo, com um exemplo completo.
+- Projetos: criar, abrir e o modo restrito.
+- Refazer as imagens que mudaram, com o roteiro no repositório, para as próximas versões.
+
+**Pronto quando:** `mkdocs build --strict` passa, e o exemplo da tabela com diálogo funciona seguindo só o texto.
+
+## 18. Aceitação e release 0.4.0
+
+**Objetivo:** verificar a versão inteira e publicá-la no `main` pela release do git flow.
+
+**Escopo:**
+- Critérios de aceitação da 0.4, escritos no começo desta tarefa a partir dos requisitos da tabela acima.
+- Repetir os critérios da 0.2 e da 0.3 que a 0.4 pode ter quebrado: código manual preservado, execução e depuração.
+- Os projetos de `examples/` abrem e rodam sem mudança nos arquivos.
+- Montar, usando apenas o PyDEI, um cadastro de contatos com SQLite. É a aplicação do critério de lançamento da 1.0 (§21.9), sem a parte do instalador.
+- Relatório `docs/desenvolvimento/aceitacao-0.4.md`.
+- Suíte completa em Python 3.12 e 3.14, cobertura e ruff.
+- Versão `0.4.0` nos `pyproject.toml` dos pacotes, no `pyproject.toml.in` do cliente, no About e no `README.md`.
+- Release, depois do merge da PR e do ok do dono:
+
+```bash
+git flow release start 0.4.0
+git flow release finish 0.4.0      # faz o merge em main e develop e cria a tag
+git push origin main develop 0.4.0
+```
+
+- GitHub Release com as novidades em inglês, e conferência do site publicado.
+
+**Pronto quando:** a tag `0.4.0` está no `main`, e o relatório de aceitação mostra todos os critérios atendidos.
+
+---
+
+## Fora da versão 0.4
+
+| Item | Versão |
+|---|---|
+| CLI, build de instalador e Python embutido no Studio | 0.5 |
+| Zoom da interface, alto contraste e memória do Studio (RNF-007, RNF-011) | 1.0 |
+| Data Binding | 1.1 |
+| Container `Canvas`, snap to grid e guias de alinhamento | Pós-1.0 |
+| DataGrid, TreeView, Menu, DatePicker, Slider e os demais componentes da §8.1 | Pós-1.0, conforme a necessidade |
+| Plugins e SDK público | Pós-1.0 |
+| Breakpoints condicionais, watch e alterar variáveis | Pós-1.0 |
+| Integração com Git | Pós-1.0 |

@@ -9,6 +9,7 @@ from .environment import (
     ensure_runtime_source,
     is_runtime_dir,
     runtime_source_path,
+    set_project_python,
     sync_command,
     venv_python,
 )
@@ -86,6 +87,7 @@ __all__ = [
     "ensure_runtime_source",
     "is_runtime_dir",
     "runtime_source_path",
+    "set_project_python",
     "sync_command",
     "venv_python",
     "CodeEditError",

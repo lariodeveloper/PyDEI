@@ -70,7 +70,7 @@ Rules that span packages:
 ## Scope guardrails
 
 - 1.0 targets Windows only; Linux and then macOS come later. Keep OS-specific code isolated. Mobile and web are a later stage ("etapa 2").
-- Out of scope for 0.1: code editor, debugger, undo/redo, CLI, packaging, trust mode (see the spec §2.2). Do not build ahead of the plan.
+- The scope of the version in progress is its root `TAREFASxx.md` (for 0.3: `TAREFAS03.md`). Do not build ahead of it.
 - No telemetry; installers are unsigned in 1.0.
 
 ## graphify

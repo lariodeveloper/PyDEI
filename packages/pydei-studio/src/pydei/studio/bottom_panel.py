@@ -68,10 +68,12 @@ class BottomPanel:
         self.limit: Callable[[], float] = lambda: 600  # the tallest it may get
         self.on_resized: Callable[[float], Awaitable[None]] | None = None
         self._height: float = _HEIGHT
+        self._drag_from: float = 0  # panel height plus pointer y, constant while dragging
         self._border = ft.GestureDetector(
             content=ft.Container(height=5),
             mouse_cursor=ft.MouseCursor.RESIZE_ROW,
             drag_interval=16,
+            on_vertical_drag_start=self._on_drag_start,
             on_vertical_drag_update=self._on_drag,
             on_vertical_drag_end=self._on_drag_end,
         )
@@ -160,8 +162,12 @@ class BottomPanel:
             self.control.height = self._height
             self._update()
 
+    def _on_drag_start(self, e: ft.DragStartEvent) -> None:
+        self._drag_from = self._height + e.global_position.y
+
     def _on_drag(self, e: ft.DragUpdateEvent) -> None:
-        self.set_height(self._height - (e.primary_delta or 0))
+        # Not the deltas: Flet drops the updates that come within drag_interval.
+        self.set_height(self._drag_from - e.global_position.y)
 
     async def _on_drag_end(self, e: ft.DragEndEvent) -> None:
         if self.on_resized is not None:

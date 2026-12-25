@@ -2,7 +2,7 @@
 
 A versão 0.3 entrega o **debugger** (requisitos §13.2 e §21.8, RF-018): breakpoints, step over, step into, step out, variáveis, call stack e parada em exceções. Ela também resolve as pendências de execução que dependem dele.
 
-Este arquivo divide a 0.3 em partes menores, como o `TAREFAS02.md` fez com a 0.2. Cada parte é especificada, planejada, implementada, testada e revisada sozinha, e entra no `develop` por uma pull request própria. Quando todas estiverem prontas, a versão vai para o `main` por uma release do git flow.
+Este arquivo divide a 0.3 em partes menores, como foi feito com a 0.2. Cada parte é especificada, planejada, implementada, testada e revisada sozinha, e entra no `develop` por uma pull request própria. Quando todas estiverem prontas, a versão vai para o `main` por uma release do git flow.
 
 ## Como executar cada tarefa
 

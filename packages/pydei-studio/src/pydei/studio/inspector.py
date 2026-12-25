@@ -1,12 +1,15 @@
-"""Object Inspector (spec 8.5): Properties and Events of the selected component."""
+"""Object Inspector (spec 2026-12-24-inspector-redesign): Properties and Events of the selected
+component."""
 
 import asyncio
+from collections.abc import Callable
 
 import flet as ft
 
-from pydei.core import Node, PropSpec, get_spec
+from pydei.core import PROP_CATEGORIES, Node, PropSpec, get_spec
 from pydei.designer import OperationError, default_handler_name, ops
 
+from .palette import component_icon, section_header
 from .state import StudioState
 from .strings import TEXT
 
@@ -48,134 +51,264 @@ async def ask_event_method(page: ft.Page, suggested: str) -> tuple[str, bool] | 
     return await future
 
 
-def build_inspector(state: StudioState, on_event_method) -> ft.Control:
-    """`on_event_method(node_id, event, method_name, is_async)` opens the event's method."""
-    host = ft.Column(expand=True)
+def _small_button(icon: ft.Icons, tooltip: str, on_click) -> ft.IconButton:
+    return ft.IconButton(
+        icon, icon_size=14, width=24, height=24, padding=0, tooltip=tooltip, on_click=on_click
+    )
 
-    def text_editor(node: Node, label: str, value: str, apply) -> ft.TextField:
-        field = ft.TextField(label=label, value=value, dense=True)
 
-        def on_focus(e: ft.Event) -> None:
-            state.typing = True
+class Inspector:
+    """The editors are built when the selection changes and only updated otherwise, so the focus
+    and the text being typed are kept. `on_event_method(node_id, event, method_name, is_async)`
+    opens the event's method."""
 
-        def on_blur(e: ft.Event) -> None:
-            state.typing = False
-            commit(e)
+    def __init__(self, state: StudioState, on_event_method) -> None:
+        self.state = state
+        self.on_event_method = on_event_method
+        self.editors: dict[str, ft.Control] = {}  # by property; "name" is the component's name
+        self.titles: dict[str, ft.Text] = {}
+        self.restore: dict[str, ft.IconButton] = {}
+        self.steps: dict[str, tuple[ft.IconButton, ft.IconButton]] = {}  # - and + of the numbers
+        self.event_buttons: dict[str, ft.Button] = {}
+        self._syncs: list[Callable[[], None]] = []  # each one updates an editor from the form
+        self._collapsed: set[str] = set()
+        self._built: tuple | None = None  # what the editors are for
+        self._title = ft.Text(weight=ft.FontWeight.W_600, no_wrap=True)
+        self._events = ft.Column(scroll=ft.ScrollMode.AUTO, spacing=8)
+        self._properties = ft.Column(scroll=ft.ScrollMode.AUTO, spacing=8)
+        self.control = ft.Column(expand=True, spacing=8)
+        state.listeners.append(self.refresh)
+        self.refresh()
 
-        def commit(e: ft.Event) -> None:
-            if field.value == value:
-                return
-            try:
-                apply(field.value)
-            except OperationError as exc:
-                field.error = str(exc)
-                field.update()
+    def _node(self, node_id: str | None) -> Node | None:
+        doc = self.state.doc
+        return ops.find_node(doc, node_id) if doc and node_id else None
 
-        field.on_submit = commit
-        field.on_focus = on_focus
-        field.on_blur = on_blur
-        return field
+    def refresh(self) -> None:
+        node = self._node(self.state.selected_id)
+        shown = node and (self.state.form_path, node.id, node.type)
+        if node is None or shown != self._built:
+            self.state.typing = False  # the focused field, if any, is about to be replaced
+            self._build(node)
+            self._built = shown
+        if node is not None:
+            self._title.value = node.name
+            for sync in self._syncs:
+                sync()
+            self._show_events(node)
+        self._update(self.control)
 
-    def prop_editor(node: Node, prop: PropSpec) -> ft.Control:
-        current = node.props.get(prop.name, prop.default)
-
-        def apply(value: object) -> None:
-            state.apply(ops.set_prop, node.id, prop.name, value)
-
-        if prop.choices:
-            return ft.Dropdown(
-                label=prop.name,
-                value=current,
-                dense=True,
-                options=[ft.DropdownOption(key=c, text=c) for c in prop.choices],
-                on_select=lambda e: apply(e.control.value),
-            )
-        if prop.type is bool:
-            return ft.Checkbox(
-                label=prop.name, value=current, on_change=lambda e: apply(e.control.value)
-            )
-        return text_editor(node, prop.name, str(current), apply)
-
-    def properties(node: Node) -> ft.Control:
-        name = text_editor(
-            node, TEXT["name"], node.name, lambda v: state.apply(ops.rename_component, node.id, v)
-        )
-        name.disabled = node is state.doc.form  # the form is named after its file
-        spec = get_spec(node.type)
-        editors = [prop_editor(node, p) for p in spec.props] if spec else []
-        return ft.Column([name, *editors], scroll=ft.ScrollMode.AUTO, spacing=8)
-
-    def events(node: Node) -> ft.Control:
-        spec = get_spec(node.type)
-        rows: list[ft.Control] = []
-        for event in spec.events if spec else ():
-
-            async def create(e: ft.Event, event: str = event) -> None:
-                state.typing = True
-                try:
-                    answer = await ask_event_method(e.page, default_handler_name(node.name, event))
-                finally:
-                    state.typing = False
-                if answer and answer[0]:
-                    await on_event_method(node.id, event, answer[0], answer[1])
-
-            async def open_method(e: ft.Event, event: str = event) -> None:
-                await on_event_method(node.id, event, node.events[event], False)
-
-            bound = event in node.events
-            button = ft.Button(
-                TEXT["open"] if bound else TEXT["create"],
-                on_click=open_method if bound else create,
-            )
-            rows.append(
-                ft.Row(
-                    [
-                        ft.Column(
-                            [
-                                ft.Text(event, weight=ft.FontWeight.BOLD),
-                                ft.Text(node.events.get(event, "—"), selectable=True),
-                            ],
-                            spacing=0,
-                            expand=True,
-                        ),
-                        button,
-                    ]
-                )
-            )
-        return ft.Column(rows, scroll=ft.ScrollMode.AUTO, spacing=12)
-
-    def rebuild() -> None:
-        state.typing = False  # the focused field, if any, is about to be replaced
-        node = (
-            ops.find_node(state.doc, state.selected_id) if state.doc and state.selected_id else None
-        )
-        if node is None:
-            host.controls = [ft.Text(TEXT["no_selection"], italic=True)]
-        else:
-            host.controls = [
-                ft.Text(f"{node.name} : {node.type}", weight=ft.FontWeight.BOLD),
-                ft.Tabs(
-                    length=2,
-                    expand=True,
-                    content=ft.Column(
-                        [
-                            ft.TabBar(
-                                tabs=[
-                                    ft.Tab(label=TEXT["properties"]),
-                                    ft.Tab(label=TEXT["events"]),
-                                ]
-                            ),
-                            ft.TabBarView(controls=[properties(node), events(node)], expand=True),
-                        ],
-                        expand=True,
-                    ),
-                ),
-            ]
+    def _update(self, control: ft.Control) -> None:
         try:
-            host.update()
-        except RuntimeError:  # not on the page yet
+            control.update()
+        except RuntimeError:  # not on the page (yet, or any more)
             pass
 
-    state.listeners.append(rebuild)
-    rebuild()
-    return host
+    def toggle(self, category: str) -> None:
+        self._collapsed ^= {category}
+        self._build_properties(self._node(self.state.selected_id))
+        self.refresh()
+
+    def _build(self, node: Node | None) -> None:
+        self._build_properties(node)
+        if node is None:
+            self.control.controls = [ft.Text(TEXT["no_selection"], italic=True)]
+            return
+        icon = ft.Icon(component_icon(node.type), size=20, color=ft.Colors.PRIMARY)
+        kind = ft.Text(node.type, size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        tabs = [ft.Tab(label=TEXT["properties"]), ft.Tab(label=TEXT["events"])]
+        views = [
+            ft.Container(view, padding=ft.Padding.only(top=8))
+            for view in (self._properties, self._events)
+        ]
+        self.control.controls = [
+            ft.Row([icon, ft.Column([self._title, kind], spacing=0, expand=True)]),
+            ft.Tabs(
+                length=2,
+                expand=True,
+                content=ft.Column(
+                    [ft.TabBar(tabs=tabs), ft.TabBarView(controls=views, expand=True)],
+                    expand=True,
+                    spacing=0,
+                ),
+            ),
+        ]
+
+    # Properties
+
+    def _build_properties(self, node: Node | None) -> None:
+        for built in (self.editors, self.titles, self.restore, self.steps, self._syncs):
+            built.clear()
+        self._properties.controls = []
+        if node is None:
+            return
+        spec = get_spec(node.type)
+        for category in PROP_CATEGORIES:
+            props = [p for p in spec.props if p.category == category] if spec else []
+            named = category == PROP_CATEGORIES[0]  # the first group starts with the name
+            if not props and not named:
+                continue
+            opened = category not in self._collapsed
+            self._properties.controls.append(
+                section_header(category, opened, lambda e, name=category: self.toggle(name))
+            )
+            if not opened:
+                continue
+            lines: list[ft.Control] = [self._name_editor(node)] if named else []
+            while props:
+                prop = props.pop(0)
+                line = self._property(node.id, prop)
+                if prop.type is int and props and props[0].type is int:  # width and height
+                    line = ft.Row([line, self._property(node.id, props.pop(0))], spacing=8)
+                    for half in line.controls:
+                        half.expand = True
+                lines.append(line)
+            self._properties.controls.append(
+                ft.Container(
+                    ft.Column(
+                        lines,
+                        spacing=8,
+                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                    ),
+                    padding=ft.Padding.only(left=4, right=8, bottom=8),
+                )
+            )
+
+    def _name_editor(self, node: Node) -> ft.Control:
+        node_id = node.id
+
+        def current() -> str:
+            return self._node(node_id).name
+
+        field = self._text(
+            node_id, current, lambda v: self.state.apply(ops.rename_component, node_id, v)
+        )
+        field.disabled = node is self.state.doc.form  # the form is named after its file
+        self.editors["name"] = field
+        return ft.Column([ft.Text(TEXT["name"].lower(), size=12), field], spacing=2)
+
+    def _text(self, node_id: str, current: Callable[[], str], apply) -> ft.TextField:
+        """A field that applies its text on Enter or when it loses the focus."""
+        field = ft.TextField(
+            dense=True,
+            text_size=13,
+            content_padding=ft.Padding.symmetric(horizontal=8, vertical=8),
+        )
+        shown: str | None = None  # the form's value the field was given
+
+        def sync() -> None:
+            nonlocal shown
+            if (value := current()) != shown:  # else keep what is being typed
+                field.value = shown = value
+                field.error = None
+
+        def commit(e: ft.Event | None) -> None:
+            if self._node(node_id) is None:  # deleted, or its form was closed
+                return
+            try:
+                if field.value != shown:
+                    apply(field.value)
+                    sync()
+                    field.value = shown  # as the form wrote it: " 020 " is 20
+                field.error = None
+            except OperationError as exc:
+                field.error = str(exc)
+            self._update(field)
+
+        def on_focus(e: ft.Event | None) -> None:
+            self.state.typing = True
+
+        def on_blur(e: ft.Event | None) -> None:
+            self.state.typing = False
+            commit(e)
+
+        field.on_submit, field.on_focus, field.on_blur = commit, on_focus, on_blur
+        self._syncs.append(sync)
+        return field
+
+    def _property(self, node_id: str, prop: PropSpec) -> ft.Control:
+        def current() -> object:
+            return self._node(node_id).props.get(prop.name, prop.default)
+
+        def apply(value: object) -> None:
+            self.state.apply(ops.set_prop, node_id, prop.name, value)
+
+        title = ft.Text(prop.name, size=12, expand=True, no_wrap=True)
+        restore = _small_button(
+            ft.Icons.RESTART_ALT, TEXT["restore_default"], lambda e: apply(prop.default)
+        )
+
+        def sync() -> None:
+            changed = current() != prop.default
+            title.weight = ft.FontWeight.BOLD if changed else None
+            restore.visible = changed
+
+        self._syncs.append(sync)
+        self.titles[prop.name], self.restore[prop.name] = title, restore
+        head = ft.Row([title, restore], spacing=4, height=24)
+
+        if prop.type is bool:
+            editor = ft.Switch(scale=0.7, height=24, on_change=lambda e: apply(editor.value))
+            self._syncs.append(lambda: setattr(editor, "value", current()))
+            head.controls.append(editor)
+            self.editors[prop.name] = editor
+            return head
+        if prop.choices:
+            editor = line = ft.Dropdown(
+                dense=True,
+                height=36,
+                trailing_icon=ft.Icon(ft.Icons.EXPAND_MORE, size=12),
+                selected_trailing_icon=ft.Icon(ft.Icons.EXPAND_LESS, size=12),
+                text_size=13,
+                content_padding=ft.Padding.symmetric(horizontal=8, vertical=10),
+                options=[ft.DropdownOption(key=c, text=c) for c in prop.choices],
+                on_select=lambda e: apply(editor.value),
+                expand=True,
+            )
+            self._syncs.append(lambda: setattr(editor, "value", current()))
+            line = ft.Row([editor])
+        else:
+            editor = line = self._text(node_id, lambda: str(current()), apply)
+        if prop.type in (int, float):
+            less, more = self.steps[prop.name] = (
+                _small_button(
+                    ft.Icons.REMOVE, TEXT["decrease"], lambda e: apply(max(0, current() - 1))
+                ),
+                _small_button(ft.Icons.ADD, TEXT["increase"], lambda e: apply(current() + 1)),
+            )
+            editor.expand = True
+            line = ft.Row([editor, less, more], spacing=0)
+        self.editors[prop.name] = editor
+        return ft.Column([head, line], spacing=0)
+
+    # Events
+
+    def _show_events(self, node: Node) -> None:
+        spec = get_spec(node.type)
+        self.event_buttons.clear()
+        self._events.controls = [self._event(node, name) for name in (spec.events if spec else ())]
+
+    def _event(self, node: Node, event: str) -> ft.Control:
+        async def create(e: ft.Event) -> None:
+            self.state.typing = True
+            try:
+                answer = await ask_event_method(e.page, default_handler_name(node.name, event))
+            finally:
+                self.state.typing = False
+            if answer and answer[0]:
+                await self.on_event_method(node.id, event, answer[0], answer[1])
+
+        async def open_method(e: ft.Event) -> None:
+            await self.on_event_method(node.id, event, node.events[event], False)
+
+        method = node.events.get(event)
+        button = self.event_buttons[event] = ft.Button(
+            TEXT["open"] if method else TEXT["create"],
+            height=28,
+            on_click=open_method if method else create,
+        )
+        texts = [
+            ft.Text(event, size=13, weight=ft.FontWeight.BOLD if method else None),
+            ft.Text(method or "—", size=12, selectable=True, color=ft.Colors.ON_SURFACE_VARIANT),
+        ]
+        return ft.Row([ft.Column(texts, spacing=0, expand=True), button])

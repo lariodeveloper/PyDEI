@@ -1,0 +1,184 @@
+"""Object Inspector (spec 2026-12-24-inspector-redesign)."""
+
+import asyncio
+
+import flet as ft
+import pytest
+
+from pydei.designer import create_project, ops
+from pydei.studio.environment import find_runtime_dir
+from pydei.studio.inspector import Inspector
+from pydei.studio.state import StudioState
+
+
+@pytest.fixture
+def state(tmp_path):
+    project = create_project(tmp_path / "app", "app", find_runtime_dir())
+    s = StudioState(project)
+    s.open_form(project.main_form)
+    return s
+
+
+@pytest.fixture
+def inspector(state):
+    return Inspector(state, None)
+
+
+def add(state, type_name):
+    node = state.apply(ops.add_component, type_name, state.doc.form.children[0].id, 0)
+    state.select(node.id)
+    return node
+
+
+def write(field, text):
+    field.on_focus(None)
+    field.value = text
+    field.on_blur(None)
+
+
+def bold(inspector, name):
+    return inspector.titles[name].weight == ft.FontWeight.BOLD
+
+
+def test_nothing_selected(inspector):
+    assert inspector.editors == {}
+
+
+def test_one_editor_per_type(state, inspector):
+    add(state, "Label")
+    kinds = {name: type(editor) for name, editor in inspector.editors.items()}
+    assert kinds == {
+        "name": ft.TextField,
+        "value": ft.TextField,
+        "expand": ft.Switch,
+        "size": ft.TextField,
+        "bold": ft.Switch,
+    }
+    state.select(state.doc.form.children[0].id)
+    assert type(inspector.editors["alignment"]) is ft.Dropdown
+
+
+def test_changed_value_is_bold_and_can_be_restored(state, inspector):
+    label = add(state, "Label")
+    assert not bold(inspector, "size") and not inspector.restore["size"].visible
+    write(inspector.editors["size"], "20")
+    assert label.props["size"] == 20
+    assert bold(inspector, "size") and inspector.restore["size"].visible
+    inspector.restore["size"].on_click(None)
+    assert "size" not in label.props
+    assert inspector.editors["size"].value == "14"
+    assert not bold(inspector, "size") and not inspector.restore["size"].visible
+
+
+def test_steps_of_a_number(state, inspector):
+    label = add(state, "Label")
+    less, more = inspector.steps["size"]
+    more.on_click(None)
+    more.on_click(None)
+    less.on_click(None)
+    assert label.props["size"] == 15
+    assert inspector.editors["size"].value == "15"
+    write(inspector.editors["size"], "0")
+    less.on_click(None)
+    assert label.props["size"] == 0  # a negative size breaks the layout
+
+
+def test_switch_and_list(state, inspector):
+    label = add(state, "Label")
+    inspector.editors["bold"].value = True
+    inspector.editors["bold"].on_change(None)
+    assert label.props["bold"] is True
+    column = state.doc.form.children[0]
+    state.select(column.id)
+    inspector.editors["alignment"].value = "center"
+    inspector.editors["alignment"].on_select(None)
+    assert column.props["alignment"] == "center"
+
+
+def test_invalid_number_shows_an_error(state, inspector):
+    label = add(state, "Label")
+    field = inspector.editors["size"]
+    write(field, "big")
+    assert "size" not in label.props
+    assert field.error and field.value == "big"
+    write(field, " 020 ")
+    assert label.props["size"] == 20
+    assert field.error is None and field.value == "20"
+
+
+def test_editors_are_kept_while_the_component_is_the_same(state, inspector):
+    add(state, "Label")
+    field = inspector.editors["value"]
+    write(inspector.editors["size"], "20")
+    assert inspector.editors["value"] is field
+    add(state, "Label")
+    assert inspector.editors["value"] is not field
+
+
+def test_pending_text_survives_other_changes(state, inspector):
+    label = add(state, "Label")
+    inspector.editors["value"].value = "typing"  # not applied yet
+    state.apply(ops.set_prop, label.id, "size", 20)
+    assert inspector.editors["value"].value == "typing"
+
+
+def test_focus_is_typing(state, inspector):
+    add(state, "Label")
+    inspector.editors["value"].on_focus(None)
+    assert state.typing
+    state.apply(ops.set_prop, state.selected_id, "size", 20)
+    assert state.typing  # still in the field
+    inspector.editors["value"].on_blur(None)
+    assert not state.typing
+
+
+def test_late_blur_edits_the_old_component(state, inspector):
+    first = add(state, "Label")
+    field = inspector.editors["value"]
+    field.value = "first"
+    second = add(state, "Label")
+    field.on_blur(None)
+    assert first.props["value"] == "first"
+    assert "value" not in second.props
+
+
+def test_late_blur_after_the_form_closed(state, inspector):
+    add(state, "Label")
+    field = inspector.editors["value"]
+    field.value = "late"
+    state.close_form()
+    field.on_blur(None)
+    assert inspector.editors == {}
+
+
+def test_rename(state, inspector):
+    label = add(state, "Label")
+    write(inspector.editors["name"], "title")
+    assert label.name == "title"
+    write(inspector.editors["name"], "not valid")
+    assert label.name == "title" and inspector.editors["name"].error
+    state.select(state.doc.form.id)
+    assert inspector.editors["name"].disabled  # the form is named after its file
+
+
+def test_collapsed_category_stays_collapsed(state, inspector):
+    add(state, "Label")
+    inspector.toggle("Typography")
+    assert "size" not in inspector.editors and "value" in inspector.editors
+    add(state, "Label")
+    assert "size" not in inspector.editors
+    inspector.toggle("Typography")
+    assert "size" in inspector.editors
+
+
+def test_event_opens_its_method(state):
+    opened = []
+
+    async def on_event_method(*args):
+        opened.append(args)
+
+    inspector = Inspector(state, on_event_method)
+    button = add(state, "Button")
+    state.apply(ops.set_event, button.id, "on_click", "go")
+    asyncio.run(inspector.event_buttons["on_click"].on_click(None))
+    assert opened == [(button.id, "on_click", "go", False)]

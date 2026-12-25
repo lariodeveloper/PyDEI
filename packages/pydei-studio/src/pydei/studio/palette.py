@@ -12,6 +12,7 @@ _COLUMNS = 2  # cards per line
 _GAP = 6
 
 _ICONS = {
+    "Form": ft.Icons.WEB_ASSET,
     "Column": ft.Icons.TABLE_ROWS_OUTLINED,  # its children are stacked
     "Row": ft.Icons.VIEW_COLUMN_OUTLINED,
     "Label": ft.Icons.TITLE,
@@ -54,6 +55,21 @@ def _card(type_name: str) -> ft.Control:
         content_feedback=feedback(type_name),
     )
     return ft.Container(drag, expand=True)  # a Draggable ignores `expand`
+
+
+def section_header(title: str, opened: bool, on_click) -> ft.Control:
+    """The title of a collapsible group, with its arrow."""
+    muted = ft.Colors.ON_SURFACE_VARIANT
+    arrow = ft.Icons.EXPAND_MORE if opened else ft.Icons.CHEVRON_RIGHT
+    return ft.Container(
+        ft.Row(
+            [ft.Icon(arrow, size=16, color=muted), ft.Text(title, size=12, color=muted)],
+            spacing=4,
+        ),
+        height=24,
+        border_radius=4,
+        on_click=on_click,
+    )
 
 
 class Palette:
@@ -100,7 +116,8 @@ class Palette:
         lines: list[ft.Control] = []
         for category, types in categories.items():
             opened = bool(text) or category not in self._collapsed
-            lines.append(self._header(category, opened, clickable=not text))
+            on_click = None if text else lambda e, name=category: self.toggle(name)
+            lines.append(section_header(category, opened, on_click))
             if not opened:
                 continue
             self.shown += types
@@ -117,16 +134,3 @@ class Palette:
             self.control.update()
         except RuntimeError:  # not on the page yet
             pass
-
-    def _header(self, category: str, opened: bool, clickable: bool) -> ft.Control:
-        muted = ft.Colors.ON_SURFACE_VARIANT
-        arrow = ft.Icons.EXPAND_MORE if opened else ft.Icons.CHEVRON_RIGHT
-        return ft.Container(
-            ft.Row(
-                [ft.Icon(arrow, size=16, color=muted), ft.Text(category, size=12, color=muted)],
-                spacing=4,
-            ),
-            height=24,
-            border_radius=4,
-            on_click=(lambda e: self.toggle(category)) if clickable else None,
-        )

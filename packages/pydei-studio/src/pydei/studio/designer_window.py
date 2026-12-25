@@ -7,7 +7,7 @@ from pydei.designer import OperationError
 from .assets import LOGO_ICO
 from .design_area import build_design_area
 from .dialogs import show_message
-from .inspector import build_inspector
+from .inspector import Inspector
 from .palette import Palette
 from .strings import TEXT
 from .theme import apply_theme
@@ -84,7 +84,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
                 panel(TEXT["design_area"], design, expand=True),
                 ft.VerticalDivider(width=1),
                 panel(
-                    TEXT["inspector"], build_inspector(state, studio.open_event_method), width=300
+                    TEXT["inspector"], Inspector(state, studio.open_event_method).control, width=300
                 ),
             ],
             expand=True,

@@ -35,7 +35,7 @@ Os passos da release estão na tarefa 12.
 | 9 | Configurações de execução | §13.1, RF-017 | 4 | Concluída |
 | 10 | Pendências da 0.2 marcadas para a 0.3 | `docs/pendencias.md` | — | Concluída |
 | 11 | Guia: depurar um app | §19.6 | 5, 6, 9 | Concluída |
-| 12 | Aceitação e release 0.3.0 | todos acima | 1–11 | Pendente |
+| 12 | Aceitação e release 0.3.0 | todos acima | 1–11 | Concluída |
 
 A tarefa 1 veio antes de tudo o que é debugger, e as tarefas 2 a 6 já estão ajustadas ao resultado dela. As tarefas 7, 8 e 10 não dependem do debugger e podem entrar a qualquer momento.
 

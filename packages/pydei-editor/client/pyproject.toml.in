@@ -2,7 +2,7 @@
 # absolute path of pydei-editor (flet build does not accept relative file paths).
 [project]
 name = "pydei-studio-client"
-version = "0.2.0"
+version = "0.3.0"
 requires-python = ">=3.12"
 dependencies = ["flet==1.1.4", "pydei-editor @ {editor_uri}"]
 

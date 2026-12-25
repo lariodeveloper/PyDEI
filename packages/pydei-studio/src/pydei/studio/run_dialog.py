@@ -146,7 +146,7 @@ class RunDialog:
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
             expand=True,
         )
-        self._empty = ft.Text(TEXT["no_configs"], expand=True)
+        self._empty = ft.Text(TEXT["no_configs"])
         self._list = ft.ListView(expand=True, spacing=2)
         self._delete = ft.TextButton(TEXT["delete"], on_click=self.delete)
         self.error = ft.Text(color=ft.Colors.ERROR, visible=False, selectable=True)
@@ -160,9 +160,13 @@ class RunDialog:
         buttons = ft.Row([ft.TextButton(TEXT["new"], on_click=self.new), self._delete], spacing=0)
         side = ft.Column([self._list, buttons], width=190)
         # the padding keeps the first field's label and the scroll bar clear of the edges
-        form = ft.Container(self.form, padding=ft.Padding.only(top=8, right=12), expand=True)
+        form = ft.Container(
+            ft.Column([self.form, self._empty]),
+            padding=ft.Padding.only(top=8, right=12),
+            expand=True,
+        )
         body = ft.Row(
-            [side, ft.VerticalDivider(width=1), form, self._empty],
+            [side, ft.VerticalDivider(width=1), form],
             spacing=16,
             expand=True,
             vertical_alignment=ft.CrossAxisAlignment.START,

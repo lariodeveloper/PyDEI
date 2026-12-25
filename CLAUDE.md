@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-PyDEI is a Python RAD IDE (Delphi-style visual designer + code editor + debugger + packaging), built with Flet. It is a solo personal project with no deadline. Versions 0.1 (prototype) and 0.2 (code editor, language server, run console) are released on `main`; version 0.3 (debugger) is in progress, split into the tasks in `TAREFAS03.md`.
+PyDEI is a Python RAD IDE (Delphi-style visual designer + code editor + debugger + packaging), built with Flet. It is a solo personal project with no deadline. Versions 0.1 (prototype), 0.2 (code editor, language server, run console) and 0.3 (debugger, split into the tasks in `TAREFAS03.md`) are released on `main`; the next one is 0.4 (complete designer), whose task file is not written yet.
 
 Sources of truth, in this order. Read the relevant sections before changing behavior:
 

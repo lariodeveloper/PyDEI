@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "form": {
+    "id": "1a1a8b1d-d196-4661-94b9-8d22684a5c46",
+    "type": "Form",
+    "name": "main_window",
+    "props": {
+      "title": "Split the bill"
+    },
+    "events": {},
+    "children": [
+      {
+        "id": "07fc985a-0e97-4084-b209-5955625c9b3a",
+        "type": "Column",
+        "name": "column1",
+        "props": {
+          "expand": true
+        },
+        "events": {},
+        "children": [
+          {
+            "id": "56e74470-9514-4a00-a3b6-77d6ab67136f",
+            "type": "TextField",
+            "name": "total_field",
+            "props": {
+              "label": "Total"
+            },
+            "events": {},
+            "children": []
+          },
+          {
+            "id": "4c093181-3185-411d-91f2-0be2b53faaca",
+            "type": "TextField",
+            "name": "people_field",
+            "props": {
+              "label": "People"
+            },
+            "events": {},
+            "children": []
+          },
+          {
+            "id": "22cd7df7-ac18-4c45-8994-58955830db0b",
+            "type": "Row",
+            "name": "row1",
+            "props": {},
+            "events": {},
+            "children": [
+              {
+                "id": "3d7129d8-b3b3-496c-a8b4-8d13ee01f458",
+                "type": "Button",
+                "name": "split_button",
+                "props": {
+                  "text": "Split"
+                },
+                "events": {
+                  "on_click": "on_split_button_click"
+                },
+                "children": []
+              },
+              {
+                "id": "68a9ffa0-a60c-4367-a895-00b332fbcc27",
+                "type": "Button",
+                "name": "save_button",
+                "props": {
+                  "text": "Save"
+                },
+                "events": {
+                  "on_click": "on_save_button_click"
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "b447b07a-6f54-422f-abad-e8f742d3186d",
+            "type": "Label",
+            "name": "result",
+            "props": {
+              "value": "Fill in the bill"
+            },
+            "events": {},
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  "metadata": {}
+}

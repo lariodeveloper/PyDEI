@@ -77,6 +77,7 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Canvas: tema do app em desenho | O canvas não segue o tema da IDE, mas segue o do Windows. Falta escolher claro ou escuro para o app. | 0.4 |
 | Canvas: edição | Undo/redo (RF-008), seleção múltipla e alças que ajustam largura e altura quando o layout permite. | 0.4 |
 | Canvas: Preview | Testar o form sem as marcações do designer. | 0.4 |
+| Table: paginação | A Table desenhará todas as linhas: cerca de 0,4 s para 1 000 e 2 s para 5 000 (validação de 2026-12-25). Paginar ou carregar por partes fica para quando incomodar. | Quando incomodar |
 | Snap to grid e smart guides | Exigem posição por coordenadas, que só existe no container `Canvas` (requisitos §7.3). | Com o container `Canvas`, depois da 1.0 |
 | Integração com Git | Indicadores no Explorer, branch na barra de status e ícone na barra de atividades. Fora do escopo da 1.0 (requisitos §21.4). | Depois da 1.0 |
 
@@ -167,7 +168,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 |---|---|---|
 | Painéis da coluna esquerda com larguras diferentes | A paleta e a árvore de componentes ficam com larguras diferentes. Uma saída possível é usar `horizontal_alignment=STRETCH` na coluna. | 0.4 |
 | Studio nem sempre abre maximizado | O `page.window.maximized = True` às vezes não tem efeito na primeira abertura. | 0.4 |
-| Paleta sem rolagem | Uma coluna com rolagem em volta dos `Draggable` impedia o arrasto de começar, então a paleta ficou sem rolagem. Ela vai transbordar quando houver mais componentes. | 0.4 |
 | Formulário não pode ser renomeado pelo Studio | O nome do formulário é o nome do arquivo, e o campo fica desabilitado no Inspector. Renomear exige renomear os três arquivos e a classe do usuário. | 0.4 |
 
 ### Studio: eventos e execução

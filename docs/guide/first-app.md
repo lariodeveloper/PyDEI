@@ -77,7 +77,7 @@ Assigning a property, as in `self.status.value = ...`, updates the screen.
 
 ## 6. Run it
 
-Press ++f5++ or click **Run**. The Studio saves your files and starts the app.
+Press ++ctrl+f5++ or click **Run**. The Studio saves your files and starts the app.
 
 ![The main window with the code, the Console and the app running](images/studio.png)
 

@@ -59,6 +59,7 @@ class EditorArea:
         self._back: deque[tuple[Path, int, int]] = deque(maxlen=100)
         self.breakpoints: Breakpoints | None = None  # the project's, once it is open
         self.on_breakpoints: Callable[[], None] = lambda: None  # they changed: save them
+        self.on_edited: Callable[[Path], None] = lambda path: None  # a file the app may run
         self.problems = Problems()
         self.on_tabs: Callable[[], None] = lambda: None  # the open, active or changed tabs changed
         # what the main window does for a shortcut pressed in the editor, e.g. "f5"
@@ -69,7 +70,8 @@ class EditorArea:
             dark=is_dark(page),
             shortcuts=[
                 *("ctrl+s", "ctrl+w", "ctrl+shift+f", "alt+left"),
-                *("f5", "shift+f5", "ctrl+shift+f5", "f9"),
+                *("f5", "ctrl+f5", "shift+f5", "ctrl+shift+f5"),
+                *("f6", "f9", "f10", "f11", "shift+f11"),
             ],
             on_change=self._on_change,
             on_edit=self._on_edit,
@@ -158,9 +160,12 @@ class EditorArea:
     def _on_edit(self, e: ft.Event) -> None:
         # By uri, not by tab: during a rename the tab already has its new path while Monaco
         # still reports the old uri. The server only holds Python documents and ignores others.
+        data = json.loads(e.data)
         if self.lsp is not None:
-            data = json.loads(e.data)
             self.lsp.change(data["uri"], data["changes"])
+        tab = self._tab_of(data["uri"])
+        if tab is not None and self._breakable(tab.path):
+            self.on_edited(tab.path)
 
     async def _ask(self, method: str, params: dict):
         """The server's answer, or an exception (stopped, failed or later than the deadline)."""

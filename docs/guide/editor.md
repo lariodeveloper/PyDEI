@@ -32,12 +32,12 @@ These features use the project's own Python environment, so they start working w
 
 ## Breakpoints
 
-A breakpoint marks a line where the debugger will stop. Click the margin to the left of the line number, or press ++f9++ on the line. A red dot appears; do it again to remove it. **Run > Remove All Breakpoints** clears the whole project.
+A breakpoint marks a line where the [debugger](run.md#debug-the-app) stops. Click the margin to the left of the line number, or press ++f9++ on the line. A red dot appears; do it again to remove it. **Run > Remove All Breakpoints** clears the whole project.
 
 - On a `def` or `class` line, the breakpoint goes to the first line of the body.
 - Breakpoints follow your edits, and the Studio remembers them for each project.
 
-The Studio can't debug yet: for now, **Run** ignores the breakpoints.
+Breakpoints work with **Debug**. **Run** ignores them.
 
 ## Shortcuts
 
@@ -51,9 +51,14 @@ The Studio can't debug yet: for now, **Run** ignores the breakpoints.
 | ++ctrl+space++ | Autocomplete |
 | ++f12++ | Go to definition |
 | ++alt+left++ | Go back |
-| ++f5++ | Run |
+| ++f5++ | Debug, or continue when the app is paused |
+| ++ctrl+f5++ | Run |
 | ++shift+f5++ | Stop |
 | ++ctrl+shift+f5++ | Restart |
+| ++f6++ | Pause |
+| ++f10++ | Step over |
+| ++f11++ | Step into |
+| ++shift+f11++ | Step out |
 | ++f9++ | Add or remove a breakpoint |
 
 ## Theme

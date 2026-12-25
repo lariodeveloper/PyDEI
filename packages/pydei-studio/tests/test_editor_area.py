@@ -769,6 +769,22 @@ def test_breakpoints_only_in_the_projects_python_files(tmp_path):
     asyncio.run(flow())
 
 
+def test_edits_to_the_projects_python_are_told(tmp_path):
+    code, notes = _write(tmp_path / "a.py", "x\n"), _write(tmp_path / "a.md", "x\n")
+
+    async def flow():
+        area, _ = _break_area(tmp_path)
+        edited = []
+        area.on_edited = edited.append
+        for path in (code, notes):
+            await area.open(path)
+            area._on_edit(_event(uri=path.as_uri(), changes=[]))
+        area._on_edit(_event(uri="file:///gone.py", changes=[]))
+        assert edited == [code]
+
+    asyncio.run(flow())
+
+
 def test_breakpoints_return_when_the_file_is_reopened(tmp_path):
     path = _write(tmp_path / "a.py", HANDLER)
 

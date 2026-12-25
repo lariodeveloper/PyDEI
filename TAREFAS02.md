@@ -49,7 +49,7 @@ git push origin main develop --tags
 | 13.2 | Redesenho da janela principal | §8 (Studio), RNF de usabilidade | 13.1 | Concluída |
 | 13.3 | Biblioteca de componentes | §7.4 | 13.1 | Concluída |
 | 13.4 | Redesenho do inspetor | §7.6, RF-007 | 13.3 | Concluída |
-| 14 | Guia do usuário em inglês | §19.6, §23.1 | 3, 12 | Pendente |
+| 14 | Guia do usuário em inglês | §19.6, §23.1 | 3, 12 | Concluída |
 | 15 | Aceitação e release 0.2.0 | todos acima | 1–14 | Pendente |
 
 Algumas tarefas podem andar em paralelo quando não dependem uma da outra: por exemplo, a 3 e a 5, ou a 10 e a 12.

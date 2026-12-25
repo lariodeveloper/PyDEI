@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "form": {
+    "id": "3d818688-9e0e-4528-be28-3ff8307fcd9a",
+    "type": "Form",
+    "name": "main_window",
+    "props": {
+      "title": "Notes"
+    },
+    "events": {
+      "on_load": "on_main_window_load"
+    },
+    "children": [
+      {
+        "id": "6a84e78a-b733-4247-bcde-d1e87ee5da4d",
+        "type": "Column",
+        "name": "column1",
+        "props": {
+          "expand": true,
+          "scroll": true
+        },
+        "events": {},
+        "children": [
+          {
+            "id": "6399424c-1a60-42c4-b6f9-25c0bc918863",
+            "type": "Row",
+            "name": "row1",
+            "props": {},
+            "events": {},
+            "children": [
+              {
+                "id": "be421a55-53a5-41f7-b038-162a60c02a3c",
+                "type": "TextField",
+                "name": "note_field",
+                "props": {
+                  "expand": true,
+                  "label": "New note"
+                },
+                "events": {
+                  "on_submit": "on_add_button_click"
+                },
+                "children": []
+              },
+              {
+                "id": "44692108-a1d7-44ad-8f1a-438f96cf1324",
+                "type": "Button",
+                "name": "add_button",
+                "props": {
+                  "text": "Add"
+                },
+                "events": {
+                  "on_click": "on_add_button_click"
+                },
+                "children": []
+              },
+              {
+                "id": "a2f292f7-53c1-4ea0-b51b-6c99b9aafafd",
+                "type": "Button",
+                "name": "clear_button",
+                "props": {
+                  "text": "Clear"
+                },
+                "events": {
+                  "on_click": "on_clear_button_click"
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "c6b95253-fb41-4482-a384-edab6a2c16fc",
+            "type": "Label",
+            "name": "notes_label",
+            "props": {
+              "value": "No notes yet"
+            },
+            "events": {},
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  "metadata": {}
+}

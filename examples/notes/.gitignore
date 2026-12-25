@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+dist/
+build/
+notes.txt
+uv.lock

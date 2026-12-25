@@ -43,6 +43,24 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Aba Problems redesenhada inteira | Cada mudança reconstrói todas as linhas e atualiza o painel todo. Atualizar só a lista e limitar o número de linhas (por exemplo 500). | Quando houver muitos problemas |
 | Teste de latência no CI | Mede cerca de 0,51 s contra o limite de 1 s; pode falhar num runner sobrecarregado. | Se falhar no CI |
 
+### Studio: redesenho da interface
+
+Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-24-redesign/`) que ficaram para depois da 0.2. O que entra na 0.2 está nas tarefas 13.2 a 13.4 de `TAREFAS02.md`.
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Modo debug na barra de ferramentas | Botão de depurar, aba Debug no painel inferior e ícone na barra de atividades. | 0.3 |
+| Propriedades de aparência dos componentes | Cor de fundo e do texto, raio, tamanho, margem, fonte, `visible` e rótulo acessível ainda não existem no Core nem no runtime. As categorias Appearance, Typography e Accessibility do inspetor dependem delas. | 0.4 |
+| Editores especializados que faltam | Seletor de cor, de fonte e editor de espaçamentos. Dependem das propriedades acima. | 0.4 |
+| Componentes novos na biblioteca | Grid, Stack, CheckBox, ComboBox (`Select`), TabView e ScrollArea já estão no escopo da 1.0. Radio, Switch, Slider, Panel e DataGrid aparecem na proposta e estão fora dele: decidir. | 0.4 |
+| Canvas: aparência | Grid pontilhado (só como referência visual), moldura de janela em volta do form, limites de Rows e Columns, indicador de inserção mais claro e etiqueta com o nome do componente selecionado. | 0.4 |
+| Canvas: navegação | Zoom de 25% a 400% e pan. | 0.4 |
+| Canvas: tema do app em desenho | O canvas não segue o tema da IDE, mas segue o do Windows. Falta escolher claro ou escuro para o app. | 0.4 |
+| Canvas: edição | Undo/redo (RF-008), seleção múltipla e alças que ajustam largura e altura quando o layout permite. | 0.4 |
+| Canvas: Preview | Testar o form sem as marcações do designer. | 0.4 |
+| Snap to grid e smart guides | Exigem posição por coordenadas, que só existe no container `Canvas` (requisitos §7.3). | Com o container `Canvas`, depois da 1.0 |
+| Integração com Git | Indicadores no Explorer, branch na barra de status e ícone na barra de atividades. Fora do escopo da 1.0 (requisitos §21.4). | Depois da 1.0 |
+
 ### Studio: ir para definição (tarefa 12)
 
 | Pendência | Detalhe | Quando |

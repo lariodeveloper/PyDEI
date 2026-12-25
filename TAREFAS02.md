@@ -46,6 +46,9 @@ git push origin main develop --tags
 | 12 | Ir para definição | RF-016 | 9 | Concluída |
 | 13 | Pendências da 0.1 marcadas para a 0.2 | `docs/pendencias.md` | 3, 6 | Concluída |
 | 13.1 | Correções rápidas de pendências | `docs/pendencias.md` | 13 | Concluída |
+| 13.2 | Redesenho da janela principal | §8 (Studio), RNF de usabilidade | 13.1 | Pendente |
+| 13.3 | Biblioteca de componentes | §7.4 | 13.1 | Pendente |
+| 13.4 | Redesenho do inspetor | §7.6, RF-007 | 13.3 | Pendente |
 | 14 | Guia do usuário em inglês | §19.6, §23.1 | 3, 12 | Pendente |
 | 15 | Aceitação e release 0.2.0 | todos acima | 1–14 | Pendente |
 
@@ -342,6 +345,35 @@ Algumas tarefas podem andar em paralelo quando não dependem uma da outra: por e
 **Escopo:** aviso ao apagar arquivo com aba alterada, salvar sem resposta do editor, app que não inicia, tema System, seleção do `pass`, Stop sem travar a interface, permissões do CI e textos sem uso (spec `2026-12-24-quick-fixes-design.md`).
 
 **Pronto quando:** esses itens saíram de `docs/pendencias.md`.
+
+## 13.2. Redesenho da janela principal
+
+**Objetivo:** mostrar mais informação por tela e pôr as ações onde o mouse está. Proposta em `docs/desenvolvimento/propostas/2026-12-24-redesign/explorer.png`.
+
+**Escopo:**
+- Explorer: linhas de 24 a 28 px, ícones por tipo de arquivo, setas de expansão e linhas de indentação, menu no botão direito, ações só ao passar o mouse, marca de arquivo alterado, `_ui.py` agrupado sob o form e item do arquivo aberto selecionado.
+- Barra de ferramentas: Run menor, configurações de execução, seleção do interpretador Python e dicas com os atalhos.
+- Painel inferior: redimensionável e recolhível.
+
+**Fica para depois:** debug (0.3) e Git (depois da 1.0), em `docs/pendencias.md`.
+
+**Pronto quando:** esses itens funcionam nos temas escuro e claro.
+
+## 13.3. Biblioteca de componentes
+
+**Objetivo:** transformar a paleta numa biblioteca com busca, ícones e categorias recolhíveis. Proposta em `componentes.png`.
+
+**Fica para depois:** componentes novos (0.4).
+
+**Pronto quando:** os 5 componentes atuais aparecem com ícone, são achados pela busca e podem ser arrastados para o form.
+
+## 13.4. Redesenho do inspetor
+
+**Objetivo:** separar as propriedades em categorias, com um editor próprio para cada tipo que existe hoje. As propriedades alteradas ficam em negrito, com opção de restaurar o padrão. Proposta em `object_inspector.png`.
+
+**Fica para depois:** propriedades de aparência e os editores de cor, fonte e espaçamento (0.4).
+
+**Pronto quando:** as propriedades atuais aparecem por categoria e restaurar devolve o valor padrão.
 
 ## 14. Guia do usuário em inglês
 

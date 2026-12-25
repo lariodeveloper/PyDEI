@@ -86,6 +86,8 @@ class Studio:
             if not await self._save_form(page):
                 return False
             return self.editor is None or await self.editor.save_all()
+        if choice == 1 and self.editor is not None:
+            self.editor.discard_changes()
         return choice == 1
 
     def save(self) -> None:

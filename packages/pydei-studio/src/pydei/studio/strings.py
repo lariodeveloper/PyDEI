@@ -71,6 +71,8 @@ TEXT: dict[str, str] = {
     "designer_title": "PyDEI Designer",
     "menu_file": "File",
     "menu_run": "Run",
+    "toggle_breakpoint": "Toggle Breakpoint (F9)",
+    "clear_breakpoints": "Remove All Breakpoints",
     "menu_view": "View",
     "menu_help": "Help",
     "new_file": "New File",

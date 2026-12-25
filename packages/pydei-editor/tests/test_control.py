@@ -47,6 +47,18 @@ def test_show_document(monkeypatch):
     assert msg == {"type": "show", "uri": "file:///a.py"}
 
 
+def test_set_breakpoints(monkeypatch):
+    msg = _posted(monkeypatch, lambda ed: ed.set_breakpoints("file:///a.py", [2, 5]))
+    assert msg == {"type": "breakpoints", "uri": "file:///a.py", "lines": [2, 5]}
+    msg = _posted(monkeypatch, lambda ed: ed.set_breakpoints("file:///a.py", None))
+    assert msg["lines"] is None
+
+
+def test_toggle_breakpoint(monkeypatch):
+    msg = _posted(monkeypatch, lambda ed: ed.toggle_breakpoint())
+    assert msg == {"type": "toggle_breakpoint"}
+
+
 def test_close_document(monkeypatch):
     msg = _posted(monkeypatch, lambda ed: ed.close_document("file:///a.py"))
     assert msg == {"type": "close", "uri": "file:///a.py"}

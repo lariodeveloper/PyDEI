@@ -20,6 +20,7 @@ from pydei.designer import (
 )
 
 from .assets import LOGO_ICO, icon_path, logo_path
+from .breakpoints import Breakpoints
 from .dialogs import ask, ask_text, show_error, show_message
 from .editor_area import EditorArea
 from .environment import (
@@ -141,6 +142,27 @@ async def _restore_panel(studio: Studio) -> None:
         studio.bottom.set_height(float(height))
     except Exception:  # noqa: BLE001 - nothing (readable) saved: the default height
         pass
+
+
+async def _restore_breakpoints(studio: Studio, editor: EditorArea, root: Path) -> None:
+    """Bring back the project's breakpoints, and save them whenever they change."""
+    editor.breakpoints = Breakpoints(root)
+    if studio.prefs is None:
+        return
+    key = f"pydei.breakpoints:{root}"
+    try:
+        saved = await asyncio.wait_for(studio.prefs.get(key), PREFS_TIMEOUT)
+        editor.breakpoints.load(saved or "{}")
+    except Exception:  # noqa: BLE001 - nothing (readable) saved: no breakpoints
+        pass
+
+    async def save() -> None:
+        try:
+            await studio.prefs.set(key, editor.breakpoints.dump())
+        except (RuntimeError, TimeoutError):  # not saved: they still apply now
+            pass
+
+    editor.on_breakpoints = lambda: editor.page.run_task(save)
 
 
 def _picker(text: ft.Text, tooltip: str) -> ft.PopupMenuButton:
@@ -477,6 +499,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
     editor = studio.editor = EditorArea(page, find_in_files)
     editor.lsp = studio.lsp
     editor.root = project.root
+    await _restore_breakpoints(studio, editor, project.root)
 
     async def open_problem(problem: Problem) -> None:
         await editor.open(problem.path, preview=False)
@@ -593,7 +616,13 @@ async def main(page: ft.Page, studio: Studio) -> None:
             ),
             _menu(
                 TEXT["menu_run"],
-                [(TEXT["run"], on_run), (TEXT["stop"], on_stop), (TEXT["restart"], on_run)],
+                [
+                    (TEXT["run"], on_run),
+                    (TEXT["stop"], on_stop),
+                    (TEXT["restart"], on_run),
+                    (TEXT["toggle_breakpoint"], lambda e: editor.toggle_breakpoint()),
+                    (TEXT["clear_breakpoints"], lambda e: editor.clear_breakpoints()),
+                ],
             ),
             _menu(
                 TEXT["menu_view"],
@@ -695,6 +724,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
             name = "+".join([*["ctrl"] * e.ctrl, *["shift"] * e.shift, "f5"])
             if name in editor.commands:
                 await editor.commands[name]()
+        elif e.key == "F9" and not (e.ctrl or e.shift or e.alt):
+            await editor.toggle_breakpoint()
         elif e.alt and e.key == "Arrow Left":
             await editor.go_back()
 

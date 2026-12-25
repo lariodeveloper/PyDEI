@@ -2,7 +2,9 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>PyDEI editor</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://pydei.monaco 'unsafe-inline' 'unsafe-eval' blob: data:">
-<style>html,body,#ed{margin:0;height:100%;overflow:hidden}body{background:#1b2531}</style>
+<style>html,body,#ed{margin:0;height:100%;overflow:hidden}body{background:#1b2531}
+.pydei-break,.pydei-break-hint{background:radial-gradient(circle,var(--pydei-break) 0 5px,transparent 6px)}
+.pydei-break-hint{opacity:.45;cursor:pointer}</style>
 <link rel="stylesheet" href="https://pydei.monaco/vs/editor/editor.main.css">
 </head><body><div id="ed" role="application" aria-label="Code editor"></div>
 <script src="https://pydei.monaco/vs/loader.js"></script>
@@ -11,7 +13,8 @@
 // document messages (open, show, close, replace, saved, insert, rename). Page -> Dart: loaded, ready,
 // change {uri, dirty}, edit {uri, changes (LSP-shaped)}, shortcut, reply,
 // complete {id, uri, line, character}, resolve {id, item} and definition {id, uri, line, character},
-// all answered by answer {id, result}, and goto {from, to}. One Monaco model per document, keyed by uri.
+// all answered by answer {id, result}, goto {from, to}, breakpoint_click {uri, line} and
+// breakpoints_moved {uri, lines}. One Monaco model per document, keyed by uri.
 const post = m => window.chrome.webview.postMessage(m);
 require.config({ paths: { vs: 'https://pydei.monaco/vs' } });
 require(['vs/editor/editor.main'], function () {
@@ -20,10 +23,10 @@ require(['vs/editor/editor.main'], function () {
   const THEMES = {
     'pydei-dark': { base: 'vs-dark', keyword: 'f2b84b', comment: '7f8fa1', editor: '#1b2531',
       text: '#dbe3ec', muted: '#7f8fa1', selection: '#26405a', line: '#17202b',
-      chrome: '#121a23', border: '#22303e', cursor: '#f2b84b' },
+      chrome: '#121a23', border: '#22303e', cursor: '#f2b84b', break: '#e5534b' },
     'pydei-light': { base: 'vs', keyword: '9a6400', comment: '6b7a8c', editor: '#ffffff',
       text: '#1b2531', muted: '#6b7a8c', selection: '#d6e4f3', line: '#f5f7fa',
-      chrome: '#e9eef4', border: '#dde3ea', cursor: '#2f6fb0' }
+      chrome: '#e9eef4', border: '#dde3ea', cursor: '#2f6fb0', break: '#d1342f' }
   };
   for (const [name, t] of Object.entries(THEMES)) {
     monaco.editor.defineTheme(name, { base: t.base, inherit: true,
@@ -78,12 +81,13 @@ require(['vs/editor/editor.main'], function () {
     const theme = m.dark ? 'pydei-dark' : 'pydei-light';
     monaco.editor.setTheme(theme);
     document.body.style.background = THEMES[theme].editor;
+    document.body.style.setProperty('--pydei-break', THEMES[theme].break);
     ed.updateOptions({ ariaLabel: m.aria_label });
     document.getElementById('ed').setAttribute('aria-label', m.aria_label);
     setShortcuts(m.shortcuts || []);
   }
 
-  const docs = {};  // uri -> {uri, model, saved, view, readOnly, dirty}
+  const docs = {};  // uri -> {uri, model, saved, view, readOnly, dirty, marks, lines, history}
   let current = null;  // uri shown in the editor
   let replacing = false;  // a reload is not an edit: no change event until it is marked saved
   const LF = monaco.editor.EndOfLinePreference.LF;
@@ -185,6 +189,62 @@ require(['vs/editor/editor.main'], function () {
     },
   });
 
+  // In a change event of an undo, getAlternativeVersionId() isn't back to the old number yet.
+  const afterChange = queueMicrotask;
+
+  // Breakpoints (spec 2026-12-25-breakpoints): the host owns them. Each is a decoration of the
+  // model, which Monaco moves with the edits. d.lines is null where there is no margin.
+  const markedLines = d => [...new Set(d.marks.map(id => d.model.getDecorationRange(id))
+    .filter(r => r).map(r => r.startLineNumber))].sort((a, b) => a - b);
+  function setBreakpoints(d, lines) {
+    d.lines = lines;
+    d.history = {};  // what undo would bring back is no longer what the user wants
+    placeMarks(d, lines);
+    if (docs[current] === d) ed.updateOptions({ glyphMargin: lines !== null });
+    reportMoved(d);
+    d.history[d.model.getAlternativeVersionId()] = d.lines;
+  }
+  function placeMarks(d, lines) {
+    d.marks = d.model.deltaDecorations(d.marks, (lines || []).map(n => {
+      const line = Math.min(n, d.model.getLineCount());
+      return { range: new monaco.Range(line, 1, line, 1), options: {
+        glyphMarginClassName: 'pydei-break',
+        stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges } };
+    }));
+  }
+  function followEdit(d, e) {
+    if (!d.lines || !d.lines.length) return;
+    const version = d.model.getAlternativeVersionId();
+    // Undoing a deletion doesn't take a mark back into the text that returns: do it here.
+    if ((e.isUndoing || e.isRedoing) && d.history[version]) placeMarks(d, d.history[version]);
+    reportMoved(d);
+    d.history[version] = d.lines;
+  }
+  function reportMoved(d) {
+    const lines = markedLines(d);
+    if (d.lines === null || lines.join() === d.lines.join()) return;
+    d.lines = lines;
+    post({ type: 'breakpoints_moved', uri: d.uri, lines });
+  }
+  const hint = ed.createDecorationsCollection();
+  function marginLine(e) {  // the line under the pointer, when it is in the breakpoint margin
+    const t = e.target;
+    return t.type === monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN && !t.detail.isAfterLines
+      && docs[current] && docs[current].lines ? t.position.lineNumber : null;
+  }
+  ed.onMouseDown(e => {
+    hint.clear();
+    const line = e.event.leftButton ? marginLine(e) : null;
+    if (line !== null) post({ type: 'breakpoint_click', uri: current, line });
+  });
+  ed.onMouseMove(e => {
+    const line = marginLine(e);
+    hint.set(line === null || docs[current].lines.includes(line) ? []
+      : [{ range: new monaco.Range(line, 1, line, 1), options: { glyphMarginClassName: 'pydei-break-hint' } }]);
+  });
+  ed.onMouseLeave(() => hint.clear());
+  ed.onDidChangeModelContent(() => hint.clear());  // else it would move with the text
+
   function refreshDirty(uri) {
     const d = docs[uri];
     const dirty = d.model.getAlternativeVersionId() !== d.saved;
@@ -201,14 +261,17 @@ require(['vs/editor/editor.main'], function () {
     current = uri;
     ed.setModel(d.model);
     if (d.view) ed.restoreViewState(d.view);
-    ed.updateOptions({ readOnly: d.readOnly });
+    ed.updateOptions({ readOnly: d.readOnly, glyphMargin: d.lines !== null });
   }
 
   window.chrome.webview.addEventListener('message', ev => {
     const m = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
     if (m.type === 'init') {
       configure(m);
-      ed.onDidChangeModelContent(() => { if (current && !replacing) refreshDirty(current); });
+      ed.onDidChangeModelContent(() => {
+        const uri = current;
+        if (uri && !replacing) afterChange(() => { if (docs[uri]) refreshDirty(uri); });
+      });
       post({ type: 'ready' });
     }
     else if (m.type === 'config') configure(m);
@@ -217,15 +280,23 @@ require(['vs/editor/editor.main'], function () {
       if (!docs[m.uri]) {
         const model = monaco.editor.createModel(m.text, m.language);
         const d = docs[m.uri] = { uri: m.uri, model, saved: model.getAlternativeVersionId(),
-                                  view: null, readOnly: !!m.read_only, dirty: false };
+                                  view: null, readOnly: !!m.read_only, dirty: false,
+                                  marks: [], lines: null, history: {} };
         // every change, reloads and designer inserts included: the language server must see it
-        model.onDidChangeContent(e => post({ type: 'edit', uri: d.uri, changes: e.changes.map(toLsp) }));
+        model.onDidChangeContent(e => {
+          post({ type: 'edit', uri: d.uri, changes: e.changes.map(toLsp) });
+          if (!replacing) afterChange(() => { if (!d.model.isDisposed()) followEdit(d, e); });
+        });
       }
       show(m.uri);
     }
     else if (m.type === 'action') {  // a Monaco action on the active document; unknown: ignored
       const action = current ? ed.getAction(m.id) : null;
       if (action) { ed.focus(); action.run(); }
+    }
+    else if (m.type === 'toggle_breakpoint') {
+      if (current && docs[current].lines)
+        post({ type: 'breakpoint_click', uri: current, line: ed.getPosition().lineNumber });
     }
     else if (m.type === 'answer') {  // no uri: before the closed-document guard; unknown id: ignored
       const resolve = waiting[m.id];
@@ -234,6 +305,7 @@ require(['vs/editor/editor.main'], function () {
     else if (!docs[m.uri] && !docs[m.old_uri] && m.type !== 'request') { /* closed: ignore */ }
     else if (m.type === 'show') show(m.uri);
     else if (m.type === 'markers') monaco.editor.setModelMarkers(docs[m.uri].model, 'pydei', m.markers.map(toMarker));
+    else if (m.type === 'breakpoints') setBreakpoints(docs[m.uri], m.lines);
     else if (m.type === 'close') {
       docs[m.uri].model.dispose();
       delete docs[m.uri];
@@ -246,6 +318,7 @@ require(['vs/editor/editor.main'], function () {
       try {
         d.model.pushEditOperations([], [{ range: d.model.getFullModelRange(), text: m.text }], () => null);
       } finally { replacing = false; }
+      setBreakpoints(d, d.lines);  // the same line numbers: replacing it all collapsed the marks
       markSaved(m.uri);
     }
     else if (m.type === 'saved') markSaved(m.uri);

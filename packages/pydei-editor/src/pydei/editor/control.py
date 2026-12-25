@@ -42,6 +42,9 @@ class CodeEditor(ft.LayoutControl):
     "character"}: a list of {"uri", "range", "text"}, with `text` None when the document is open
     here or can't be read. `on_goto` {"from": {"uri", "line", "column"}, "to": {"uri", "line",
     "column", "length"}} (1-based, as in `reveal`) asks to show a definition the user went to.
+    `on_breakpoint_click` {"uri", "line"} asks to toggle a breakpoint (margin click or
+    `toggle_breakpoint`); the marks only change with `set_breakpoints`. `on_breakpoints_moved`
+    {"uri", "lines"} tells where edits took them. Both are 1-based.
     Texts cross the bridge with "\n" line endings.
     """
 
@@ -58,6 +61,8 @@ class CodeEditor(ft.LayoutControl):
     on_resolve: ft.ControlEventHandler["CodeEditor"] | None = None
     on_definition: ft.ControlEventHandler["CodeEditor"] | None = None
     on_goto: ft.ControlEventHandler["CodeEditor"] | None = None
+    on_breakpoint_click: ft.ControlEventHandler["CodeEditor"] | None = None
+    on_breakpoints_moved: ft.ControlEventHandler["CodeEditor"] | None = None
 
     def init(self) -> None:
         self.web_dir = self.web_dir or str(WEB_DIR)
@@ -100,6 +105,14 @@ class CodeEditor(ft.LayoutControl):
     async def set_markers(self, uri: str, markers: list[dict]) -> None:
         """Show LSP diagnostics (0-based ranges) as the document's markers; [] removes them."""
         await self._post({"type": "markers", "uri": uri, "markers": markers})
+
+    async def set_breakpoints(self, uri: str, lines: list[int] | None) -> None:
+        """Mark these 1-based lines in the margin; None hides the margin of this document."""
+        await self._post({"type": "breakpoints", "uri": uri, "lines": lines})
+
+    async def toggle_breakpoint(self) -> None:
+        """The same as a margin click on the cursor's line."""
+        await self._post({"type": "toggle_breakpoint"})
 
     async def answer(self, id: int, result: Any) -> None:
         """Answer the page's `complete`, `resolve` or `definition` request `id`."""

@@ -6,6 +6,15 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 
 ## Versão 0.3
 
+### Studio: breakpoints (tarefa 3)
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Dois Studios abertos ao mesmo tempo | As preferências ficam num arquivo só, que cada Studio lê ao abrir e grava inteiro. O último a gravar pode apagar os breakpoints que o outro mudou. Vale também para o tema e a altura do painel. | Sem versão definida |
+| Leitor de tela não anuncia o breakpoint | O F9 funciona pelo teclado, mas o Narrator não diz que a linha foi marcada ou desmarcada. | 1.0 (acessibilidade) |
+| Apagar a linha marcada passa a marca para a seguinte | É o comportamento do Monaco, igual ao do VS Code. O Ctrl+Z devolve a marca ao lugar. | Só se incomodar |
+| Guia diz que ainda não dá para depurar | Retirar a frase do `docs/guide/editor.md` quando o botão Debug existir. | 0.3 (tarefa 4) |
+
 ### Debugger (tarefas 1 e 2)
 
 | Pendência | Detalhe | Quando |

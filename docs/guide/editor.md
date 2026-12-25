@@ -30,6 +30,15 @@ These features use the project's own Python environment, so they start working w
 - In the open file: ++ctrl+f++ to find and ++ctrl+h++ to replace.
 - In the whole project: ++ctrl+shift+f++. Click a result to open it.
 
+## Breakpoints
+
+A breakpoint marks a line where the debugger will stop. Click the margin to the left of the line number, or press ++f9++ on the line. A red dot appears; do it again to remove it. **Run > Remove All Breakpoints** clears the whole project.
+
+- On a `def` or `class` line, the breakpoint goes to the first line of the body.
+- Breakpoints follow your edits, and the Studio remembers them for each project.
+
+The Studio can't debug yet: for now, **Run** ignores the breakpoints.
+
 ## Shortcuts
 
 | Shortcut | Action |
@@ -45,6 +54,7 @@ These features use the project's own Python environment, so they start working w
 | ++f5++ | Run |
 | ++shift+f5++ | Stop |
 | ++ctrl+shift+f5++ | Restart |
+| ++f9++ | Add or remove a breakpoint |
 
 ## Theme
 

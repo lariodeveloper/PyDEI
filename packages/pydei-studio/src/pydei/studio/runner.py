@@ -1,7 +1,9 @@
 """Runs the user's app in a separate process and reads its output (spec 8.7). No Flet here."""
 
+import importlib.util
 import os
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -26,6 +28,22 @@ def kill_tree(process: subprocess.Popen) -> None:
         os.killpg(process.pid, signal.SIGTERM)
 
 
+def _debug_command(port: int) -> list[str]:
+    """What goes between the app's Python and its script to run it under the Studio's debugpy."""
+    folder = Path(importlib.util.find_spec("debugpy").origin).parent
+    return [
+        *(str(folder), "--listen", f"127.0.0.1:{port}", "--wait-for-client"),
+        # Otherwise a Python child process waits forever for a debugger of its own.
+        *("--configure-subProcess", "False"),
+    ]
+
+
+def _free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
 class AppRunner:
     """Starts `python src/main.py`; output and exit reach the callbacks from reader threads.
 
@@ -46,12 +64,16 @@ class AppRunner:
         self.on_exit = on_exit
         self._process: subprocess.Popen | None = None
         self.script = "src/main.py"  # what to run, from the project's folder
+        self.debug_port: int | None = None  # where debugpy listens in a debug run
         self._run = 0
         self._stopped = False
         self._waiter: threading.Thread | None = None
 
-    def start(self) -> None:
+    def start(self, debug: bool = False) -> None:
+        """Run the script; with `debug`, it waits for a client on `debug_port` (see Debugger)."""
         self.stop()
+        self.debug_port = _free_port() if debug else None
+        command = _debug_command(self.debug_port) if debug else []
         self._run += 1
         self._stopped = False
         env = {
@@ -63,9 +85,11 @@ class AppRunner:
             "PYTHONIOENCODING": "utf-8",
             "PYDEI_STUDIO": "1",
         }
+        if debug:
+            env["PYDEVD_DISABLE_FILE_VALIDATION"] = "1"  # no debugpy warning in the console
         try:
             self._process = subprocess.Popen(
-                [str(self.python), self.script],
+                [str(self.python), *command, self.script],
                 cwd=self.project_root,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,

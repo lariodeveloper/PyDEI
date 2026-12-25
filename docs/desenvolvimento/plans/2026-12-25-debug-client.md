@@ -26,8 +26,8 @@
 
 **Produces:** `AppRunner.start(debug: bool = False)`, `AppRunner.debug_port: int | None`
 
-- [ ] Tests: the debug command waits for a client on `debug_port`; a plain start has `debug_port is None`
-- [ ] Implement, run, commit
+- [x] Tests: the debug command waits for a client on `debug_port`; a plain start has `debug_port is None`
+- [x] Implement, run, commit
 
 ### Task 2: `Debugger`
 
@@ -39,10 +39,10 @@
 - `DebuggerGone(Exception)`
 - `Debugger(runner, on_stopped, on_resumed, on_breakpoints)` with `start(breakpoints: dict[Path, list[int]], exceptions: Sequence[str] = ())`, `set_breakpoints(path, lines) -> Future`, `resume/pause/step_over/step_into/step_out() -> Future`, `request(command, **arguments) -> Future`, `stopped: Stop | None`
 
-- [ ] Tests with the fake server: timeout, refused request, lost connection, no connection, app ending early
-- [ ] Tests with debugpy: every case in the spec's "Testes"
-- [ ] Implement, run on 3.14 and 3.12, commit
+- [x] Tests with the fake server: timeout, refused request, lost connection, no connection, app ending early
+- [x] Tests with debugpy: every case in the spec's "Testes"
+- [x] Implement, run on 3.14 and 3.12, commit
 
 ### Task 3: Close
 
-- [ ] `docs/pendencias.md`, spec §13 item 40, `TAREFAS03.md`, `graphify update .`, PR to `develop`
+- [x] `docs/pendencias.md`, spec §13 item 40, `TAREFAS03.md`, `graphify update .`, PR to `develop`

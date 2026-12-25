@@ -1,6 +1,6 @@
 [project]
 name = "pydei-core"
-version = "0.2.0"
+version = "0.3.0"
 requires-python = ">=3.12"
 authors = [{ name = "Lário Diniz", email = "lario.developer@gmail.com" }]
 license = "MIT-0"

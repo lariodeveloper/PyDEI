@@ -8,7 +8,7 @@
 [![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Flet](https://img.shields.io/badge/Flet-1.1.4-0175C2?logo=flutter&logoColor=white)](https://flet.dev/)
 [![Monaco](https://img.shields.io/badge/editor-Monaco-007ACC?logo=visualstudiocode&logoColor=white)](https://microsoft.github.io/monaco-editor/)
-[![Version](https://img.shields.io/badge/version-0.2.0-orange)](#roadmap)
+[![Version](https://img.shields.io/badge/version-0.3.0-orange)](#roadmap)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)](#roadmap)
 [![License](https://img.shields.io/badge/license-MIT%20%2F%20MIT--0-green)](#license)
 [![uv](https://img.shields.io/badge/managed%20with-uv-DE5FE9)](https://docs.astral.sh/uv/)
@@ -31,6 +31,7 @@ PyDEI (**Py**thon + **D**evelop, **E**mpacotar (package), **I**mplantar (deploy)
 - **Visual designer:** drag components from the library into containers, reorder them, and move them between containers.
 - **Code editor:** Monaco with tabs, autocomplete, errors as you type, go to definition, and search in the whole project.
 - **Run and console:** run, stop and restart the app from the Studio, and choose the project's Python version.
+- **Debugger:** breakpoints, stepping, variables, call stack and stop on errors, in sync and async event methods.
 - **Responsive layouts:** forms use Column and Row containers instead of fixed coordinates, so they adapt to the window size.
 - **Object Inspector:** edit properties and create event handlers, sync (`def`) or async (`async def`).
 - **Your code is safe:** the designer only *adds* event methods to your file and never changes any other byte of it.
@@ -104,7 +105,7 @@ PyDEI is a uv workspace with five packages that share the `pydei` namespace:
 |---|---|
 | **0.1** | Prototype: core, `.pydeiform` format, basic designer and runtime ✅ |
 | **0.2** | Code editor based on [Monaco](https://microsoft.github.io/monaco-editor/) (the editor behind VS Code) with a language server, run and console ✅ |
-| 0.3 | Debugger |
+| **0.3** | Debugger: breakpoints, stepping, variables, call stack and stop on errors ✅ |
 | 0.4 | Complete designer and the 1.0 component set |
 | 0.5 | Windows installer builds and CLI |
 | 1.0 | Stabilization, documentation and release |

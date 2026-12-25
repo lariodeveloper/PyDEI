@@ -136,6 +136,10 @@ def test_starts_collapsed_and_keeps_its_height():
     assert panel.control.height == 300
 
 
+def _at(y):
+    return SimpleNamespace(global_position=SimpleNamespace(y=y))
+
+
 def test_dragging_the_border_resizes_within_limits():
     saved: list = []
 
@@ -147,11 +151,13 @@ def test_dragging_the_border_resizes_within_limits():
     panel.on_resized = on_resized
     panel.expand()
     before = panel.control.height
-    panel._on_drag(SimpleNamespace(primary_delta=-50))
+    # Flet drops updates (drag_interval): only the pointer position is reliable, not the deltas.
+    panel._on_drag_start(_at(500))
+    panel._on_drag(_at(450))
     assert panel.control.height == before + 50
-    panel._on_drag(SimpleNamespace(primary_delta=-1000))
+    panel._on_drag(_at(-1000))
     assert panel.control.height == 400
-    panel._on_drag(SimpleNamespace(primary_delta=1000))
+    panel._on_drag(_at(2000))
     assert panel.control.height == 80
     asyncio.run(panel._on_drag_end(None))
     assert saved == [80]

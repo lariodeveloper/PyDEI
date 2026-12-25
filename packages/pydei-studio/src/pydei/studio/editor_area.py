@@ -170,6 +170,9 @@ class EditorArea:
             try:
                 result = await self._ask("textDocument/completion", _position(data))
                 items = result["items"] if isinstance(result, dict) else result or []
+                # pylsp labels a call "name()": matching it whole keeps the list open after the
+                # call is typed in full, and the list then swallows the Enter.
+                items = [{"filterText": i["label"].split("(")[0], **i} for i in items]
             except Exception:  # noqa: BLE001 - no suggestions beats an editor left waiting
                 pass
         await self.editor.answer(data["id"], items)

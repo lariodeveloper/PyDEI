@@ -20,7 +20,7 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Explorer não vê mudanças feitas fora do Studio | A árvore é recarregada depois das operações do Studio e pelo botão Refresh. Vigiar o disco fica para depois; a tarefa 6 detecta mudanças no arquivo aberto. | 0.4 |
 | Só o `.gitignore` da raiz é lido | Arquivos `.gitignore` em subpastas e as regras globais do Git são ignorados. | Quando fizer falta |
 | Arrastar arquivos no Explorer para mover | Fora do escopo da tarefa 5. | 0.4 |
-| Dois clientes Flutter abertos | Cada janela é um processo `flet.exe`, com a memória correspondente. Medir na aceitação da 0.2. | 0.2, tarefa 15 |
+| Memória acima da meta | O Studio com um projeto e uma aba usa cerca de 1,1 GB (dois `flet.exe`, WebView2, Python e pylsp), contra a meta de 500 MB do RNF-007. Medida em `desenvolvimento/aceitacao-0.2.md`. Rever a meta ou reduzir o uso. | 1.0 |
 | Designer aparece vazio durante a abertura | Enquanto a janela principal carrega o projeto (e mostra diálogos como "Create project?"), a janela do designer fica aberta e vazia. Escondê-la no começo não funcionou: o cliente Flet ignorou o `visible = True` depois, para uma janela escondida antes de aparecer pela primeira vez. Esconder e mostrar depois de aberta funciona. | 0.4 |
 | Explorer relê o projeto inteiro a cada clique | `refresh()` chama `list_tree` em todo clique de pasta ou arquivo, inclusive nas pastas fechadas. Rápido em projetos pequenos; cachear a árvore ou listar só pastas abertas quando pesar. | Quando pesar |
 | Apagar um form pela metade deixa o form aberto | Se o `send2trash` falhar depois do primeiro dos três arquivos, o form continua aberto no designer, e salvar recria os arquivos apagados. | 0.4 |
@@ -98,7 +98,6 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Pedidos do servidor tratados como notificações | `client/registerCapability` e `window/workDoneProgress/create` chegam ao `on_notification` como se fossem notificações e não recebem resposta. O `pylsp` funciona assim mesmo. | Quando incomodar |
 | Corridas raras no ciclo de vida | Fechar o Studio enquanto um `start()` ainda para o servidor antigo pode abrir um `pylsp` novo, que morre quando o Studio termina. Os pedidos pendentes são compartilhados entre execuções, então uma queda tratada depois de um novo `start()` pode falhar um pedido da execução nova. | Quando incomodar |
 | `pylsp` fora do Windows | O `Popen` do servidor não usa `start_new_session`, então o `kill_tree` (`killpg`) do Linux e do macOS falharia. | Etapa Linux |
-| Inserção do designer não vista na tela | A inserção de um evento numa aba aberta foi verificada com um roteiro sobre o cliente real (o texto montado a partir dos eventos bateu com o do Monaco), não pelo designer na tela. | 0.2, tarefa 15 |
 
 ### Studio: identidade visual (tarefa 8.1)
 
@@ -106,8 +105,6 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 |---|---|---|
 | Tema de alto contraste | Só há Dark, Light e System; o alto contraste do Windows não é seguido. | 1.0 |
 | Ícones na paleta | Os componentes da paleta são só texto. | 0.3 |
-| Ícone do `.exe` do cliente | O `build_client.py` copia a logo para `client/src/assets/icon.png`, mas o `flet.exe` só muda depois de recompilar o cliente; não foi conferido. A janela já usa a logo (`page.window.icon`). | 0.2, tarefa 15 |
-| Nome da empresa do cliente | A escolha de tema fica em `%APPDATA%\Your Company\pydei-studio-client`, o nome padrão do `flet build`. Definir `company` no `pyproject.toml.in` do cliente (isso muda a pasta, e a escolha salva se perde uma vez). | 0.2, tarefa 15 |
 | Cores do Monaco duplicadas | `index.html` repete as cores do `theme.py` sem teste que as amarre. | 0.3 |
 | Seleção na área de design usa o azul padrão do Material | `PRIMARY` é resolvido dentro do tema padrão do formulário, não no azul do Studio. Só cosmético. | Quando fizer falta |
 | Ponto dourado na barra de status | O ponto de "Running" sobre o azul tem contraste abaixo de 3:1; o texto ao lado carrega o significado. | Quando fizer falta |
@@ -135,7 +132,6 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Regex catastrófica prende a thread | Um padrão como `(a+)+$` numa linha longa pode demorar muito; o cancelamento só age entre arquivos. A janela não trava, mas a thread continua até terminar o arquivo. | Quando fizer falta |
 | Enter busca duas vezes | Digitar e apertar Enter em menos de 300 ms roda a busca e a repete depois da pausa; grupos recolhidos voltam a abrir. | 0.4 |
 | `\r` sozinho conta linha diferente | Python separa linhas só no `\n` e o Monaco também no `\r` sozinho; num arquivo assim, o achado é selecionado na linha errada. | Quando fizer falta |
-| Lista grande de resultados não medida | 2000 resultados viram milhares de controles numa atualização; pode pesar. Medir; se pesar, achatar a lista ou limitar as linhas por arquivo. | 0.2, tarefa 15 |
 | Erro inesperado na busca some | Uma exceção fora de `OSError`/`TextFileError` numa busca disparada pela digitação só vai para o log do asyncio; o painel não mostra nada. | 0.4 |
 | Negrito do achado procurado de novo no trecho | Com lookbehind ou âncoras, o negrito pode marcar outra ocorrência da mesma linha; o clique seleciona a certa. | Sem prazo |
 

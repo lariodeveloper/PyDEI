@@ -14,7 +14,7 @@ from pathlib import Path
 from .files import Entry, list_tree
 from .textfile import TextFileError, read_text_file
 
-MAX_RESULTS = 2000
+MAX_RESULTS = 500
 _SNIPPET = 200  # longer lines are cut around the match
 
 

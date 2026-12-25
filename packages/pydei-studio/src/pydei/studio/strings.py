@@ -94,7 +94,7 @@ TEXT: dict[str, str] = {
     "theme_light": "Light",
     "theme_system": "System",
     "about": "About",
-    "about_text": "PyDEI Studio 0.2 (in development)\nA RAD IDE for Python desktop apps.",
+    "about_text": "PyDEI Studio 0.2.0\nA RAD IDE for Python desktop apps.",
     "no_form": "Open a form from the Explorer",
     "no_file": "Open a file from the Explorer",
     "read_only": "read only",

@@ -75,6 +75,9 @@ class AppRunner:
         self.on_exit = on_exit
         self._process: subprocess.Popen | None = None
         self.script = "src/main.py"  # what to run, from the project's folder
+        self.args: list[str] = []
+        self.env: dict[str, str] = {}  # more variables for the app
+        self.folder: Path | None = None  # where it runs, when not in the project's folder
         self.debug_port: int | None = None  # where debugpy listens in a debug run
         self._run = 0
         self._stopped = False
@@ -93,6 +96,8 @@ class AppRunner:
         env = {
             # FLET_VIEW_PATH points at PyDEI's own client; the app uses Flet's default one.
             **{k: v for k, v in os.environ.items() if k != "FLET_VIEW_PATH"},
+            # os.environ has upper case names on Windows: "Path" must replace "PATH"
+            **{k.upper() if sys.platform == "win32" else k: v for k, v in self.env.items()},
             # The app belongs to the project's venv, not the Studio's (Flet installs into it).
             "VIRTUAL_ENV": str(self.python.parent.parent),
             "PYTHONUNBUFFERED": "1",
@@ -101,10 +106,11 @@ class AppRunner:
         }
         if debug:
             env["PYDEVD_DISABLE_FILE_VALIDATION"] = "1"  # no debugpy warning in the console
+        script = str(self.project_root / self.script) if self.folder else self.script
         try:
             self._process = subprocess.Popen(
-                [str(self.python), *command, self.script],
-                cwd=self.project_root,
+                [str(self.python), *command, script, *self.args],
+                cwd=self.folder or self.project_root,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 env=env,

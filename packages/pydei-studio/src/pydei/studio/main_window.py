@@ -1,6 +1,7 @@
 """Main window: menu, toolbar, activity bar, explorer, central area and console."""
 
 import asyncio
+import contextlib
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -38,6 +39,8 @@ from .explorer import Explorer
 from .lsp import LanguageServer
 from .preferences import Preferences
 from .problems import Problem, reveal_length
+from .run_dialog import RunDialog
+from .run_targets import RunTargets, Target
 from .runner import AppRunner
 from .search_panel import SearchPanel
 from .state import StudioState
@@ -299,8 +302,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
     )
     stop_button = _tool_button(ft.Icons.STOP, TEXT["stop_tip"])
     restart_button = _tool_button(ft.Icons.RESTART_ALT, TEXT["restart_tip"])
-    main_script = project.root / "src" / "main.py"
-    script = main_script  # what Run runs
+    targets = RunTargets(project.root, studio.prefs)  # what Run runs
     script_name = ft.Text(size=13)
     script_picker = _picker(script_name, TEXT["script_tip"])
     python_name = ft.Text(size=13)
@@ -336,30 +338,64 @@ async def main(page: ft.Page, studio: Studio) -> None:
     def keep_sync_process(process) -> None:
         studio.sync_process = process
 
-    def choose_script(path: Path) -> None:
-        nonlocal script
-        script = path
+    def choose_target(target: Target) -> None:
+        targets.choose(target)
         show_scripts()
         page.update()
 
     def show_scripts() -> None:
-        """Redraw the list of files to run; one that went away gives its place to main.py."""
-        nonlocal script
-        if script not in explorer.scripts:
-            script = main_script
-        name = script.relative_to(project.root).as_posix()
-        script_name.value = script.name
+        """Redraw the list of configurations and files to run."""
+        with contextlib.suppress(ProjectError, OSError):  # half-typed: Run shows the error
+            targets.reload()
+        current = targets.current(explorer.scripts)
+
+        def name_of(target: Target) -> str:
+            if isinstance(target, Path):
+                return target.relative_to(project.root).as_posix()
+            return target.name
+
+        def item(target: Target) -> ft.PopupMenuItem:
+            return ft.PopupMenuItem(
+                content=name_of(target),
+                height=32,
+                checked=target == current,
+                on_click=lambda e: choose_target(target),
+            )
+
+        name = name_of(current)
+        script_name.value = current.name
         run_button.tooltip = TEXT["run_tip"].format(script=name)
         debug_button.tooltip = TEXT["debug_tip"].format(script=name)
-        script_picker.items = [
-            ft.PopupMenuItem(
-                content=path.relative_to(project.root).as_posix(),
-                height=32,
-                checked=path == script,
-                on_click=lambda e, path=path: choose_script(path),
-            )
-            for path in explorer.scripts
-        ]
+        # `checked` lines its text up with the others
+        edit = ft.PopupMenuItem(
+            content=TEXT["edit_configs"], height=32, checked=False, on_click=edit_configs
+        )
+        groups = [[item(t) for t in targets.configs], [item(p) for p in explorer.scripts], [edit]]
+        # an empty item is a line between two groups
+        items = [i for group in groups if group for i in (ft.PopupMenuItem(), *group)]
+        script_picker.items = items[1:]
+
+    async def edit_configs(e: ft.Event | None = None) -> None:
+        file = project.root / "pyproject.toml"
+        tab = editor.tabs.find(file)
+        if tab is not None and not await editor.save(tab):
+            return
+        try:
+            targets.reload()
+        except (ProjectError, OSError) as exc:
+            await show_error(page, TEXT["error"], str(exc))
+            return
+
+        async def save(*changes) -> None:
+            targets.save(*changes)
+            show_scripts()
+            page.update()
+            await editor.check_disk()  # pyproject.toml may be open
+
+        files = [path.relative_to(project.root).as_posix() for path in explorer.scripts]
+        current = targets.current(explorer.scripts)
+        selected = None if isinstance(current, Path) else current.name
+        RunDialog(page, targets.configs, targets.values, files, selected, save).show()
 
     def show_python() -> None:
         version = venv_version(project.root)
@@ -450,8 +486,16 @@ async def main(page: ft.Page, studio: Studio) -> None:
         bottom.show_tab(CONSOLE)
         bottom.write("info", TEXT["run_separator"].format(time=time.strftime("%H:%M:%S")))
         if await prepare_env():
-            path = script if script.exists() else main_script
-            runner.script = path.relative_to(project.root).as_posix()
+            try:
+                targets.reload()
+                scripts = [path for path in explorer.scripts if path.exists()]
+                missing = targets.apply(runner, targets.current(scripts))
+            except (ProjectError, OSError) as exc:
+                bottom.write("err", str(exc))
+                return
+            if missing:
+                names = ", ".join(missing)
+                bottom.write("info", TEXT["no_local_value"].format(names=names))
             if debugging:
                 await debug.start()
             else:
@@ -657,6 +701,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
                     (TEXT["step_into_item"], command("f11")),
                     (TEXT["step_out_item"], command("shift+f11")),
                     (TEXT["last_error"], command("f4")),
+                    (TEXT["edit_configs"], edit_configs),
                     (TEXT["toggle_breakpoint"], lambda e: editor.toggle_breakpoint()),
                     (TEXT["clear_breakpoints"], lambda e: editor.clear_breakpoints()),
                 ],

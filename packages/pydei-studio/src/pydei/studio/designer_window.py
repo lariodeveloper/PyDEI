@@ -5,9 +5,10 @@ import flet as ft
 from pydei.designer import OperationError
 
 from .assets import LOGO_ICO
-from .design_area import build_design_area, build_palette
+from .design_area import build_design_area
 from .dialogs import show_message
 from .inspector import build_inspector
+from .palette import Palette
 from .strings import TEXT
 from .theme import apply_theme
 from .tree import build_tree
@@ -66,12 +67,13 @@ async def main(page: ft.Page, studio: Studio) -> None:
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )
 
+    palette = Palette(state)
     page.add(
         ft.Row(
             [
                 ft.Column(
                     [
-                        panel(TEXT["palette"], build_palette(state), expand=True),
+                        panel(TEXT["palette"], palette.control, expand=True),
                         ft.Divider(height=1),
                         panel(TEXT["tree"], build_tree(state), expand=True),
                     ],
@@ -106,6 +108,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
     def on_keyboard(e: ft.KeyboardEvent) -> None:
         if e.ctrl and e.key.upper() == "S":
             studio.save()
+        elif e.key == "Escape":
+            palette.clear_search()
         elif e.key == "Delete":
             try:
                 state.delete_selected()

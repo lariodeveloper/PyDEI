@@ -420,6 +420,10 @@ require(['vs/editor/editor.main'], function () {
     else if (m.type === 'request') {
       let result = null;
       if (m.op === 'get_text' && docs[m.uri]) result = docs[m.uri].model.getValue(LF);
+      else if (m.op === 'position' && current) {
+        const at = ed.getPosition();
+        result = { uri: current, line: at.lineNumber, column: at.column };
+      }
       post({ type: 'reply', id: m.id, result });
     }
   });

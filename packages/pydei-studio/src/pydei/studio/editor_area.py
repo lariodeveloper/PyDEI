@@ -73,7 +73,7 @@ class EditorArea:
             shortcuts=[
                 *("ctrl+s", "ctrl+w", "ctrl+shift+f", "alt+left"),
                 *("f5", "ctrl+f5", "shift+f5", "ctrl+shift+f5"),
-                *("f6", "f9", "f10", "f11", "shift+f11"),
+                *("f4", "f6", "f9", "f10", "f11", "shift+f11"),
             ],
             on_change=self._on_change,
             on_edit=self._on_edit,
@@ -242,6 +242,16 @@ class EditorArea:
         origin, to = data["from"], data["to"]
         if await self._go(uri_path(to["uri"]), to["line"], to["column"], to["length"]):
             self._back.append((uri_path(origin["uri"]), origin["line"], origin["column"]))
+
+    async def go_to(self, path: Path, line: int) -> None:
+        """Show a line of a file; go_back() returns to where the cursor was."""
+        origin = await self.editor.get_position() if self.tabs.active is not None else None
+        if await self._go(path, line, 1) and origin is not None:
+            self._back.append((uri_path(origin["uri"]), origin["line"], origin["column"]))
+
+    def users_code(self, path: Path) -> bool:
+        """The project's own code: not a library, nor generated from a form."""
+        return not self._library(path) and not _generated(path)
 
     async def _go(self, path: Path, line: int, column: int, length: int = 0) -> bool:
         await self.open(path)

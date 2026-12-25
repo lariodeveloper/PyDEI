@@ -149,5 +149,9 @@ class CodeEditor(ft.LayoutControl):
     async def get_text(self, uri: str) -> str:
         return await self._request("get_text", uri=uri)
 
+    async def get_position(self) -> dict | None:
+        """Where the cursor is: {"uri", "line", "column"} from 1; None with no document."""
+        return await self._request("position")
+
     async def focus(self) -> None:
         await self._invoke_method("focus")

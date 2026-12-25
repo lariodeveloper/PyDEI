@@ -65,6 +65,8 @@ uv python install 3.13
 
 The Console shows what the app prints. Errors are in red. It keeps the last 5,000 lines, and the button on the right clears it.
 
+When an error shows a traceback, each file and line in it is underlined: click one to open the file there. Press ++f4++, or use **Run > Go to Last Error**, to go straight to the line of your code where the last error happened. ++alt+left++ goes back.
+
 Drag the top edge of the panel to change its height, or click the arrow to collapse it.
 
 !!! tip

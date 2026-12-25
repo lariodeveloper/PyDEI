@@ -5,7 +5,7 @@ import asyncio
 import queue
 import time
 import traceback
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from pathlib import Path
 
 import flet as ft
@@ -13,6 +13,7 @@ import flet as ft
 from .problems import ERROR, Problem
 from .strings import TEXT
 from .theme import CODE_FONT
+from .tracebacks import split_links
 
 CONSOLE, _PROBLEMS, DEBUG = range(3)  # the tabs
 _HEIGHT = 200  # until the user drags the border
@@ -73,6 +74,8 @@ class BottomPanel:
             ],
             spacing=0,
         )
+        # a click on a file and line of a traceback
+        self.on_link: Callable[[Path, int], Awaitable[None]] | None = None
         self.limit: Callable[[], float] = lambda: 600  # the tallest it may get
         self.on_resized: Callable[[float], Awaitable[None]] | None = None
         self._height: float = _HEIGHT
@@ -206,6 +209,30 @@ class BottomPanel:
         self._console.controls.clear()
         self._console.update()
 
+    def lines_from_last(self) -> Iterator[str]:
+        for _, lines in reversed(self._blocks):
+            yield from reversed(lines)
+
+    def _fill(self, control: ft.Text, text: str) -> None:
+        """Put the text in a block, with its tracebacks' places as links."""
+        parts = split_links(text)
+        if len(parts) == 1 and parts[0][1] is None:
+            control.value, control.spans = text, []
+            return
+
+        def span(piece: str, link: tuple[Path, int] | None) -> ft.TextSpan:
+            if link is None:
+                return ft.TextSpan(piece)
+
+            async def go(e: ft.Event | None) -> None:
+                if self.on_link is not None:
+                    await self.on_link(*link)
+
+            style = ft.TextStyle(decoration=ft.TextDecoration.UNDERLINE)
+            return ft.TextSpan(piece, style=style, on_click=go)
+
+        control.value, control.spans = "", [span(*part) for part in parts]
+
     def _drain(self) -> tuple[bool, bool]:
         """Move queued lines to the console; returns (lines added, exit seen)."""
         fresh: list[tuple[str, str]] = []
@@ -239,7 +266,7 @@ class BottomPanel:
                 changed.add(len(blocks) - 1)
         for back in changed:
             if back < len(blocks):
-                controls[-1 - back].value = "\n".join(blocks[-1 - back][1])
+                self._fill(controls[-1 - back], "\n".join(blocks[-1 - back][1]))
         return bool(fresh), exited
 
     async def flush_loop(self) -> None:

@@ -43,6 +43,7 @@ from .search_panel import SearchPanel
 from .state import StudioState
 from .strings import TEXT
 from .theme import MODES, apply_theme, is_dark, mode_from_saved
+from .tracebacks import last_link
 from .window import Studio
 
 
@@ -508,6 +509,20 @@ async def main(page: ft.Page, studio: Studio) -> None:
             line, column = problem.line + 1, problem.column + 1
             await editor.editor.reveal(uri, line, column, reveal_length(problem))
 
+    async def open_link(path: Path, line: int) -> None:
+        await editor.go_to(project.root / path, line)  # an app may print a relative path
+
+    async def go_to_last_error() -> None:
+        link = last_link(
+            bottom.lines_from_last(), lambda path: editor.users_code(project.root / path)
+        )
+        if link is None:
+            show_message(page, TEXT["no_error"])
+        else:
+            await open_link(*link)
+
+    bottom.on_link = open_link
+
     editor.on_problems = lambda: bottom.show_problems(
         editor.problems.all(), project.root, open_problem
     )
@@ -548,6 +563,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
     editor.commands = {
         "f5": debug_or_continue,
         "ctrl+f5": shortcut(run_button),
+        "f4": go_to_last_error,
         "f6": shortcut(debug.pause_button),
         "f10": shortcut(step_over),
         "f11": shortcut(step_into),
@@ -640,6 +656,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
                     (TEXT["step_over_item"], command("f10")),
                     (TEXT["step_into_item"], command("f11")),
                     (TEXT["step_out_item"], command("shift+f11")),
+                    (TEXT["last_error"], command("f4")),
                     (TEXT["toggle_breakpoint"], lambda e: editor.toggle_breakpoint()),
                     (TEXT["clear_breakpoints"], lambda e: editor.clear_breakpoints()),
                 ],
@@ -742,7 +759,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
             await editor.save()
         elif e.ctrl and e.key.upper() == "W" and editor.tabs.active is not None:
             await editor.close(editor.tabs.active)
-        elif e.key in ("F5", "F6", "F10", "F11") and not e.alt:
+        elif e.key in ("F4", "F5", "F6", "F10", "F11") and not e.alt:
             name = "+".join([*["ctrl"] * e.ctrl, *["shift"] * e.shift, e.key.lower()])
             if name in editor.commands:
                 await editor.commands[name]()

@@ -103,6 +103,8 @@ TEXT: dict[str, str] = {
     "paused_at": "Paused at {name}:{line}",
     "paused_unknown": "Paused",
     "code_changed": "Code changed: restart to apply",
+    "last_error": "Go to Last Error (F4)",
+    "no_error": "The Console has no error in your code",
     "toggle_breakpoint": "Toggle Breakpoint (F9)",
     "clear_breakpoints": "Remove All Breakpoints",
     "breakpoint_added": "Breakpoint added on line {line}",

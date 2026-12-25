@@ -24,6 +24,7 @@ class FakeEditor:
         self.breaks: dict[str, list[int] | None] = {}
         self.toggles = 0
         self.announced: list[str] = []
+        self.position = None
 
     async def open_document(self, uri, text, language, read_only=False):
         self.docs[uri] = text
@@ -53,6 +54,9 @@ class FakeEditor:
 
     async def toggle_breakpoint(self):
         self.toggles += 1
+
+    async def get_position(self):
+        return self.position
 
     async def announce(self, text):
         self.announced.append(text)
@@ -783,6 +787,34 @@ def test_edits_to_the_projects_python_are_told(tmp_path):
         assert edited == [code]
 
     asyncio.run(flow())
+
+
+def test_go_to_and_back(tmp_path):
+    a, b = _write(tmp_path / "a.py", "x\n"), _write(tmp_path / "b.py", "y\n")
+
+    async def flow():
+        area, _ = _area()
+        await area.go_to(a, 1)  # nothing open to come back to
+        assert not area._back
+        area.editor.position = {"uri": a.as_uri(), "line": 7, "column": 2}
+        await area.go_to(b, 4)
+        assert area.editor.revealed[-1] == (b.as_uri(), 4, 1, 0)
+        await area.go_to(tmp_path / "gone.py", 4)
+        assert len(area._back) == 1
+        await area.go_back()
+        assert area.editor.revealed[-1] == (a.as_uri(), 7, 2, 0)
+
+    asyncio.run(flow())
+
+
+def test_users_code(tmp_path):
+    area, _ = _area()
+    area.root = tmp_path
+    form = [_write(tmp_path / f"f{end}", "") for end in (".pydeiform", "_ui.py", ".py")]
+    assert area.users_code(form[2])
+    assert not area.users_code(form[1])  # generated
+    assert not area.users_code(tmp_path / ".venv" / "lib.py")
+    assert not area.users_code(tmp_path.parent / "other.py")
 
 
 def test_hover_always_answers(tmp_path):

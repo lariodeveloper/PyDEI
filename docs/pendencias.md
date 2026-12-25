@@ -234,7 +234,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 | Pendência | Detalhe | Quando |
 |---|---|---|
 | Copiar o console inteiro | A seleção (`SelectionArea`) só alcança as linhas já desenhadas, porque a lista é montada sob demanda. Falta um botão "Copy all". | 0.4 |
-| Clicar num traceback não abre o arquivo | O editor já abre um arquivo numa linha (`CodeEditor.reveal`); falta reconhecer os caminhos no console. | 0.3, com o depurador |
 | Teste de tempo de abertura fora do CI | `test_startup_time.py` (RNF-006) é pulado no CI e quando `examples/hello/.venv` não existe. Medido em 1,97 s na máquina de desenvolvimento. | Com testes de interface no CI |
 | Restart demora quando o app trava a saída | Se o app não fecha os pipes em 2 s depois do Stop, as linhas atrasadas da execução antiga são descartadas. | Sem prazo |
 | Saída atrasada depois do separador | Se o `join` de 2 s estourar, linhas da execução antiga podem aparecer depois do separador da nova, porque o contador de execução só muda no `start()`. | Sem prazo |

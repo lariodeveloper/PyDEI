@@ -30,7 +30,7 @@ Os passos da release estão na tarefa 12.
 | 4 | Depurar: pausar, continuar e passo a passo | RF-018, §10.3 | 2, 3 | Concluída |
 | 5 | Call stack e variáveis | RF-018 | 4 | Concluída |
 | 6 | Parada em exceções | RF-018, §10.3 | 4 | Concluída |
-| 7 | Traceback clicável no console | RF-017 | — | Pendente |
+| 7 | Traceback clicável no console | RF-017 | — | Concluída |
 | 8 | Fechamento gracioso e erros de layout | RF-017 | — | Pendente |
 | 9 | Configurações de execução | §13.1, RF-017 | 4 | Pendente |
 | 10 | Pendências da 0.2 marcadas para a 0.3 | `docs/pendencias.md` | — | Pendente |

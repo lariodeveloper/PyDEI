@@ -15,6 +15,7 @@ from pydei.core import (
     get_spec,
     is_valid_method_name,
     is_valid_name,
+    spacing_sides,
 )
 
 from .names import next_component_name
@@ -120,6 +121,17 @@ def prop_text(value: object) -> str:
     if isinstance(value, dict):
         return ", ".join(f"{side} {size}" for side, size in value.items())
     return str(value)
+
+
+def set_side(value: int | dict[str, int] | None, side: str, text: str) -> int | dict[str, int]:
+    """The spacing `value` with a new size for one side, in its shortest form."""
+    text = text.strip() or "0"
+    if not text.isdecimal():
+        raise OperationError(f"{side}: use a whole number")
+    sides = dict(zip(SIDES, spacing_sides(value or 0), strict=True)) | {side: int(text)}
+    if len(set(sides.values())) == 1:
+        return sides[side]
+    return {name: size for name, size in sides.items() if size}
 
 
 def set_prop(doc: FormDocument, node_id: str, name: str, value: object) -> None:

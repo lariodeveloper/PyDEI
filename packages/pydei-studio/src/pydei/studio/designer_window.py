@@ -68,6 +68,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
     )
 
     palette = Palette(state)
+    inspector = Inspector(state, studio.open_event_method)
     page.add(
         ft.Row(
             [
@@ -83,9 +84,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
                 ft.VerticalDivider(width=1),
                 panel(TEXT["design_area"], design, expand=True),
                 ft.VerticalDivider(width=1),
-                panel(
-                    TEXT["inspector"], Inspector(state, studio.open_event_method).control, width=300
-                ),
+                panel(TEXT["inspector"], inspector.control, width=300),
             ],
             expand=True,
             vertical_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -110,6 +109,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
             studio.save()
         elif e.key == "Escape":
             palette.clear_search()
+            inspector.clear_search()
         elif e.key == "Delete":
             try:
                 state.delete_selected()

@@ -11,6 +11,7 @@ from pydei.designer.ops import (
     rename_component,
     set_event,
     set_prop,
+    set_side,
 )
 
 
@@ -149,6 +150,26 @@ def test_empty_text_is_automatic(make_doc):
         set_prop(doc, col.id, name, " ")
         assert name not in col.props
     assert prop_text(None) == ""
+
+
+@pytest.mark.parametrize(
+    "value,side,text,expected",
+    [
+        (0, "left", "8", {"left": 8}),
+        (None, "top", " 4 ", {"top": 4}),
+        (8, "top", "4", {"left": 8, "top": 4, "right": 8, "bottom": 8}),
+        ({"left": 8, "top": 8, "right": 8}, "bottom", "8", 8),
+        ({"left": 8}, "left", "", 0),
+    ],
+)
+def test_set_side(value, side, text, expected):
+    assert set_side(value, side, text) == expected
+
+
+@pytest.mark.parametrize("text", ["x", "-1", "1.5"])
+def test_set_side_rejects_invalid(text):
+    with pytest.raises(OperationError, match="left: "):
+        set_side(0, "left", text)
 
 
 def test_set_prop_converts_float_text(make_doc, monkeypatch):

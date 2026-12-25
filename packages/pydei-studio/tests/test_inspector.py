@@ -1,6 +1,7 @@
 """Object Inspector (spec 2026-12-24-inspector-redesign)."""
 
 import asyncio
+from types import SimpleNamespace
 
 import flet as ft
 import pytest
@@ -48,7 +49,10 @@ def test_nothing_selected(inspector):
 def test_one_editor_per_type(state, inspector):
     add(state, "Label")
     kinds = {name: type(editor) for name, editor in inspector.editors.items()}
-    assert set(kinds) == {"name", *(p.name for p in get_spec("Label").props)}
+    assert {k for k in kinds if "." not in k} == {
+        "name",
+        *(p.name for p in get_spec("Label").props),
+    }
     assert kinds["value"] is kinds["size"] is kinds["bgcolor"] is kinds["margin"] is ft.TextField
     assert kinds["bold"] is ft.Switch
     assert kinds["text_align"] is ft.Dropdown
@@ -210,3 +214,105 @@ def test_event_opens_its_method(state):
     state.apply(ops.set_event, button.id, "on_click", "go")
     asyncio.run(inspector.event_buttons["on_click"].on_click(None))
     assert opened == [(button.id, "on_click", "go", False)]
+
+
+def search(inspector, text):
+    inspector.search.value = text
+    inspector.search.on_change(None)
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("max", {"max_width", "max_height", "max_lines"}),
+        ("max W", {"max_width"}),
+        ("accessib", {"semantics_label"}),
+        ("nothing", set()),
+    ],
+)
+def test_search_properties(state, inspector, text, found):
+    add(state, "Label")
+    inspector.toggle("Layout")  # a collapsed group is searched too
+    search(inspector, text)
+    assert set(inspector.editors) == found
+
+
+def test_search_stays_with_another_component(state, inspector):
+    add(state, "Label")
+    search(inspector, "width")
+    add(state, "Button")
+    assert set(inspector.editors) == {"width", "min_width", "max_width"}
+    inspector.search.on_focus(None)
+    assert state.typing
+    inspector.clear_search()
+    assert "name" in inspector.editors
+
+
+def picked(monkeypatch, name, *answers):
+    """Make a dialog give these answers. Before the editors are built. Returns what it showed."""
+    asked, answers = [], list(answers)
+
+    async def pick(page, current):
+        asked.append(current)
+        return answers.pop(0)
+
+    monkeypatch.setattr(f"pydei.studio.inspector.{name}", pick)
+    return asked
+
+
+def press(button):
+    asyncio.run(button.on_click(SimpleNamespace(page=None)))
+
+
+def test_color_picker(state, inspector, monkeypatch):
+    asked = picked(monkeypatch, "pick_color", "primary", None, "")
+    label = add(state, "Label")
+    press(inspector.pickers["bgcolor"])
+    assert label.props["bgcolor"] == "primary"
+    assert inspector.editors["bgcolor"].value == "primary"
+    press(inspector.pickers["bgcolor"])  # cancelled
+    assert label.props["bgcolor"] == "primary"
+    press(inspector.pickers["bgcolor"])  # automatic
+    assert "bgcolor" not in label.props and not state.typing
+    assert asked == [None, "primary", "primary"]
+
+
+def test_font_picker(state, inspector, monkeypatch):
+    picked(monkeypatch, "pick_font", "Consolas")
+    label = add(state, "Label")
+    press(inspector.pickers["font_family"])
+    assert label.props["font_family"] == "Consolas"
+
+
+def test_form_closed_while_a_picker_is_open(state, inspector, monkeypatch):
+    async def pick(page, current):
+        assert state.typing  # Delete must not reach the form
+        ops.remove_component(state.doc, label.id)
+        return "primary"
+
+    monkeypatch.setattr("pydei.studio.inspector.pick_color", pick)
+    label = add(state, "Label")
+    press(inspector.pickers["bgcolor"])
+    assert "bgcolor" not in label.props
+
+
+def test_each_side(state, inspector):
+    label = add(state, "Label")
+    write(inspector.editors["margin.left"], "8")
+    assert label.props["margin"] == {"left": 8}
+    assert inspector.editors["margin"].value == "left 8"
+    write(inspector.editors["margin.top"], "x")
+    assert "top" in inspector.editors["margin.top"].error
+    write(inspector.editors["margin"], "3")
+    assert inspector.editors["margin.right"].value == "3"
+
+
+def test_open_sides_stay_open(state, inspector):
+    add(state, "Label")
+    inspector.pickers["margin"].on_click(None)
+    assert inspector._open_sides == {"margin"}
+    add(state, "Button")
+    assert inspector.editors["padding.left"].value == ""  # automatic
+    assert inspector._open_sides == {"margin"}
+    inspector.pickers["margin"].on_click(None)
+    assert inspector._open_sides == set()

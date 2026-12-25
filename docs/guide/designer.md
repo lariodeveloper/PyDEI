@@ -29,11 +29,13 @@ Turn on `expand` to make a component fill the free space of its container. It ne
 
 The **Properties** tab groups the properties of the selected component. A property in **bold** has been changed, and the button next to it restores the default. The **Events** tab is described in [Events](events.md).
 
-Property names are the same ones you use in the code.
+Property names are the same ones you use in the code. To find one, type part of its name in **Search properties**, such as `max`; ++esc++ clears it. The search stays while you select other components, which helps to set the same property in several of them.
 
 In the Inspector, a property that reads *auto* has no value: the component decides. Clear the field to go back to *auto*.
 
 ### Colors
+
+Click the square next to a color to choose it from a list, or type it.
 
 A color is `#RRGGBB`, such as `#253142`, or a theme color. A theme color changes with the light and the dark theme of Windows, so the text stays readable in both. Pair each background with its `on_` color, such as `primary` and `on_primary`.
 
@@ -41,12 +43,16 @@ Theme colors: `primary`, `on_primary`, `primary_container`, `on_primary_containe
 
 ### Spacing
 
-`margin` and `padding` are one number for the four sides, or only the sides you want. In the Inspector, type `8` or `left 8, top 4`. In the code:
+`margin` and `padding` are one number for the four sides, or only the sides you want. In the Inspector, type `8` or `left 8, top 4`, or click the button next to the field to set each side. In the code:
 
 ```python
 self.title_label.margin = 8
 self.title_label.margin = {"left": 8, "top": 4}
 ```
+
+### Fonts
+
+The button next to `font_family` lists the fonts installed in your Windows. A computer without the font shows the app with the default one, so prefer fonts that come with Windows, such as Segoe UI, Arial or Consolas.
 
 ## Components
 

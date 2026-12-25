@@ -1,5 +1,7 @@
 """Component library of the designer (spec 2026-12-24-component-library): cards to drag."""
 
+from collections.abc import Callable
+
 import flet as ft
 
 from pydei.core import REGISTRY
@@ -72,6 +74,37 @@ def section_header(title: str, opened: bool, on_click) -> ft.Control:
     )
 
 
+class SearchBox:
+    """A search field that Esc clears, and where Delete edits the text, not the form."""
+
+    def __init__(self, state: StudioState, hint: str, on_change: Callable[[], None]) -> None:
+        self._state = state
+        self._on_change = on_change
+        self._focused = False
+        self.field = ft.TextField(
+            hint_text=hint,
+            prefix_icon=ft.Icons.SEARCH,
+            dense=True,
+            text_size=13,
+            on_change=lambda e: on_change(),
+            on_focus=lambda e: self._focus(True),
+            on_blur=lambda e: self._focus(False),
+        )
+
+    @property
+    def text(self) -> str:
+        return (self.field.value or "").strip().lower()
+
+    def _focus(self, focused: bool) -> None:
+        self._focused = self._state.typing = focused
+
+    def clear(self) -> None:
+        """Esc: only while the field has the focus."""
+        if self._focused:
+            self.field.value = ""
+            self._on_change()
+
+
 class Palette:
     """One draggable card per registered component, grouped by category."""
 
@@ -79,35 +112,21 @@ class Palette:
         self.state = state
         self.shown: list[str] = []  # the component types on screen, in order
         self._collapsed: set[str] = set()
-        self._searching = False  # the search field has the focus
-        self.search = ft.TextField(
-            hint_text=TEXT["search_components"],
-            prefix_icon=ft.Icons.SEARCH,
-            dense=True,
-            text_size=13,
-            on_change=lambda e: self._refresh(),
-            on_focus=lambda e: self._focused(True),
-            on_blur=lambda e: self._focused(False),
-        )
+        self._box = SearchBox(state, TEXT["search_components"], self._refresh)
+        self.search = self._box.field
         self._list = ft.ListView(expand=True, spacing=_GAP)
         self.control = ft.Column([self.search, self._list], expand=True, spacing=_GAP)
         self._refresh()
 
-    def _focused(self, focused: bool) -> None:
-        self._searching = self.state.typing = focused  # Delete edits the text, not the form
-
     def clear_search(self) -> None:
-        """Esc: only while the search field has the focus."""
-        if self._searching:
-            self.search.value = ""
-            self._refresh()
+        self._box.clear()
 
     def toggle(self, category: str) -> None:
         self._collapsed ^= {category}
         self._refresh()
 
     def _refresh(self) -> None:
-        text = (self.search.value or "").strip().lower()
+        text = self._box.text
         categories: dict[str, list[str]] = {}
         for spec in REGISTRY.values():
             if spec.type != "Form" and (text in spec.type.lower() or text in spec.category.lower()):

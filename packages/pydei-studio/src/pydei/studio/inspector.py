@@ -193,6 +193,7 @@ class Inspector:
             dense=True,
             text_size=13,
             content_padding=ft.Padding.symmetric(horizontal=8, vertical=8),
+            error_max_lines=3,
         )
         shown: str | None = None  # the form's value the field was given
 
@@ -268,13 +269,18 @@ class Inspector:
             self._syncs.append(lambda: setattr(editor, "value", current()))
             line = ft.Row([editor])
         else:
-            editor = line = self._text(node_id, lambda: str(current()), apply)
+            editor = line = self._text(node_id, lambda: ops.prop_text(current()), apply)
+            editor.hint_text = TEXT["automatic"] if prop.default is None else None
         if prop.type in (int, float):
+
+            def step(amount: int) -> None:
+                value = current()
+                if value is not None or amount > 0:  # there is nothing below automatic
+                    apply(max(prop.minimum or 0, (value or 0) + amount))
+
             less, more = self.steps[prop.name] = (
-                _small_button(
-                    ft.Icons.REMOVE, TEXT["decrease"], lambda e: apply(max(0, current() - 1))
-                ),
-                _small_button(ft.Icons.ADD, TEXT["increase"], lambda e: apply(current() + 1)),
+                _small_button(ft.Icons.REMOVE, TEXT["decrease"], lambda e: step(-1)),
+                _small_button(ft.Icons.ADD, TEXT["increase"], lambda e: step(1)),
             )
             editor.expand = True
             line = ft.Row([editor, less, more], spacing=0)

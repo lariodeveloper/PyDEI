@@ -6,6 +6,7 @@ from pydei.designer.ops import (
     find_node,
     find_parent,
     move_component,
+    prop_text,
     remove_component,
     rename_component,
     set_event,
@@ -122,6 +123,34 @@ def test_set_prop_default_removes_key(make_doc):
     assert col.props["alignment"] == "center"
 
 
+@pytest.mark.parametrize(
+    "name,text,value,shown",
+    [
+        ("width", " 120 ", 120, "120"),
+        ("bgcolor", " primary ", "primary", "primary"),
+        ("margin", "8", 8, "8"),
+        ("margin", "left 8, top 4", {"left": 8, "top": 4}, "left 8, top 4"),
+        ("margin", "Left: 8; bottom=2", {"left": 8, "bottom": 2}, "left 8, bottom 2"),
+    ],
+)
+def test_set_prop_reads_the_new_types(make_doc, name, text, value, shown):
+    doc = make_doc([])
+    col = doc.form.children[0]
+    set_prop(doc, col.id, name, text)
+    assert col.props[name] == value
+    assert prop_text(value) == shown
+
+
+def test_empty_text_is_automatic(make_doc):
+    doc = make_doc([])
+    col = doc.form.children[0]
+    for name, value in (("width", 10), ("bgcolor", "primary")):
+        set_prop(doc, col.id, name, value)
+        set_prop(doc, col.id, name, " ")
+        assert name not in col.props
+    assert prop_text(None) == ""
+
+
 def test_set_prop_converts_float_text(make_doc, monkeypatch):
     from dataclasses import replace
 
@@ -140,7 +169,19 @@ def test_set_prop_converts_float_text(make_doc, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "name,value", [("spacing", "abc"), ("spacing", True), ("alignment", "middle"), ("nope", 1)]
+    "name,value",
+    [
+        ("spacing", "abc"),
+        ("spacing", True),
+        ("alignment", "middle"),
+        ("nope", 1),
+        ("spacing", ""),
+        ("width", "-1"),
+        ("bgcolor", "red"),
+        ("margin", ""),
+        ("margin", "middle 8"),
+        ("margin", "8 8"),
+    ],
 )
 def test_set_prop_rejects_invalid(make_doc, name, value):
     doc = make_doc([])

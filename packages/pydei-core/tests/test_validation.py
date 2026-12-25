@@ -101,6 +101,47 @@ def test_float_accepts_int():
     assert check_value(ratio, False)
 
 
+def test_automatic():
+    assert check_value(get_spec("Label").prop("width"), None) is None
+    assert check_value(get_spec("Label").prop("size"), None)
+
+
+@pytest.mark.parametrize("value", ["#253142", "#AbCdEf", "primary", "on_surface", None])
+def test_color(value):
+    assert check_value(get_spec("Label").prop("bgcolor"), value) is None
+
+
+@pytest.mark.parametrize("value", ["red", "#fff", "#25314g", "#253142\n", ""])
+def test_unknown_color(value):
+    assert "is not a color" in check_value(get_spec("Label").prop("bgcolor"), value)
+
+
+def test_color_of_the_wrong_type():
+    assert check_value(get_spec("Label").prop("bgcolor"), 3) == "expected a color, got int"
+
+
+@pytest.mark.parametrize("value", [0, 8, {}, {"left": 8, "top": 0}])
+def test_spacing(value):
+    assert check_value(get_spec("Label").prop("margin"), value) is None
+
+
+@pytest.mark.parametrize("value", [-1, True, None, "8", {"middle": 1}, {"left": -1}, {"left": "1"}])
+def test_invalid_spacing(value):
+    assert check_value(get_spec("Label").prop("margin"), value)
+
+
+def test_spacing_sides():
+    from pydei.core import spacing_sides
+
+    assert spacing_sides(8) == (8, 8, 8, 8)
+    assert spacing_sides({"bottom": 4, "left": 1}) == (1, 0, 0, 4)
+
+
+def test_minimum():
+    assert check_value(get_spec("Label").prop("width"), -1) == "must be 0 or more"
+    assert check_value(get_spec("TextField").prop("max_length"), 0) == "must be 1 or more"
+
+
 def test_choice_out_of_range():
     d = doc_with()
     d.form.children[0].props["alignment"] = "middle"
@@ -132,7 +173,7 @@ def test_invalid_handler_name():
 def test_unknown_type_prop_event_are_warnings():
     d = doc_with(
         node("Slider", "slider1", props={"x": 1}),
-        node("Button", "button1", props={"color": "red"}, events={"on_hover": "h"}),
+        node("Button", "button1", props={"shade": "red"}, events={"on_hover": "h"}),
     )
     assert errors(d) == []
     assert len([i for i in validate(d) if i.severity == "warning"]) == 3

@@ -4,7 +4,7 @@ import flet as ft
 
 from pydei.core import Node, get_spec
 from pydei.designer import OperationError, default_handler_name, ops
-from pydei.runtime.renderer import build_control
+from pydei.runtime.renderer import build_control, flet_color
 
 from .clicks import DoubleClick
 from .dialogs import show_message
@@ -28,17 +28,18 @@ def feedback(text: str) -> ft.Control:
 def _take_no_focus(control: ft.Control) -> None:
     """Keep the keyboard focus out of the canvas: each change redraws it, and Tab in the Inspector
     would land on a control about to be destroyed."""
+    if isinstance(control, ft.TextField | ft.Button):
+        control.autofocus = False
     if isinstance(control, ft.TextField):
         control.can_request_focus = False
     elif isinstance(control, ft.Button) and not control.disabled:
         # Flet cannot exclude a Button from the focus; a disabled one is, so draw it as enabled.
         disabled = ft.ControlState.DISABLED
         control.disabled = True
-        control.style = ft.ButtonStyle(
-            color={disabled: ft.Colors.PRIMARY},
-            bgcolor={disabled: ft.Colors.SURFACE_CONTAINER_LOW},
-            elevation={disabled: 1},
-        )
+        control.style = control.style or ft.ButtonStyle()
+        control.style.color = {disabled: control.color or ft.Colors.PRIMARY}
+        control.style.bgcolor = {disabled: control.bgcolor or ft.Colors.SURFACE_CONTAINER_LOW}
+        control.style.elevation = {disabled: 1}
 
 
 def build_design_area(state: StudioState, on_event_method) -> ft.Control:
@@ -98,12 +99,20 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
             on_accept=on_accept,
         )
 
-    def render(node: Node, width: bool = True, height: bool = True, fill: bool = True):
+    def render(
+        node: Node,
+        width: bool = True,
+        height: bool = True,
+        fill: bool = True,
+        disabled: bool = False,
+    ) -> ft.Control:
         """`width` and `height`: whether the node has a limited size to share among its children;
         `fill`: whether its container can give it the free space. Where Flutter has no limit,
-        `expand` would turn the area into a grey box, so the node keeps its natural size."""
+        `expand` would turn the area into a grey box, so the node keeps its natural size.
+        `disabled`: one of its containers is."""
         spec = get_spec(node.type)
         is_container = spec is not None and spec.is_container
+        disabled = disabled or bool(node.props.get("disabled", False))
         children: list[ft.Control] = []
         if is_container:
             horizontal = node.type == "Row"
@@ -115,11 +124,19 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
                 filled = can_fill and bool(child.props.get("expand", False))
                 along = filled or bool(wrap)
                 w, h = (along, height) if horizontal else (width, filled)
-                children += [render(child, w, h, can_fill), slot(node, i, horizontal, False)]
-        control = build_control(node, children)
-        if not is_container:
+                children += [
+                    render(child, w, h, can_fill, disabled),
+                    slot(node, i, horizontal, False),
+                ]
+        control, box = build_control(node, children)
+        # Hidden or disabled in the app, but it must still be seen, selected and dragged here.
+        box.visible, box.tooltip = True, None
+        if is_container:
+            control.disabled = False
+        else:
+            control.disabled = disabled
             _take_no_focus(control)
-            control = ft.Container(content=control, ignore_interactions=True)
+            box = ft.Container(content=box, ignore_interactions=True)
         selected = node.id == state.selected_id
         if selected:
             border_color = _SELECTED
@@ -130,7 +147,8 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
         framed = ft.GestureDetector(
             on_tap=lambda e, node=node: on_click(node),
             content=ft.Container(
-                content=control,
+                content=box,
+                bgcolor=flet_color(node.props.get("bgcolor")) if node is state.doc.form else None,
                 border=ft.Border.all(2 if selected else 1, border_color),
                 padding=4 if is_container else 1,
             ),
@@ -145,7 +163,11 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
             content_feedback=feedback(node.name),
         )
         # A Draggable ignores `expand`. None, not False: Flet treats False as set in a Row(wrap).
-        return ft.Container(drag, expand=(fill and node.props.get("expand", False)) or None)
+        return ft.Container(
+            drag,
+            expand=(fill and node.props.get("expand", False)) or None,
+            opacity=1 if node.props.get("visible", True) else 0.4,
+        )
 
     def rebuild() -> None:
         host.controls = [render(state.doc.form)] if state.doc is not None else []

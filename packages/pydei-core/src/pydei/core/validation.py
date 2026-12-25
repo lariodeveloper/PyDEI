@@ -1,12 +1,13 @@
 """Validation of a form document (spec 4.4)."""
 
 import keyword
+import re
 import uuid
 from dataclasses import dataclass
 from typing import Literal
 
 from .model import SCHEMA_VERSION, FormDocument, Node
-from .registry import PropSpec, get_spec
+from .registry import COLOR_ROLES, SIDES, Color, PropSpec, Spacing, get_spec
 
 # Attributes and methods of pydei.runtime.Form that a component must not shadow.
 RESERVED_NAMES = frozenset({"components", "controls", "handler", "load_event", "page"})
@@ -33,18 +34,53 @@ def is_valid_method_name(name: str) -> bool:
     return name.isidentifier() and not keyword.iskeyword(name)
 
 
+def _is_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _check_spacing(value: object) -> str | None:
+    if not isinstance(value, int | dict) or isinstance(value, bool):
+        return f"expected a number or a dict of sides, got {type(value).__name__}"
+    for side in value if isinstance(value, dict) else ():
+        if side not in SIDES:
+            return f"{side!r} is not one of: {', '.join(SIDES)}"
+    sizes = value.values() if isinstance(value, dict) else [value]
+    if not all(_is_int(size) and size >= 0 for size in sizes):
+        return "each side must be a whole number, 0 or more"
+    return None
+
+
+def spacing_sides(value: int | dict[str, int]) -> tuple[int, int, int, int]:
+    """A spacing as left, top, right and bottom."""
+    if isinstance(value, int):
+        return (value,) * 4
+    return tuple(value.get(side, 0) for side in SIDES)
+
+
 def check_value(prop: PropSpec, value: object) -> str | None:
     """Return an error message if `value` does not fit `prop`, else None."""
+    if value is None and prop.default is None:
+        return None
+    if prop.type is Spacing:
+        return _check_spacing(value)
+    if prop.type is Color:
+        if not isinstance(value, str):
+            return f"expected a color, got {type(value).__name__}"
+        if value in COLOR_ROLES or re.fullmatch("#[0-9a-fA-F]{6}", value):
+            return None
+        return f"{value!r} is not a color: use #RRGGBB or a theme color such as primary"
     if prop.type is float:
         ok = isinstance(value, int | float) and not isinstance(value, bool)
     elif prop.type is int:
-        ok = isinstance(value, int) and not isinstance(value, bool)
+        ok = _is_int(value)
     else:
         ok = type(value) is prop.type
     if not ok:
         return f"expected {prop.type.__name__}, got {type(value).__name__}"
     if prop.choices and value not in prop.choices:
         return f"{value!r} is not one of: {', '.join(prop.choices)}"
+    if prop.minimum is not None and value < prop.minimum:
+        return f"must be {prop.minimum} or more"
     return None
 
 

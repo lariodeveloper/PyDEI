@@ -91,7 +91,7 @@ Os valores incluem a captura de tela usada para medir. Quase todos os 25 ms são
 4. O canvas troca as faixas de inserção por um indicador sobreposto (muda o item 7 da §13).
 5. Zoom e pan pelo `InteractiveViewer`, e marcações sobrepostas, com as alças dentro do componente.
 6. O tema do app no canvas é definido no `Container` do formulário.
-7. Um `Container` envolve o controle só quando há cor de fundo, *padding* ou raio.
+7. Um `Container` envolve o controle só quando há cor de fundo, *padding* ou raio. **Mudou na tarefa 2:** ele existe sempre, porque o código do usuário pode definir um fundo com o app aberto.
 
 ## O que muda nas tarefas
 

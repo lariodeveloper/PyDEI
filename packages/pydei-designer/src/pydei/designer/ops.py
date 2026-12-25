@@ -1,11 +1,16 @@
 """Operations on a form document (spec 6.1). They mutate `doc` or raise OperationError."""
 
+import re
 import uuid
 
 from pydei.core import (
+    SIDES,
+    Color,
     ComponentSpec,
     FormDocument,
     Node,
+    PropSpec,
+    Spacing,
     check_value,
     get_spec,
     is_valid_method_name,
@@ -88,16 +93,42 @@ def remove_component(doc: FormDocument, node_id: str) -> None:
     parent.children.pop(index)
 
 
+def _parse(prop: PropSpec, text: str) -> object:
+    """The value of a text typed in the Inspector. Empty is automatic, when there is one."""
+    text = text.strip()
+    if not text and prop.default is None:
+        return None
+    if prop.type is Color:
+        return text
+    if prop.type is Spacing:
+        side = rf"({'|'.join(SIDES)})\s*[:=]?\s*(\d+)"
+        if text.isdecimal():
+            return int(text)
+        if re.fullmatch(rf"{side}(\s*[,;]?\s*{side})*", text, re.I):
+            return {name.lower(): int(size) for name, size in re.findall(side, text, re.I)}
+        raise OperationError(f"{prop.name}: write a number, or sides such as: left 8, top 4")
+    try:
+        return prop.type(text)
+    except ValueError:
+        raise OperationError(f"{prop.name}: {text!r} is not a valid {prop.type.__name__}") from None
+
+
+def prop_text(value: object) -> str:
+    """A property value as `set_prop` reads it."""
+    if value is None:
+        return ""
+    if isinstance(value, dict):
+        return ", ".join(f"{side} {size}" for side, size in value.items())
+    return str(value)
+
+
 def set_prop(doc: FormDocument, node_id: str, name: str, value: object) -> None:
     node = _node(doc, node_id)
     prop = _spec(node).prop(name)
     if prop is None:
         raise OperationError(f"{node.type} has no property {name!r}")
-    if isinstance(value, str) and prop.type in (int, float):
-        try:
-            value = prop.type(value.strip())
-        except ValueError:
-            raise OperationError(f"{name}: {value!r} is not a valid {prop.type.__name__}") from None
+    if isinstance(value, str) and prop.type in (int, float, Color, Spacing):
+        value = _parse(prop, value)
     if message := check_value(prop, value):
         raise OperationError(f"{name}: {message}")
     if value == prop.default:

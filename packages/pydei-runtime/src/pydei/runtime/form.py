@@ -36,10 +36,10 @@ class Form:
         self.controls = [self._build(self._doc.form)]
 
     def _build(self, node: Node) -> ft.Control:
-        control = build_control(node, [self._build(child) for child in node.children])
+        control, box = build_control(node, [self._build(child) for child in node.children])
         if node is self._doc.form:
             return control
-        component = COMPONENT_CLASSES.get(node.type, Component)(node, control)
+        component = COMPONENT_CLASSES.get(node.type, Component)(node, control, box)
         setattr(self, node.name, component)
         self.components[node.name] = component
         for event, method_name in node.events.items():
@@ -47,7 +47,7 @@ class Form:
             method = self.handler(method_name) if attr else None
             if method is not None:
                 setattr(control, attr, self._flet_handler(method, event, component))
-        return control
+        return box
 
     def _flet_handler(self, method: Callable, event: str, component: Component) -> Callable:
         async def on_event(e: object) -> None:

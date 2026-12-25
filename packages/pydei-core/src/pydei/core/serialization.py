@@ -7,7 +7,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from .model import FormDocument, Node
-from .registry import get_spec
+from .registry import SIDES, Spacing, get_spec
 from .validation import Issue, validate
 
 
@@ -30,6 +30,15 @@ def _is_default(type_name: str, name: str, value: Any) -> bool:
     return prop is not None and type(value) is type(prop.default) and value == prop.default
 
 
+def _written(type_name: str, name: str, value: Any) -> Any:
+    """The value as it goes to the file: the sides of a spacing have a fixed order."""
+    spec = get_spec(type_name)
+    prop = spec.prop(name) if spec else None
+    if prop is not None and prop.type is Spacing and isinstance(value, dict):
+        return dict(sorted(value.items(), key=lambda side: SIDES.index(side[0])))
+    return value
+
+
 def _extras(model: Node | FormDocument) -> dict[str, Any]:
     extra = model.model_extra or {}
     return {k: extra[k] for k in sorted(extra)}
@@ -40,7 +49,11 @@ def _node(node: Node) -> dict[str, Any]:
         "id": node.id,
         "type": node.type,
         "name": node.name,
-        "props": {k: v for k, v in sorted(node.props.items()) if not _is_default(node.type, k, v)},
+        "props": {
+            k: _written(node.type, k, v)
+            for k, v in sorted(node.props.items())
+            if not _is_default(node.type, k, v)
+        },
         "events": {k: node.events[k] for k in sorted(node.events)},
         "children": [_node(c) for c in node.children],
         **_extras(node),

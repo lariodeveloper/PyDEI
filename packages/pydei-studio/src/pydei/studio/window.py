@@ -115,7 +115,8 @@ class Studio:
         self, node_id: str, event: str, method_name: str, is_async: bool
     ) -> None:
         """Add the event's method if missing and show it in the editor (main window in front)."""
-        if self.editor is None:  # the main window is still starting
+        if self.editor is None:
+            show_message(self.designer_page, TEXT["still_starting"])
             return
         async with self.event_lock:
             try:

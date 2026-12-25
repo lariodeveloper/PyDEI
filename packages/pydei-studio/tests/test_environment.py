@@ -139,3 +139,19 @@ def test_venv_version(tmp_path):
     assert venv_version(tmp_path) == "3.12"
     cfg.write_text("home = x\n", encoding="utf-8")
     assert venv_version(tmp_path) is None
+
+
+def test_sync_ignores_another_environment_of_the_machine(tmp_path, monkeypatch):
+    seen = {}
+
+    def popen(command, **options):
+        seen.update(options)
+        raise OSError("stop here")
+
+    monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", str(tmp_path / "other"))
+    monkeypatch.setenv("UV_CACHE_DIR", "kept")
+    monkeypatch.setattr(environment.subprocess, "Popen", popen)
+    with pytest.raises(SyncError):
+        run_sync(Project(tmp_path, "x", tmp_path / "f"))
+    assert "UV_PROJECT_ENVIRONMENT" not in seen["env"]
+    assert seen["env"]["UV_CACHE_DIR"] == "kept"

@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -76,9 +77,15 @@ def run_sync(
         # Checked first: a missing cwd also raises FileNotFoundError on Windows.
         raise SyncError(f"project folder not found: {project.root}")
     command = [uv, *sync_command(project)[1:]]
+    # it would make uv sync that folder instead of the project's .venv
+    env = {k: v for k, v in os.environ.items() if k != "UV_PROJECT_ENVIRONMENT"}
     try:
         process = subprocess.Popen(
-            command, cwd=project.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+            command,
+            cwd=project.root,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
         )
     except FileNotFoundError as exc:
         raise UvNotFoundError(uv) from exc

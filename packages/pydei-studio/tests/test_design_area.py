@@ -1,5 +1,7 @@
 """`expand` on the design canvas (spec 2026-12-24-inspector-redesign)."""
 
+import asyncio
+
 import flet as ft
 import pytest
 
@@ -92,3 +94,25 @@ def test_canvas_controls_take_no_focus(state):
     state.select(None)
     assert drawn(area, ft.Button).disabled
     assert drawn(area, ft.Button).style is None
+
+
+def test_click_selects_at_once_and_a_second_one_opens_the_event(state):
+    button = ops.add_component(state.doc, "Button", state.doc.form.children[0].id, 0)
+    opened = []
+
+    async def on_event_method(*args):
+        opened.append(args)
+
+    area = build_design_area(state, on_event_method)
+    state.select(None)
+
+    def click():
+        frame = frames(area, {})[button.id]  # each click redraws the canvas
+        detector = drawn(frame, ft.GestureDetector)
+        assert detector.on_double_tap is None  # it would delay on_tap
+        asyncio.run(detector.on_tap(None))
+
+    click()
+    assert state.selected_id == button.id and opened == []
+    click()
+    assert opened == [(button.id, "on_click", f"on_{button.name}_click", False)]

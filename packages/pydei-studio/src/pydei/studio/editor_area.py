@@ -22,6 +22,7 @@ from pydei.designer import (
 from pydei.editor import CodeEditor, language_for
 
 from .breakpoints import Breakpoints, body_line
+from .clicks import DoubleClick
 from .dialogs import choose, show_message
 from .problems import Problems, summary, uri_path
 from .strings import TEXT
@@ -52,6 +53,7 @@ class EditorArea:
         self.page = page
         self.on_find_in_files = on_find_in_files
         self.tabs = TabSet()
+        self._clicks = DoubleClick()  # on the tabs
         self._checking = False  # a disk check is asking something: don't start another
         self.lsp = None  # the LanguageServer once the project's environment is ready
         self.root: Path | None = None  # the project's folder: files outside it are libraries
@@ -131,8 +133,7 @@ class EditorArea:
                     right=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT),
                 ),
             ),
-            on_tap=lambda e: self.activate(tab),
-            on_double_tap=lambda e: self._pin(tab),
+            on_tap=lambda e: self._on_click(tab),
         )
 
     def _redraw(self) -> None:
@@ -143,6 +144,12 @@ class EditorArea:
         except RuntimeError:  # not on the page yet
             pass
         self.on_tabs()
+
+    async def _on_click(self, tab: Tab) -> None:
+        if self._clicks.again(tab.path):
+            self._pin(tab)
+        else:
+            await self.activate(tab)
 
     def _pin(self, tab: Tab) -> None:
         self.tabs.pin(tab.path)

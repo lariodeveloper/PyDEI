@@ -17,7 +17,6 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Pendência | Detalhe | Quando |
 |---|---|---|
 | App congelado se o Studio cair durante uma pausa | Sem o pedido `disconnect`, o app continua parado e precisa ser encerrado pelo Gerenciador de Tarefas. Fechar o Studio normalmente encerra o app. Resolver a queda exige código específico do Windows (por exemplo, um Job Object), e o caso é raro. | Sem versão definida |
-| Console e aba Debug sem letra de largura fixa | O `CODE_FONT` pede "Cascadia Code, Consolas", mas os textos do Flet saem com a letra comum: ele parece aceitar um nome só. Vem da 0.2. | 0.3 (tarefa 10) |
 | Hover avalia no nível escolhido da pilha | O mesmo nome em outra função mostra o valor do nível atual, e também aparece em comentários e textos. Como no VS Code. | Só se incomodar |
 | Pause com o app ocioso para no `run(...)` | Sem código do usuário rodando, o Pause espera algo acontecer na janela e para na única linha do usuário na pilha, o `run(MainWindow)` do `main.py`, e não no método do evento. Vem do debugpy. O guia explica e indica o breakpoint. | Só se incomodar |
 | Form alterado durante a depuração não avisa | O aviso "Code changed" cobre os arquivos abertos no editor. Salvar um form no designer muda o `_ui.py` sem avisar que é preciso reiniciar. | Quando incomodar |
@@ -124,11 +123,9 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Pendência | Detalhe | Quando |
 |---|---|---|
 | Tema de alto contraste | Só há Dark, Light e System; o alto contraste do Windows não é seguido. | 1.0 |
-| Cores do Monaco duplicadas | `index.html` repete as cores do `theme.py` sem teste que as amarre. | 0.3 |
 | Seleção na área de design usa o azul padrão do Material | `PRIMARY` é resolvido dentro do tema padrão do formulário, não no azul do Studio. Só cosmético. | Quando fizer falta |
 | Ponto dourado na barra de status | O ponto de "Running" sobre o azul tem contraste abaixo de 3:1; o texto ao lado carrega o significado. | Quando fizer falta |
 | Teste do pacote precisa do backend de build | `test_assets_are_packaged` roda `uv build`; sem o hatchling em cache, precisa de rede. | Quando fizer falta |
-| Run desabilitado não conferido na tela | O estilo do Run muda com o estado (dourado habilitado, cinza desabilitado), mas a preparação do ambiente terminou rápido demais para capturar. | 0.3 |
 
 ### Studio: designer e editor (tarefa 8)
 
@@ -136,9 +133,7 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 |---|---|---|
 | Renomear o método junto com o componente | Renomear um componente ou trocar o nome do handler não renomeia o método no `.py`; o form passa a apontar para o nome novo e o método antigo fica. | 0.4 |
 | Métodos órfãos | Não há como desvincular um evento pelo Inspector, e um método sem evento continua no `.py`. | 0.4 |
-| Atraso do clique simples | Com `on_double_tap` no mesmo `GestureDetector`, o Flutter espera o tempo do duplo clique antes de entregar o clique simples, então selecionar um componente ficou um pouco mais lento. | 0.3 |
 | Método inexistente no Inspector | O Inspector não avisa quando o evento aponta para um método que não existe no código. | 0.4 |
-| Duplo clique antes da janela principal ficar pronta | Não faz nada e não avisa. | 0.3 |
 
 ### Studio: busca (tarefa 7)
 
@@ -224,7 +219,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| `UV_PROJECT_ENVIRONMENT` definida na máquina | O `uv sync` do Studio herda a variável e sincroniza a pasta que ela indica, em vez do `.venv` do projeto. Basta retirá-la do ambiente em `run_sync`. Achado ao rodar os testes da tarefa 2 da 0.3. | 0.3 (tarefa 10) |
 | Projeto preso ao caminho do workspace | O `[tool.uv.sources]` aponta para o `pydei-runtime` do workspace do Studio (editável). O projeto só roda em máquinas com o workspace nesse caminho; o Studio corrige o caminho ao abrir. | Publicação no PyPI (0.5) |
 | Studio instalado fora do workspace não prepara ambientes | Sem o workspace, não há runtime para apontar; o Studio mostra `runtime_not_found` e desabilita o Run. | Publicação no PyPI (0.5) |
 | `[tool.pydei] python` vazio ou começando com `-` | `""` é ignorado sem aviso, e `-x` vira argumento do uv. O arquivo é do próprio usuário. | Sem prazo |

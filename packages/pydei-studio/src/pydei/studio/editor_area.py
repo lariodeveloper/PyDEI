@@ -57,11 +57,17 @@ class EditorArea:
         # where each go to definition left from: (path, line, column), 1-based
         self._back: deque[tuple[Path, int, int]] = deque(maxlen=100)
         self.problems = Problems()
+        self.on_tabs: Callable[[], None] = lambda: None  # the open, active or changed tabs changed
+        # what the main window does for a shortcut pressed in the editor, e.g. "f5"
+        self.commands: dict[str, Callable[[], Awaitable[None]]] = {}
         self.on_problems: Callable[[], None] = lambda: None  # the problem list changed
         self.editor = CodeEditor(
             expand=True,
             dark=is_dark(page),
-            shortcuts=["ctrl+s", "ctrl+w", "ctrl+shift+f", "alt+left"],
+            shortcuts=[
+                *("ctrl+s", "ctrl+w", "ctrl+shift+f", "alt+left"),
+                *("f5", "shift+f5", "ctrl+shift+f5"),
+            ],
             on_change=self._on_change,
             on_edit=self._on_edit,
             on_shortcut=self._on_shortcut,
@@ -126,6 +132,7 @@ class EditorArea:
             self.control.update()
         except RuntimeError:  # not on the page yet
             pass
+        self.on_tabs()
 
     def _pin(self, tab: Tab) -> None:
         self.tabs.pin(tab.path)
@@ -271,6 +278,8 @@ class EditorArea:
             await self.on_find_in_files()
         elif key == "alt+left":
             await self.go_back()
+        elif key in self.commands:
+            await self.commands[key]()
 
     # Opening and switching
 

@@ -199,3 +199,13 @@ def test_start_failure_is_reported(tmp_path):
     assert not runner.is_running()
     [(stream, text)] = lines
     assert stream == "stderr" and str(missing) in text
+
+
+def test_runs_the_chosen_script(tmp_path):
+    out = tmp_path / "out.txt"
+    (tmp_path / "tool.py").write_text(f"open({str(out)!r}, 'w').write('tool')\n", encoding="utf-8")
+    runner = AppRunner(tmp_path, PYTHON)
+    runner.script = "tool.py"
+    runner.start()
+    runner._process.wait(timeout=10)
+    assert out.read_text() == "tool"

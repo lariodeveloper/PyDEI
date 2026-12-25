@@ -1,5 +1,7 @@
+import json
 import shutil
 import subprocess
+from types import SimpleNamespace
 
 import pytest
 
@@ -9,8 +11,10 @@ from pydei.studio.environment import (
     SyncError,
     UvNotFoundError,
     find_runtime_dir,
+    installed_pythons,
     recreate,
     run_sync,
+    venv_version,
 )
 
 needs_uv = pytest.mark.skipif(shutil.which("uv") is None, reason="uv is not installed")
@@ -98,3 +102,40 @@ def test_recreate_gives_up_when_the_folder_stays(tmp_path, monkeypatch):
     with pytest.raises(SyncError, match="in use"):
         recreate(project)
     assert synced == []
+
+
+def test_installed_pythons_filters_and_sorts(monkeypatch):
+    def python(version, implementation="cpython", variant="default"):
+        major, minor, patch = map(int, version.split("."))
+        parts = {"major": major, "minor": minor, "patch": patch}
+        return {
+            "version_parts": parts,
+            "implementation": implementation,
+            "variant": variant,
+        }
+
+    found = [
+        python("3.9.1"),
+        python("3.12.4"),
+        python("3.14.1"),
+        python("3.14.0"),
+        python("3.13.0", "pypy"),
+        python("3.15.0", variant="freethreaded"),
+    ]
+    output = SimpleNamespace(stdout=json.dumps(found).encode())
+    monkeypatch.setattr(environment.subprocess, "run", lambda *a, **k: output)
+    assert installed_pythons() == ["3.14", "3.12"]
+
+
+def test_installed_pythons_without_uv():
+    assert installed_pythons("uv-does-not-exist-xyz") == []
+
+
+def test_venv_version(tmp_path):
+    assert venv_version(tmp_path) is None
+    (tmp_path / ".venv").mkdir()
+    cfg = tmp_path / ".venv" / "pyvenv.cfg"
+    cfg.write_text("home = x\nversion_info = 3.12.4\n", encoding="utf-8")
+    assert venv_version(tmp_path) == "3.12"
+    cfg.write_text("home = x\n", encoding="utf-8")
+    assert venv_version(tmp_path) is None

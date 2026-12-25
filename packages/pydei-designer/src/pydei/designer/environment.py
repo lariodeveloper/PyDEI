@@ -16,6 +16,8 @@ _STUDIO_LINE = re.compile(
     r'^pydei-runtime\s*=\s*\{\s*path\s*=\s*"([^"]*)"\s*,\s*editable\s*=\s*true\s*\}[ \t]*\r?$',
     re.MULTILINE,
 )
+_PYDEI_HEADER = re.compile(r"^\[tool\.pydei\][^\n]*\n?", re.MULTILINE)
+_PYTHON_LINE = re.compile(r"^python[ \t]*=[^\n]*\n?", re.MULTILINE)
 _SOURCES_HEADER = re.compile(r"^\[tool\.uv\.sources\][ \t]*\r?$", re.MULTILINE)
 
 
@@ -46,9 +48,8 @@ def _line(root: Path, runtime_dir: Path) -> str:
     return f'{RUNTIME_PACKAGE} = {{ path = "{path}", editable = true }}'
 
 
-def ensure_runtime_source(root: Path, runtime_dir: Path) -> SourceResult:
-    """Make [tool.uv.sources] point pydei-runtime at `runtime_dir`, touching nothing else."""
-    file = root / "pyproject.toml"
+def _read_config(file: Path) -> tuple[bytes, str, str, dict]:
+    """(BOM, text, line ending, parsed data) of a pyproject.toml."""
     data = file.read_bytes()
     bom = _BOM if data.startswith(_BOM) else b""
     text = data[len(bom) :].decode("utf-8")
@@ -57,6 +58,35 @@ def ensure_runtime_source(root: Path, runtime_dir: Path) -> SourceResult:
         config = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
         raise ProjectError(f"Invalid pyproject.toml: {exc}") from exc
+    return bom, text, nl, config
+
+
+def set_project_python(root: Path, version: str) -> None:
+    """Write `python` in [tool.pydei], touching nothing else."""
+    file = root / "pyproject.toml"
+    bom, text, nl, config = _read_config(file)
+    line = f'python = "{version}"'
+    header = _PYDEI_HEADER.search(text)
+    if header is not None:
+        head, body = text[: header.end()], text[header.end() :]
+        table = re.search(r"^\[", body, re.MULTILINE)
+        rest = body[table.start() :] if table else ""
+        body = body[: len(body) - len(rest)]
+        body, replaced = _PYTHON_LINE.subn(line + nl, body, count=1)
+        if not replaced:
+            body = ("" if head.endswith("\n") else nl) + line + nl + body
+        text = head + body + rest
+    # The regexes see text, not TOML: make sure the edit landed in the real table.
+    config.setdefault("tool", {}).setdefault("pydei", {})["python"] = version
+    if tomllib.loads(text) != config:
+        raise ProjectError(f"Cannot update pyproject.toml safely; set under [tool.pydei]: {line}")
+    file.write_bytes(bom + text.encode("utf-8"))
+
+
+def ensure_runtime_source(root: Path, runtime_dir: Path) -> SourceResult:
+    """Make [tool.uv.sources] point pydei-runtime at `runtime_dir`, touching nothing else."""
+    file = root / "pyproject.toml"
+    bom, text, nl, config = _read_config(file)
     line = _line(root, runtime_dir)
     unsafe = ProjectError(
         f"Cannot update pyproject.toml safely; add under [tool.uv.sources]: {line}"

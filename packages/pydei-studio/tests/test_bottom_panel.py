@@ -1,4 +1,5 @@
 import asyncio
+from types import SimpleNamespace
 
 import flet as ft
 import pytest
@@ -124,3 +125,33 @@ def test_problem_click_reveals(tmp_path):
     panel.show_problems([problem], tmp_path, on_open)
     asyncio.run(panel._problems.controls[0].on_click(None))
     assert opened == [problem]
+
+
+def test_starts_collapsed_and_keeps_its_height():
+    panel = BottomPanel(on_exit_flushed=lambda: None)
+    assert panel.control.height is None
+    panel.set_height(300)
+    assert panel.control.height is None  # still collapsed
+    panel.expand()
+    assert panel.control.height == 300
+
+
+def test_dragging_the_border_resizes_within_limits():
+    saved: list = []
+
+    async def on_resized(height):
+        saved.append(height)
+
+    panel = BottomPanel(on_exit_flushed=lambda: None)
+    panel.limit = lambda: 400
+    panel.on_resized = on_resized
+    panel.expand()
+    before = panel.control.height
+    panel._on_drag(SimpleNamespace(primary_delta=-50))
+    assert panel.control.height == before + 50
+    panel._on_drag(SimpleNamespace(primary_delta=-1000))
+    assert panel.control.height == 400
+    panel._on_drag(SimpleNamespace(primary_delta=1000))
+    assert panel.control.height == 80
+    asyncio.run(panel._on_drag_end(None))
+    assert saved == [80]

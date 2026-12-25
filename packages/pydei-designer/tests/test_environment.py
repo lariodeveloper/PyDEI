@@ -9,6 +9,7 @@ from pydei.designer.environment import (
     ensure_runtime_source,
     is_runtime_dir,
     runtime_source_path,
+    set_project_python,
     sync_command,
     venv_python,
 )
@@ -178,3 +179,36 @@ def test_venv_python(tmp_path, monkeypatch):
     assert venv_python(tmp_path) == tmp_path / ".venv" / "Scripts" / "python.exe"
     monkeypatch.setattr(sys, "platform", "linux")
     assert venv_python(tmp_path) == tmp_path / ".venv" / "bin" / "python"
+
+
+@pytest.mark.parametrize(
+    "before, after",
+    [
+        ('[tool.pydei]\nmain_form = "f"\n', '[tool.pydei]\npython = "3.13"\nmain_form = "f"\n'),
+        (
+            '\ufeff# mine\r\n[tool.pydei]\r\npython = "3.12"  # old\r\n[tool.x]\r\npython = 1\r\n',
+            '\ufeff# mine\r\n[tool.pydei]\r\npython = "3.13"\r\n[tool.x]\r\npython = 1\r\n',
+        ),
+        ("[tool.pydei]", '[tool.pydei]\npython = "3.13"\n'),
+    ],
+)
+def test_set_project_python_keeps_the_rest(project, before, after):
+    write(project, before)
+    set_project_python(project, "3.13")
+    assert (project / "pyproject.toml").read_bytes().decode("utf-8") == after
+
+
+@pytest.mark.parametrize("text", ["[tool\n", 'tool.pydei = { main_form = "f" }\n'])
+def test_set_project_python_refuses_unsafe_edits(project, text):
+    write(project, text)
+    with pytest.raises(ProjectError):
+        set_project_python(project, "3.13")
+    assert (project / "pyproject.toml").read_text(encoding="utf-8") == text
+
+
+def test_set_project_python_checks_the_result(project):
+    text = 'x = """\n[tool.pydei]\n"""\n[tool.pydei]\nmain_form = "f"\n'  # a header inside a string
+    write(project, text)
+    with pytest.raises(ProjectError):
+        set_project_python(project, "3.13")
+    assert (project / "pyproject.toml").read_text(encoding="utf-8") == text

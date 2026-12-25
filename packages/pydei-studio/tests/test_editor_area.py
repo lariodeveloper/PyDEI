@@ -660,3 +660,18 @@ def test_save_without_an_answer_keeps_the_tab_dirty(tmp_path, answer):
     saved, dirty, shown = asyncio.run(flow())
     assert saved is False and dirty and len(shown) == 1
     assert path.read_text(encoding="utf-8") == "x = 1\n"
+
+
+def test_shortcut_runs_a_command(tmp_path):
+    ran: list = []
+
+    async def run():
+        ran.append("run")
+
+    area, _ = _area()
+    area.commands["f5"] = run
+    asyncio.run(area._on_shortcut(_event(key="f5")))
+    asyncio.run(area._on_shortcut(_event(key="shift+f5")))  # nothing assigned: ignored
+    assert ran == ["run"]
+    shortcuts = EditorArea(area.page).editor.shortcuts
+    assert {"f5", "shift+f5", "ctrl+shift+f5"} <= set(shortcuts)

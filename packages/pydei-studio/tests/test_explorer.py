@@ -37,3 +37,101 @@ def test_delete_warns_about_unsaved_tabs(tmp_path, monkeypatch, target, dirty):
     [message] = asked
     assert ("unsaved changes" in message) is dirty
     assert "main.py" not in message
+
+
+# Redesign (spec 2026-12-24-main-window-redesign)
+
+
+@pytest.fixture
+def tree(tmp_path):
+    """An Explorer over a new project, with a real EditorArea that has no client."""
+    project = create_project(tmp_path / "app", "app", find_runtime_dir())
+    page = SimpleNamespace(
+        theme_mode=None, platform_brightness=None, update=lambda: None, run_task=lambda *a: None
+    )
+    editor = EditorArea(page)
+    editor.root = project.root
+    studio = SimpleNamespace(state=StudioState(project), editor=editor)
+    view = Explorer(studio, page, None, None, None)
+    editor.on_tabs = view.sync
+    return view, editor, project.root
+
+
+def _open(editor, path):
+    editor.tabs.open(path, preview=False)
+    editor._redraw()
+
+
+def test_generated_file_is_nested_under_its_form(tree):
+    view, _, root = tree
+    forms = root / "src" / "forms"
+    names = [p.name for p in view.shown if p.parent == forms]
+    assert names == ["main_window.py", "main_window.pydeiform"]
+    view.toggle(forms / "main_window.pydeiform")
+    names = [p.name for p in view.shown if p.parent == forms]
+    assert names == ["main_window.py", "main_window.pydeiform", "main_window_ui.py"]
+
+
+def test_sync_selects_the_active_tab(tree):
+    view, editor, root = tree
+    path = root / "src" / "services" / "a.py"
+    path.write_text("", encoding="utf-8")
+    assert path not in view.shown
+    _open(editor, path)
+    assert view.selected == path and path in view.shown
+
+
+def test_sync_opens_the_form_of_a_generated_file(tree):
+    view, editor, root = tree
+    path = root / "src" / "forms" / "main_window_ui.py"
+    _open(editor, path)
+    assert view.selected == path and path in view.shown
+
+
+def test_sync_ignores_library_files(tree, tmp_path):
+    view, editor, root = tree
+    _open(editor, root / "src" / "main.py")
+    _open(editor, tmp_path / "lib.py")
+    assert view.selected == root / "src" / "main.py"
+
+
+def test_changed_files_are_marked(tree):
+    view, editor, root = tree
+    main = root / "src" / "main.py"
+    _open(editor, main)
+    assert view.changed == set()
+    editor.tabs.set_dirty(main, True)
+    editor._redraw()
+    assert view.changed == {main}
+    state = view.studio.state
+    state.open_form(state.project.main_form)
+    state.dirty = True
+    state._notify()
+    assert view.changed == {main, state.project.main_form}
+
+
+def test_scripts_to_run(tree):
+    view, _, root = tree
+    for name in ("src/tool.py", "src/services/__init__.py"):
+        (root / name).write_text("", encoding="utf-8")
+    refreshed: list = []
+    view.on_refreshed = lambda: refreshed.append(True)
+    view.refresh()
+    assert view.scripts == [root / "src" / "main.py", root / "src" / "tool.py"]
+    assert refreshed == [True]
+
+
+@pytest.mark.parametrize(
+    "name, icon",
+    [
+        ("a.py", "CODE"),
+        ("f.pydeiform", "DASHBOARD_OUTLINED"),
+        ("logo.PNG", "IMAGE_OUTLINED"),
+        ("pyproject.toml", "SETTINGS_OUTLINED"),
+        (".gitignore", "SETTINGS_OUTLINED"),
+        ("README.md", "ARTICLE_OUTLINED"),
+        ("data.bin", "INSERT_DRIVE_FILE_OUTLINED"),
+    ],
+)
+def test_file_icon(name, icon):
+    assert explorer.file_icon(name) == getattr(explorer.ft.Icons, icon)

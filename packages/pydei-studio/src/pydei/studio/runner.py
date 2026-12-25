@@ -45,6 +45,7 @@ class AppRunner:
         self.on_output = on_output
         self.on_exit = on_exit
         self._process: subprocess.Popen | None = None
+        self.script = "src/main.py"  # what to run, from the project's folder
         self._run = 0
         self._stopped = False
         self._waiter: threading.Thread | None = None
@@ -64,7 +65,7 @@ class AppRunner:
         }
         try:
             self._process = subprocess.Popen(
-                [str(self.python), "src/main.py"],
+                [str(self.python), self.script],
                 cwd=self.project_root,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,

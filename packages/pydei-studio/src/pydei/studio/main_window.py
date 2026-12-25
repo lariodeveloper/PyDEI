@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import flet as ft
@@ -14,13 +15,22 @@ from pydei.designer import (
     ensure_runtime_source,
     load_project,
     project_name_from_folder,
+    set_project_python,
     venv_python,
 )
 
 from .assets import LOGO_ICO, icon_path, logo_path
 from .dialogs import ask, ask_text, show_error, show_message
 from .editor_area import EditorArea
-from .environment import SyncError, UvNotFoundError, find_runtime_dir, recreate, run_sync
+from .environment import (
+    SyncError,
+    UvNotFoundError,
+    find_runtime_dir,
+    installed_pythons,
+    recreate,
+    run_sync,
+    venv_version,
+)
 from .explorer import Explorer
 from .lsp import LanguageServer
 from .problems import Problem, reveal_length
@@ -109,6 +119,50 @@ async def _saved_theme(studio: Studio) -> ft.ThemeMode:
         )
     except Exception:  # noqa: BLE001 - a broken store must not stop the Studio
         return ft.ThemeMode.SYSTEM
+
+
+PANEL_HEIGHT = "pydei.panel_height"
+
+
+async def _restore_panel(studio: Studio) -> None:
+    """Give the bottom panel the height it had last time, and save the next ones."""
+
+    async def save(height: float) -> None:
+        try:
+            await studio.prefs.set(PANEL_HEIGHT, height)
+        except (RuntimeError, TimeoutError):  # not saved: it still applies now
+            pass
+
+    if studio.prefs is None:
+        return
+    studio.bottom.on_resized = save
+    try:
+        height = await asyncio.wait_for(studio.prefs.get(PANEL_HEIGHT), PREFS_TIMEOUT)
+        studio.bottom.set_height(float(height))
+    except Exception:  # noqa: BLE001 - nothing (readable) saved: the default height
+        pass
+
+
+def _picker(text: ft.Text, tooltip: str) -> ft.PopupMenuButton:
+    """A compact drop-down of the toolbar; the caller fills its items."""
+    return ft.PopupMenuButton(
+        content=ft.Container(
+            ft.Row([text, ft.Icon(ft.Icons.EXPAND_MORE, size=16)], spacing=2, tight=True),
+            height=28,
+            padding=ft.Padding.only(left=10, right=6),
+            border_radius=4,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
+        ),
+        padding=0,
+        tooltip=tooltip,
+        menu_position=ft.PopupMenuPosition.UNDER,
+    )
+
+
+def _tool_button(icon: ft.Icons, tooltip: str) -> ft.IconButton:
+    return ft.IconButton(
+        icon, icon_size=18, width=28, height=28, padding=0, tooltip=tooltip, disabled=True
+    )
 
 
 class _ActivityButton:
@@ -240,10 +294,21 @@ async def main(page: ft.Page, studio: Studio) -> None:
                 ft.ControlState.DEFAULT: ft.Colors.ON_SECONDARY,
             },
             shape=ft.RoundedRectangleBorder(radius=4),
+            padding=ft.Padding.only(left=8, right=12),
+            text_style=ft.TextStyle(size=13, weight=ft.FontWeight.W_600),
+            icon_size=16,
         ),
+        height=28,
     )
-    stop_button = ft.TextButton(TEXT["stop"], icon=ft.Icons.STOP, disabled=True)
-    restart_button = ft.TextButton(TEXT["restart"], icon=ft.Icons.RESTART_ALT, disabled=True)
+    stop_button = _tool_button(ft.Icons.STOP, TEXT["stop_tip"])
+    restart_button = _tool_button(ft.Icons.RESTART_ALT, TEXT["restart_tip"])
+    main_script = project.root / "src" / "main.py"
+    script = main_script  # what Run runs
+    script_name = ft.Text(size=13)
+    script_picker = _picker(script_name, TEXT["script_tip"])
+    python_name = ft.Text(size=13)
+    python_picker = _picker(python_name, TEXT["python_tip"])
+    pythons: list[str] = []
     status_text = ft.TextStyle(color=ft.Colors.ON_TERTIARY, size=12)
     running_status = ft.Row(
         [
@@ -263,6 +328,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
         run_button.disabled = preparing or running or not env_usable
         stop_button.disabled = restart_button.disabled = not running
         running_status.visible = running
+        python_picker.disabled = preparing or not env_usable
+        show_python()
         page.update()
 
     studio.refresh_run_controls = refresh_run_controls
@@ -270,7 +337,66 @@ async def main(page: ft.Page, studio: Studio) -> None:
     def keep_sync_process(process) -> None:
         studio.sync_process = process
 
-    async def prepare_env() -> bool:
+    def choose_script(path: Path) -> None:
+        nonlocal script
+        script = path
+        show_scripts()
+        page.update()
+
+    def show_scripts() -> None:
+        """Redraw the list of files to run; one that went away gives its place to main.py."""
+        nonlocal script
+        if script not in explorer.scripts:
+            script = main_script
+        name = script.relative_to(project.root).as_posix()
+        script_name.value = script.name
+        run_button.tooltip = TEXT["run_tip"].format(script=name)
+        script_picker.items = [
+            ft.PopupMenuItem(
+                content=path.relative_to(project.root).as_posix(),
+                height=32,
+                checked=path == script,
+                on_click=lambda e, path=path: choose_script(path),
+            )
+            for path in explorer.scripts
+        ]
+
+    def show_python() -> None:
+        version = venv_version(project.root)
+        python_name.value = f"Python {version}" if version else TEXT["python_none"]
+        python_picker.items = [
+            ft.PopupMenuItem(
+                content=f"Python {found}",
+                height=32,
+                checked=found == version,
+                on_click=lambda e, found=found: choose_python(found),
+            )
+            for found in pythons
+        ] or [ft.PopupMenuItem(content=TEXT["no_pythons"], height=32, disabled=True)]
+
+    async def choose_python(version: str) -> None:
+        nonlocal project
+        if preparing or version == venv_version(project.root):
+            return
+        message = TEXT["change_python"].format(version=version)
+        if not await ask(page, TEXT["change_python_title"], message):
+            return
+        await asyncio.to_thread(runner.stop)
+        try:
+            set_project_python(project.root, version)
+        except (ProjectError, OSError) as exc:
+            await show_error(page, TEXT["error"], str(exc))
+            return
+        project = state.project = replace(project, python=version)
+        await editor.check_disk()  # pyproject.toml may be open in a tab
+        await prepare_env(recreate)
+
+    async def find_pythons() -> None:
+        pythons.extend(await asyncio.to_thread(installed_pythons))
+        show_python()
+        page.update()
+
+    async def prepare_env(sync=run_sync) -> bool:
         """Sync the project's .venv; True when it is ready to run the app."""
         nonlocal preparing
         if not env_usable or preparing:
@@ -279,7 +405,6 @@ async def main(page: ft.Page, studio: Studio) -> None:
         refresh_run_controls()
         ready = False
         stopped = False  # the language server, so the sync can replace what Jedi holds open
-        sync = run_sync
         while True:
             bottom.write("info", TEXT["preparing_env"])
             lsp = studio.lsp
@@ -325,6 +450,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
         bottom.expand()
         bottom.write("info", TEXT["run_separator"].format(time=time.strftime("%H:%M:%S")))
         if await prepare_env():
+            path = script if script.exists() else main_script
+            runner.script = path.relative_to(project.root).as_posix()
             runner.start()
             refresh_run_controls()
 
@@ -382,7 +509,29 @@ async def main(page: ft.Page, studio: Studio) -> None:
         else:
             await editor.open(path)
 
+    def shortcut(button: ft.Control):
+        """What a key does: the same as its button, when the button is enabled."""
+
+        async def press() -> None:
+            if not button.disabled:
+                await button.on_click(None)
+
+        return press
+
+    editor.commands = {
+        "f5": shortcut(run_button),
+        "shift+f5": shortcut(stop_button),
+        "ctrl+shift+f5": shortcut(restart_button),
+    }
+
+    def on_refreshed() -> None:
+        show_scripts()
+        script_picker.update()
+
     explorer = Explorer(studio, page, open_file, editor.renamed, editor.deleted)
+    show_scripts()
+    explorer.on_refreshed = on_refreshed
+    editor.on_tabs = explorer.sync
     studio.files_changed = explorer.refresh
     side_panel = ft.Container(
         content=explorer.control, width=260, padding=4, bgcolor=ft.Colors.SURFACE_CONTAINER_LOW
@@ -477,7 +626,19 @@ async def main(page: ft.Page, studio: Studio) -> None:
         border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
     )
     toolbar = ft.Container(
-        ft.Row([run_button, stop_button, restart_button, env_status], spacing=4),
+        ft.Row(
+            [
+                run_button,
+                stop_button,
+                restart_button,
+                ft.Container(width=4),
+                script_picker,
+                ft.Container(expand=True),
+                env_status,
+                python_picker,
+            ],
+            spacing=4,
+        ),
         padding=ft.Padding.symmetric(horizontal=8, vertical=4),
         border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
     )
@@ -530,6 +691,10 @@ async def main(page: ft.Page, studio: Studio) -> None:
             await editor.save()
         elif e.ctrl and e.key.upper() == "W" and editor.tabs.active is not None:
             await editor.close(editor.tabs.active)
+        elif e.key == "F5" and not e.alt:
+            name = "+".join([*["ctrl"] * e.ctrl, *["shift"] * e.shift, "f5"])
+            if name in editor.commands:
+                await editor.commands[name]()
         elif e.alt and e.key == "Arrow Left":
             await editor.go_back()
 
@@ -537,6 +702,9 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     page.update()
 
+    bottom.limit = lambda: (page.height or 800) * 0.7
+    await _restore_panel(studio)
     page.run_task(bottom.flush_loop)
+    page.run_task(find_pythons)
     await studio.open_form(page, project.main_form)
     await prepare_env()

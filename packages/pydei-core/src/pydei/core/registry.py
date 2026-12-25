@@ -4,6 +4,8 @@ from dataclasses import dataclass
 
 MAIN_AXIS = ("start", "center", "end", "space_between", "space_around", "space_evenly")
 CROSS_AXIS = ("start", "center", "end", "stretch")
+# The groups of the Object Inspector, in order.
+PROP_CATEGORIES = ("General", "Layout", "Typography", "Behavior")
 
 
 @dataclass(frozen=True)
@@ -12,6 +14,7 @@ class PropSpec:
     type: type
     default: object
     choices: tuple[str, ...] | None = None
+    category: str = "General"
 
 
 @dataclass(frozen=True)
@@ -26,15 +29,19 @@ class ComponentSpec:
         return next((p for p in self.props if p.name == name), None)
 
 
-_EXPAND = PropSpec("expand", bool, False)
-_DISABLED = PropSpec("disabled", bool, False)
+_EXPAND = PropSpec("expand", bool, False, category="Layout")
+_DISABLED = PropSpec("disabled", bool, False, category="Behavior")
 
 _SPECS = (
     ComponentSpec(
         "Form",
         "Containers",
         True,
-        (PropSpec("title", str, ""), PropSpec("width", int, 800), PropSpec("height", int, 600)),
+        (
+            PropSpec("title", str, ""),
+            PropSpec("width", int, 800, category="Layout"),
+            PropSpec("height", int, 600, category="Layout"),
+        ),
         ("on_load",),
     ),
     ComponentSpec(
@@ -42,11 +49,11 @@ _SPECS = (
         "Layouts",
         True,
         (
-            PropSpec("spacing", int, 10),
-            PropSpec("alignment", str, "start", MAIN_AXIS),
-            PropSpec("horizontal_alignment", str, "start", CROSS_AXIS),
+            PropSpec("spacing", int, 10, category="Layout"),
+            PropSpec("alignment", str, "start", MAIN_AXIS, category="Layout"),
+            PropSpec("horizontal_alignment", str, "start", CROSS_AXIS, category="Layout"),
             _EXPAND,
-            PropSpec("scroll", bool, False),
+            PropSpec("scroll", bool, False, category="Behavior"),
         ),
         (),
     ),
@@ -55,11 +62,11 @@ _SPECS = (
         "Layouts",
         True,
         (
-            PropSpec("spacing", int, 10),
-            PropSpec("alignment", str, "start", MAIN_AXIS),
-            PropSpec("vertical_alignment", str, "center", CROSS_AXIS),
+            PropSpec("spacing", int, 10, category="Layout"),
+            PropSpec("alignment", str, "start", MAIN_AXIS, category="Layout"),
+            PropSpec("vertical_alignment", str, "center", CROSS_AXIS, category="Layout"),
             _EXPAND,
-            PropSpec("wrap", bool, False),
+            PropSpec("wrap", bool, False, category="Layout"),
         ),
         (),
     ),
@@ -69,8 +76,8 @@ _SPECS = (
         False,
         (
             PropSpec("value", str, "Label"),
-            PropSpec("size", int, 14),
-            PropSpec("bold", bool, False),
+            PropSpec("size", int, 14, category="Typography"),
+            PropSpec("bold", bool, False, category="Typography"),
             _EXPAND,
         ),
         (),
@@ -90,7 +97,7 @@ _SPECS = (
             PropSpec("value", str, ""),
             PropSpec("label", str, ""),
             PropSpec("hint", str, ""),
-            PropSpec("password", bool, False),
+            PropSpec("password", bool, False, category="Behavior"),
             _DISABLED,
             _EXPAND,
         ),

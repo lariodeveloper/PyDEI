@@ -54,7 +54,7 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Editores especializados que faltam | Seletor de cor, de fonte e editor de espaçamentos. Dependem das propriedades acima. | 0.4 |
 | Componentes novos na biblioteca | Grid, Stack, CheckBox, ComboBox (`Select`), TabView e ScrollArea já estão no escopo da 1.0. Radio, Switch, Slider, Panel e DataGrid aparecem na proposta e estão fora dele: decidir. | 0.4 |
 | Canvas: aparência | Grid pontilhado (só como referência visual), moldura de janela em volta do form, limites de Rows e Columns, indicador de inserção mais claro e etiqueta com o nome do componente selecionado. | 0.4 |
-| Canvas: `expand` sem efeito | O canvas põe `expand` no `Draggable` de cada componente, e o Flet 1.1.4 o ignora: um componente com `expand` ligado não ocupa o espaço no designer, só no app. Pôr o `Draggable` dentro de um `Container(expand=...)`, como na biblioteca. | 0.4 |
+| Canvas: foco dos componentes novos | O canvas não pode receber foco, senão o Tab do inspetor cai num controle que será refeito. O Flet não tem como excluir uma área do foco, então `_take_no_focus` trata TextField e Button um a um. Cada componente novo que aceite foco precisa entrar ali. | 0.4, com os componentes novos |
 | Canvas: navegação | Zoom de 25% a 400% e pan. | 0.4 |
 | Canvas: tema do app em desenho | O canvas não segue o tema da IDE, mas segue o do Windows. Falta escolher claro ou escuro para o app. | 0.4 |
 | Canvas: edição | Undo/redo (RF-008), seleção múltipla e alças que ajustam largura e altura quando o layout permite. | 0.4 |
@@ -159,9 +159,7 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Componente com `expand` não preenche o espaço na área de design | O `expand` é aplicado ao `Draggable` que envolve o componente, e o Flet o ignora. Uma saída possível é envolver o componente em um `ft.Container(expand=...)`. No app em execução, o `expand` funciona. | 0.4 |
 | Painéis da coluna esquerda com larguras diferentes | A paleta e a árvore de componentes ficam com larguras diferentes. Uma saída possível é usar `horizontal_alignment=STRETCH` na coluna. | 0.4 |
-| Inspector perde o foco depois de cada edição | O Inspector é reconstruído a cada mudança no estado. Depois de aplicar um valor, o usuário precisa clicar de novo no próximo campo. | 0.4 |
 | Studio nem sempre abre maximizado | O `page.window.maximized = True` às vezes não tem efeito na primeira abertura. | 0.4 |
 | Paleta sem rolagem | Uma coluna com rolagem em volta dos `Draggable` impedia o arrasto de começar, então a paleta ficou sem rolagem. Ela vai transbordar quando houver mais componentes. | 0.4 |
 | Formulário não pode ser renomeado pelo Studio | O nome do formulário é o nome do arquivo, e o campo fica desabilitado no Inspector. Renomear exige renomear os três arquivos e a classe do usuário. | 0.4 |

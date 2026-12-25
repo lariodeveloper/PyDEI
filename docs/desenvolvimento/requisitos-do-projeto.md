@@ -627,6 +627,8 @@ O usuário deverá conseguir:
 
 O Object Inspector deverá permitir editar as características do componente selecionado.
 
+As propriedades são separadas em categorias recolhíveis. As alteradas ficam em destaque e podem voltar ao valor padrão.
+
 Abas previstas:
 
 **Properties**

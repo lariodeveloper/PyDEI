@@ -69,7 +69,7 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Configurações de execução com nome | A barra só escolhe o arquivo a executar, e a escolha vale até fechar o Studio. Faltam argumentos, variáveis de ambiente e configurações salvas (requisitos §13.1). | 0.3, com o debugger |
+| Valores locais sem criptografia | O valor das variáveis locais de uma configuração de execução fica em texto puro nas preferências do Studio (`run_env`). O Gerenciador de Credenciais do Windows seria o lugar para senhas. | Quando incomodar |
 | Propriedades de aparência dos componentes | Cor de fundo e do texto, raio, tamanho, margem, fonte, `visible` e rótulo acessível ainda não existem no Core nem no runtime. As categorias Appearance, Typography e Accessibility do inspetor dependem delas. | 0.4 |
 | Editores especializados que faltam | Seletor de cor, de fonte e editor de espaçamentos. Dependem das propriedades acima. | 0.4 |
 | Componentes novos na biblioteca | Grid, Stack, CheckBox, ComboBox (`Select`), TabView e ScrollArea já estão no escopo da 1.0. Radio, Switch, Slider, Panel e DataGrid aparecem na proposta e estão fora dele: decidir. | 0.4 |

@@ -59,7 +59,23 @@ You can add and remove breakpoints while the app runs. You can also edit the cod
 
 ## Choose what to run
 
-The list next to the buttons says which file runs. It starts with `src/main.py`, which opens the app's main form. Choose another file to run a script of your own. The Studio goes back to `src/main.py` the next time you open the project.
+The list next to the buttons says what runs. It starts with `src/main.py`, which opens the app's main form. Choose another file to run a script of your own. The Studio remembers your choice in each project.
+
+### Run configurations
+
+A run configuration starts the app with arguments, variables or another folder. To create one, choose **Edit Configurations…** in the same list or in the **Run** menu, then click **New**.
+
+| Field | What it does |
+|---|---|
+| **File** | The script to run |
+| **Arguments** | What the script gets in `sys.argv`. Use double quotes around text with spaces: `--name "Ana Lu"` |
+| **Folder** | The folder the app runs in, from the project's folder |
+| **Variables** | Environment variables, which your code reads with `os.environ` |
+
+Your configurations are saved in the project's `pyproject.toml`. The value of a variable marked **Local** is not: it stays on this computer, so you can use it for a password without sending it to Git. On another computer, fill in the value again.
+
+!!! warning
+    The Studio keeps local values as plain text in your Windows user folder. They are not encrypted.
 
 ## Choose the Python version
 

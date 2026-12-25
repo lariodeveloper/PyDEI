@@ -320,3 +320,16 @@ def test_app_without_a_window_is_ended_at_once(tmp_path):
     runner.stop()
     assert time.monotonic() - began < 3
     assert out == [("stdout", "ready")]
+
+
+def test_arguments_variables_and_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("PYDEI_PROBE", "studio")
+    code = "import os, sys\nprint(sys.argv[1:], os.getcwd(), os.environ['PYDEI_PROBE'])\n"
+    write_main(tmp_path, code)
+    data = tmp_path / "data"
+    data.mkdir()
+    runner, out, exits = recording_runner(tmp_path)
+    runner.args, runner.env, runner.folder = ["a b", "--x"], {"PYDEI_PROBE": "app"}, data
+    runner.start()
+    wait_until(lambda: exits)
+    assert out == [("stdout", f"['a b', '--x'] {data} app")]

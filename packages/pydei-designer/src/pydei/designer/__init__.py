@@ -46,6 +46,13 @@ from .project import (
     new_form_document,
     project_name_from_folder,
 )
+from .run_config import (
+    RunConfig,
+    check_run_configs,
+    load_run_configs,
+    save_run_configs,
+    split_args,
+)
 from .search import MAX_RESULTS, Match, SearchError, compile_query, search_project
 from .textfile import (
     MAX_BYTES,
@@ -58,6 +65,11 @@ from .textfile import (
 )
 
 __all__ = [
+    "RunConfig",
+    "check_run_configs",
+    "load_run_configs",
+    "save_run_configs",
+    "split_args",
     "MAX_RESULTS",
     "Match",
     "SearchError",

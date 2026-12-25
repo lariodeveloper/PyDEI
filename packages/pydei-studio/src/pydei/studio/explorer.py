@@ -12,6 +12,7 @@ from pydei.designer import (
     create_file,
     create_folder,
     delete_targets,
+    form_files,
     list_tree,
 )
 
@@ -20,10 +21,40 @@ from .strings import TEXT
 from .window import Studio
 
 _SELECTED = ft.Colors.SECONDARY_CONTAINER
+_ROW = 26  # height of a line
+_INDENT = 14
+
+_ICONS = {
+    ft.Icons.CODE: (".py", ".pyw", ".pyi"),
+    ft.Icons.DASHBOARD_OUTLINED: (".pydeiform",),
+    ft.Icons.IMAGE_OUTLINED: (".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".webp", ".bmp"),
+    ft.Icons.SETTINGS_OUTLINED: (".toml", ".json", ".yaml", ".yml", ".ini", ".cfg", ".gitignore"),
+    ft.Icons.ARTICLE_OUTLINED: (".md", ".txt", ".rst"),
+}
+
+
+def file_icon(name: str) -> ft.Icons:
+    name = name.lower()
+    return next(
+        (icon for icon, ends in _ICONS.items() if name.endswith(ends)),
+        ft.Icons.INSERT_DRIVE_FILE_OUTLINED,
+    )
+
+
+def _form_of(path: Path) -> Path:
+    """The form a generated `x_ui.py` comes from."""
+    return path.with_name(path.name.removesuffix("_ui.py") + ".pydeiform")
+
+
+def _header_button(icon: ft.Icons, tooltip: str, on_click) -> ft.IconButton:
+    return ft.IconButton(
+        icon, icon_size=16, width=26, height=26, padding=0, tooltip=tooltip, on_click=on_click
+    )
 
 
 class Explorer:
-    """Clicking a folder opens or closes it; clicking a file opens it (Enter does the same)."""
+    """Clicking a folder opens or closes it; clicking a file opens it (Enter does the same).
+    A form's generated file is shown under the form, closed until its arrow is clicked."""
 
     def __init__(
         self,
@@ -38,99 +69,223 @@ class Explorer:
         self.on_open_file = on_open_file
         self.on_renamed = on_renamed
         self.on_deleted = on_deleted
+        self.on_refreshed: Callable[[], None] = lambda: None
         self.root = studio.state.project.root
         self.expanded: set[Path] = {self.root / "src", self.root / "src" / "forms"}
         self.selected: Path | None = None
-        self._rows = ft.ListView(expand=True, spacing=0)
+        self.active: Path | None = None  # the file of the active tab
+        self.changed: set[Path] = set()  # files with unsaved changes
+        self.shown: list[Path] = []  # one per line, in order
+        self.scripts: list[Path] = []  # the files that can be run, src/main.py first
+        self._top, self._height = 0.0, 0.0  # what the list shows, in pixels
+        self._rows = ft.ListView(
+            expand=True,
+            spacing=0,
+            item_extent=_ROW,
+            on_scroll=self._on_scroll,
+            on_size_change=self._on_size,
+        )
         header = ft.Row(
             [
-                ft.Text(studio.state.project.name, weight=ft.FontWeight.BOLD, expand=True),
-                ft.IconButton(
+                ft.Text(
+                    TEXT["explorer"].upper(),
+                    size=11,
+                    weight=ft.FontWeight.W_600,
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                    expand=True,
+                ),
+                _header_button(
                     ft.Icons.NOTE_ADD_OUTLINED,
-                    tooltip=TEXT["new_file"],
-                    on_click=lambda e: self.new_item(folder=False),
+                    TEXT["new_file"],
+                    lambda e: self.new_item(folder=False),
                 ),
-                ft.IconButton(
+                _header_button(
                     ft.Icons.CREATE_NEW_FOLDER_OUTLINED,
-                    tooltip=TEXT["new_folder"],
-                    on_click=lambda e: self.new_item(folder=True),
+                    TEXT["new_folder"],
+                    lambda e: self.new_item(folder=True),
                 ),
-                ft.IconButton(
-                    ft.Icons.REFRESH, tooltip=TEXT["refresh"], on_click=lambda e: self.refresh()
-                ),
+                _header_button(ft.Icons.REFRESH, TEXT["refresh"], lambda e: self.refresh()),
             ],
             spacing=0,
         )
         self.control = ft.Column(
-            [ft.Text(TEXT["explorer"].upper(), size=12), header, self._rows],
+            [ft.Container(header, padding=ft.Padding.only(left=8)), self._rows],
             expand=True,
-            spacing=0,
+            spacing=2,
         )
+        studio.state.listeners.append(self.sync)  # the form has changes, or was saved
         self.refresh()
 
     # Tree
 
     def refresh(self) -> None:
-        self._rows.controls = self._lines(list_tree(self.root), 0)
+        tree = list_tree(self.root)
+        self.shown = []
+        self._rows.controls = self._lines(tree, 0)
+        self.scripts = self._scripts(tree)
         try:
             self._rows.update()
         except RuntimeError:  # not on the page yet
             pass
+        self.on_refreshed()
+
+    def _scripts(self, tree: list[Entry]) -> list[Path]:
+        """The .py files worth running: not generated, not a package's __init__, and not a
+        form's code, which only defines its class."""
+        main, found = self.root / "src" / "main.py", []
+        pending = list(tree)
+        while pending:
+            entry = pending.pop(0)
+            pending.extend(entry.children)
+            path = entry.path
+            if entry.is_dir or path.suffix != ".py" or path.name == "__init__.py":
+                continue
+            if not form_files(path):
+                found.append(path)
+        return sorted(found, key=lambda p: (p != main, p))
 
     def _lines(self, entries: list[Entry], level: int) -> list[ft.Control]:
+        generated = {_form_of(e.path): e for e in entries if e.generated}
         lines: list[ft.Control] = []
         for entry in entries:
-            lines.append(self._row(entry, level))
-            if entry.is_dir and entry.path in self.expanded:
+            if entry.generated:  # shown under its form
+                continue
+            own = generated.get(entry.path)
+            opened = entry.path in self.expanded
+            lines.append(self._row(entry, level, opened if entry.is_dir or own else None))
+            if opened and own is not None:
+                lines.append(self._row(own, level + 1, None))
+            elif opened:
                 lines.extend(self._lines(list(entry.children), level + 1))
         return lines
 
-    def _row(self, entry: Entry, level: int) -> ft.Control:
+    def toggle(self, path: Path) -> None:
+        """Open or close a folder, or a form's generated file."""
+        self.expanded.symmetric_difference_update({path})
+        self.refresh()
+
+    def _menu_items(self, entry: Entry) -> list[ft.PopupMenuItem]:
         path = entry.path
-        if entry.is_dir:
-            opened = path in self.expanded
-            icon = ft.Icons.FOLDER_OPEN if opened else ft.Icons.FOLDER
-        else:
-            icon = ft.Icons.INSERT_DRIVE_FILE_OUTLINED
-        muted = ft.Colors.ON_SURFACE_VARIANT if entry.generated else None
-        label: list[ft.Control] = [
-            ft.Icon(icon, size=16, color=muted),
-            ft.Text(path.name, color=muted, no_wrap=True, expand=True),
-        ]
-        if entry.generated:
-            label.insert(2, ft.Text(TEXT["generated"], size=11, italic=True, color=muted))
+
+        def item(text: str, action) -> ft.PopupMenuItem:
+            return ft.PopupMenuItem(content=TEXT[text], height=32, on_click=action)
+
         items = [
-            ft.PopupMenuItem(content=TEXT["rename"], on_click=lambda e: self.rename(path)),
-            ft.PopupMenuItem(content=TEXT["delete"], on_click=lambda e: self.delete(path)),
+            item("rename", lambda e: self.rename(path)),
+            item("delete", lambda e: self.delete(path)),
         ]
         if entry.is_dir:
             items[:0] = [
-                ft.PopupMenuItem(
-                    content=TEXT["new_file"], on_click=lambda e: self.new_item(False, path)
-                ),
-                ft.PopupMenuItem(
-                    content=TEXT["new_folder"], on_click=lambda e: self.new_item(True, path)
-                ),
+                item("new_file", lambda e: self.new_item(False, path)),
+                item("new_folder", lambda e: self.new_item(True, path)),
             ]
-        label.append(
-            ft.PopupMenuButton(icon=ft.Icons.MORE_HORIZ, tooltip=TEXT["more"], items=items)
+        return items
+
+    def _row(self, entry: Entry, level: int, opened: bool | None) -> ft.Control:
+        """One line; `opened` is None when there is nothing to open."""
+        path = entry.path
+        self.shown.append(path)
+        muted = ft.Colors.ON_SURFACE_VARIANT
+        if entry.is_dir:
+            icon = ft.Icons.FOLDER_OPEN_OUTLINED if opened else ft.Icons.FOLDER_OUTLINED
+            color = muted
+        else:
+            icon = file_icon(path.name)
+            code, form = path.suffix == ".py", path.suffix == ".pydeiform"
+            color = ft.Colors.SECONDARY if code else ft.Colors.PRIMARY if form else muted
+        if entry.generated:
+            color = muted
+        guide = ft.Border.only(left=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT))
+        arrow = ft.Icons.EXPAND_MORE if opened else ft.Icons.CHEVRON_RIGHT
+        more = ft.PopupMenuButton(
+            content=ft.Icon(ft.Icons.MORE_HORIZ, size=16, color=muted),
+            padding=0,
+            tooltip=TEXT["more"],
+            items=self._menu_items(entry),
+            opacity=0,  # shown on hover; still reachable with the keyboard
         )
+
+        def on_hover(e: ft.Event) -> None:
+            more.opacity = 1 if e.data else 0
+            more.update()
 
         async def on_click(e: ft.Event) -> None:
             self.selected = path
             if entry.is_dir:
-                self.expanded.symmetric_difference_update({path})
-                self.refresh()
+                self.toggle(path)
             else:
                 self.refresh()
                 await self.on_open_file(path)
 
-        return ft.Container(
-            content=ft.Row(label, spacing=4),
-            padding=ft.Padding.only(left=4 + 16 * level, right=4),
+        parts: list[ft.Control] = [
+            *(ft.Container(width=_INDENT, height=_ROW, border=guide) for _ in range(level)),
+            ft.Container(
+                ft.Icon(arrow, size=16, color=muted) if opened is not None else None,
+                width=16,
+                on_click=(lambda e: self.toggle(path)) if opened is not None else None,
+            ),
+            ft.Icon(icon, size=16, color=color),
+            ft.Container(width=4),
+            ft.Text(
+                path.name,
+                size=13,
+                color=muted if entry.generated else None,
+                no_wrap=True,
+                overflow=ft.TextOverflow.ELLIPSIS,
+                expand=True,
+                tooltip=TEXT["generated"] if entry.generated else None,
+            ),
+        ]
+        if path in self.changed:
+            parts.append(ft.Text("●", size=10, tooltip=TEXT["unsaved"]))
+        parts.append(more)
+        line = ft.Container(
+            content=ft.Row(parts, spacing=0),
+            height=_ROW,
+            padding=ft.Padding.only(left=4, right=6),
+            border_radius=4,
             bgcolor=_SELECTED if path == self.selected else None,
             on_click=on_click,
+            on_hover=on_hover,
         )
+        return ft.ContextMenu(content=line, secondary_items=self._menu_items(entry))
+
+    # Following the editor
+
+    def sync(self) -> None:
+        """Select the active tab's file and mark the files with unsaved changes."""
+        tabs, state = self.studio.editor.tabs, self.studio.state
+        changed = {t.path for t in tabs.dirty_tabs()}
+        if state.dirty and state.form_path is not None:
+            changed.add(state.form_path)
+        active = tabs.active.path if tabs.active is not None else None
+        moved = active != self.active
+        if not moved and changed == self.changed:
+            return
+        self.active, self.changed = active, changed
+        follow = moved and active is not None and active.is_relative_to(self.root)
+        if follow:
+            self.selected = active
+            self.expanded.update(p for p in active.parents if p != self.root)
+            if active.name.endswith("_ui.py"):
+                self.expanded.add(_form_of(active))
+        self.refresh()
+        if follow:
+            self.page.run_task(self._show_selected)
+
+    def _on_scroll(self, e: ft.OnScrollEvent) -> None:
+        self._top, self._height = e.pixels, e.viewport_dimension
+
+    def _on_size(self, e: ft.LayoutSizeChangeEvent) -> None:
+        self._height = e.height
+
+    async def _show_selected(self) -> None:
+        """Scroll to the selected line when it is out of sight."""
+        if self.selected not in self.shown:
+            return
+        at = self.shown.index(self.selected) * _ROW
+        if at < self._top or at + _ROW > self._top + self._height:
+            await self._rows.scroll_to(offset=max(0, at - self._height / 2))
 
     # Actions
 

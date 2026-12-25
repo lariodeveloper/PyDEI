@@ -14,7 +14,8 @@ from .problems import ERROR, Problem
 from .strings import TEXT
 from .theme import CODE_FONT
 
-_HEIGHT = 200
+_HEIGHT = 200  # until the user drags the border
+_MIN_HEIGHT = 80
 _FLUSH_SECONDS = 0.1
 _MAX_LINES = 5000
 # Consecutive lines of one kind share one Text: a flood makes ~50 controls, not 5 000.
@@ -64,17 +65,26 @@ class BottomPanel:
             ],
             spacing=0,
         )
+        self.limit: Callable[[], float] = lambda: 600  # the tallest it may get
+        self.on_resized: Callable[[float], Awaitable[None]] | None = None
+        self._height: float = _HEIGHT
+        self._border = ft.GestureDetector(
+            content=ft.Container(height=5),
+            mouse_cursor=ft.MouseCursor.RESIZE_ROW,
+            drag_interval=16,
+            on_vertical_drag_update=self._on_drag,
+            on_vertical_drag_end=self._on_drag_end,
+        )
         self.control = ft.Container(
             content=ft.Tabs(
                 length=2,
-                content=ft.Column([header, self._view], spacing=0),
+                content=ft.Column([self._border, header, self._view], spacing=0),
                 on_change=self._on_tab,
             ),
-            height=_HEIGHT,
             bgcolor=ft.Colors.SURFACE,
             border=ft.Border.only(top=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
         )
-        self._open = True
+        self._show(False)
 
     def _on_tab(self, e: ft.Event) -> None:
         self._clear.visible = e.control.selected_index == 0  # clearing is for the console
@@ -124,17 +134,38 @@ class BottomPanel:
             empty = ft.Text(TEXT["no_problems"], size=12, color=ft.Colors.ON_SURFACE_VARIANT)
             self._problems.controls = [ft.Container(empty, padding=8)]
             self._problems_tab.label = TEXT["problems"]
-        try:
-            self.control.update()
-        except RuntimeError:  # not on a page yet (tests)
-            pass
+        self._update()
+
+    def _show(self, open_: bool) -> None:
+        self._open = open_
+        self._view.visible = self._border.visible = open_
+        self.control.height = self._height if open_ else None
+        self._toggle.icon = ft.Icons.EXPAND_MORE if open_ else ft.Icons.EXPAND_LESS
+        self._toggle.tooltip = TEXT["collapse"] if open_ else TEXT["expand"]
 
     def _set_open(self, open_: bool) -> None:
-        self._open = open_
-        self._view.visible = open_
-        self.control.height = _HEIGHT if open_ else None
-        self._toggle.icon = ft.Icons.EXPAND_MORE if open_ else ft.Icons.EXPAND_LESS
-        self.control.update()
+        self._show(open_)
+        self._update()
+
+    def _update(self) -> None:
+        try:
+            self.control.update()
+        except RuntimeError:  # not on a page yet
+            pass
+
+    def set_height(self, height: float) -> None:
+        """The height while open, kept within the limits."""
+        self._height = max(_MIN_HEIGHT, min(height, self.limit()))
+        if self._open:
+            self.control.height = self._height
+            self._update()
+
+    def _on_drag(self, e: ft.DragUpdateEvent) -> None:
+        self.set_height(self._height - (e.primary_delta or 0))
+
+    async def _on_drag_end(self, e: ft.DragEndEvent) -> None:
+        if self.on_resized is not None:
+            await self.on_resized(self._height)
 
     def expand(self) -> None:
         if not self._open:

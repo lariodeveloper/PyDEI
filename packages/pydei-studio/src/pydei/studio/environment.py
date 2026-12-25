@@ -1,6 +1,8 @@
 """Sets up the project's Python environment with uv (spec 2026-12-08-project-env). No Flet."""
 
 import importlib.util
+import json
+import re
 import shutil
 import subprocess
 import time
@@ -10,6 +12,7 @@ from pathlib import Path
 from pydei.designer import Project, is_runtime_dir, sync_command
 
 REMOVE_TIMEOUT = 5  # seconds
+MIN_PYTHON = (3, 12)  # requires-python of pydei-runtime
 
 
 class UvNotFoundError(Exception):
@@ -31,6 +34,33 @@ def find_runtime_dir() -> Path | None:
         if is_runtime_dir(folder):
             return folder
     return None
+
+
+def installed_pythons(uv: str = "uv") -> list[str]:
+    """The Python versions uv finds that PyDEI supports, as "3.14", newest first."""
+    command = [uv, "python", "list", "--only-installed", "--output-format", "json"]
+    try:
+        output = subprocess.run(command, capture_output=True, timeout=30).stdout
+        found = json.loads(output)
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return []
+    versions = {
+        (python["version_parts"]["major"], python["version_parts"]["minor"])
+        for python in found
+        if python["implementation"] == "cpython" and python["variant"] == "default"
+    }
+    supported = sorted((v for v in versions if v >= MIN_PYTHON), reverse=True)
+    return [f"{major}.{minor}" for major, minor in supported]
+
+
+def venv_version(root: Path) -> str | None:
+    """The Python of the project's .venv, as "3.14"; None before there is one."""
+    try:
+        text = (root / ".venv" / "pyvenv.cfg").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    found = re.search(r"^version_info\s*=\s*(\d+\.\d+)", text, re.MULTILINE)
+    return found[1] if found else None
 
 
 def run_sync(

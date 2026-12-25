@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import sys
 
 import flet as ft
 
@@ -21,6 +22,18 @@ async def bring_to_front(page: ft.Page) -> None:
         await page.window.to_front()
 
 
+def report_display_errors(page: ft.Page) -> None:
+    """Print what the client could not show, such as a layout that ends up as a grey box."""
+    seen = set()  # the same error comes again on each redraw
+
+    def report(e: ft.Event) -> None:
+        if e.data not in seen:
+            seen.add(e.data)
+            print(f"Display error: {e.data}", file=sys.stderr)
+
+    page.on_error = report
+
+
 def run(form_class: type[Form]) -> None:
     async def main(page: ft.Page) -> None:
         set_loop(asyncio.get_running_loop())
@@ -35,6 +48,7 @@ def run(form_class: type[Form]) -> None:
         page.window.width = prop("width")
         page.window.height = prop("height")
         form.page = page
+        report_display_errors(page)
         page.add(*form.controls)
         await bring_to_front(page)
         event = form.load_event()

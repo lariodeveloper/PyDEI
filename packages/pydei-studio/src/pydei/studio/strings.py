@@ -26,6 +26,7 @@ TEXT: dict[str, str] = {
         " again."
     ),
     "process_stopped": "Process stopped",
+    "app_ended": "The app did not close in {seconds} seconds and was ended",
     "palette": "Components",
     "search_components": "Search components",
     "no_components": "No components found",

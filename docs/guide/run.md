@@ -10,6 +10,16 @@ Click **Run** or press ++ctrl+f5++. The Studio:
 
 To stop the app, press ++shift+f5++ or close its window. To start it again with your latest changes, press ++ctrl+shift+f5++.
 
+Stopping works like closing the window, so your app can still save its data. Put that code after `run(...)` in `main.py`:
+
+```python
+if __name__ == "__main__":
+    run(MainWindow)
+    save_notes()  # runs when the window closes
+```
+
+An app that doesn't close in 5 seconds is ended without finishing. Stop it a second time to end it right away. An app paused in the debugger is always ended right away.
+
 ## Debug the app
 
 Click **Debug** or press ++f5++ to run the app under the debugger. It takes about a second longer to open, and stops at your [breakpoints](editor.md#breakpoints).
@@ -66,6 +76,8 @@ uv python install 3.13
 The Console shows what the app prints. Errors are in red. It keeps the last 5,000 lines, and the button on the right clears it.
 
 When an error shows a traceback, each file and line in it is underlined: click one to open the file there. Press ++f4++, or use **Run > Go to Last Error**, to go straight to the line of your code where the last error happened. ++alt+left++ goes back.
+
+A line that starts with `Display error:` means that the window could not show something. A grey box in place of a component, or an image that doesn't load, usually has one.
 
 Drag the top edge of the panel to change its height, or click the arrow to collapse it.
 

@@ -165,6 +165,7 @@ class Debugger:
         self._breakpoints: dict[Path, list[int]] = {}
         self._exceptions: list[str] = []
         self._session: _Session | None = None
+        runner.is_paused = lambda: self.stopped is not None
 
     def start(self, breakpoints: dict[Path, list[int]], exceptions: Sequence[str] = ()) -> None:
         """(Re)start the app under the debugger; takes as long as AppRunner.start().

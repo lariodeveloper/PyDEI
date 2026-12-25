@@ -1,4 +1,5 @@
 import asyncio
+from pathlib import Path
 from types import SimpleNamespace
 
 import flet as ft
@@ -44,6 +45,44 @@ def test_small_writes_extend_the_last_block():
     panel.write("out", "b")
     panel._drain()
     assert [c.value for c in panel._console.controls] == ["a\nb"]
+
+
+def _console_text(panel):
+    return "\n".join(c.value or "".join(s.text for s in c.spans) for c in panel._console.controls)
+
+
+def test_traceback_lines_are_links():
+    panel = BottomPanel(on_exit_flushed=lambda: None)
+    went = []
+
+    async def on_link(path, line):
+        went.append((path, line))
+
+    panel.on_link = on_link
+    lines = ["Traceback:", '  File "src/main.py", line 6, in <module>', "    run()"]
+    for line in lines:
+        panel.write("err", line)
+    panel._drain()
+    panel.write("err", "ValueError: x")
+    panel._drain()
+    assert _console_text(panel) == "\n".join([*lines, "ValueError: x"])
+    links = [s for s in panel._console.controls[0].spans if s.on_click]
+    assert [s.text for s in links] == ['File "src/main.py", line 6']
+    asyncio.run(links[0].on_click(None))
+    assert went == [(Path("src/main.py"), 6)]
+    assert list(panel.lines_from_last())[:2] == ["ValueError: x", "    run()"]
+
+
+def test_block_that_loses_its_link_is_plain_again():
+    panel = BottomPanel(on_exit_flushed=lambda: None)
+    panel.write("out", 'File "a.py", line 1')
+    panel.write("out", "after")
+    panel._drain()
+    assert panel._console.controls[0].spans
+    for i in range(4999):
+        panel.write("err", str(i))
+    panel._drain()
+    assert panel._console.controls[0].value == "after" and not panel._console.controls[0].spans
 
 
 def test_flush_loop_survives_errors(monkeypatch):

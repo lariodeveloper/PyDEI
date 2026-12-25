@@ -68,6 +68,19 @@ def test_set_current_line(monkeypatch):
     assert msg["uri"] is None
 
 
+def test_get_position(monkeypatch):
+    asked = []
+
+    async def invoke(self, name, arguments=None, timeout=None):
+        asked.append((name, json.loads(arguments["json"])))
+        return '{"uri": "file:///a.py", "line": 3, "column": 5}'
+
+    monkeypatch.setattr(CodeEditor, "_invoke_method", invoke)
+    position = asyncio.run(CodeEditor().get_position())
+    assert position == {"uri": "file:///a.py", "line": 3, "column": 5}
+    assert asked == [("request", {"op": "position"})]
+
+
 def test_announce(monkeypatch):
     msg = _posted(monkeypatch, lambda ed: ed.announce("Breakpoint added"))
     assert msg == {"type": "announce", "text": "Breakpoint added"}

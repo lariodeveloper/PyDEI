@@ -51,6 +51,7 @@ Breakpoints work with **Debug**. **Run** ignores them.
 | ++ctrl+space++ | Autocomplete |
 | ++f12++ | Go to definition |
 | ++alt+left++ | Go back |
+| ++f4++ | Go to the last error in the Console |
 | ++f5++ | Debug, or continue when the app is paused |
 | ++ctrl+f5++ | Run |
 | ++shift+f5++ | Stop |

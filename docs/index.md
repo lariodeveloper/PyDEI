@@ -7,7 +7,7 @@
 PyDEI brings the productivity of classic RAD tools like Delphi to Python desktop apps. You draw the window, connect events to Python methods and press Run. The result is a normal Python project, which also runs without PyDEI.
 
 !!! warning
-    PyDEI is an early version for Windows. There is no debugger and no installer yet, and file formats and APIs may still change.
+    PyDEI is an early version for Windows. There is no installer yet, and file formats and APIs may still change.
 
 ## User guide
 
@@ -17,7 +17,8 @@ PyDEI brings the productivity of classic RAD tools like Delphi to Python desktop
 4. [Events](guide/events.md)
 5. [Code editor](guide/editor.md)
 6. [Run and console](guide/run.md)
-7. [Run without the Studio](guide/without-studio.md)
+7. [Debug your app](guide/debug.md)
+8. [Run without the Studio](guide/without-studio.md)
 
 ## Project documents
 

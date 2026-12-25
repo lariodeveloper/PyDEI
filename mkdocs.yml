@@ -44,6 +44,7 @@ nav:
       - Events: guide/events.md
       - Code editor: guide/editor.md
       - Run and console: guide/run.md
+      - Debug your app: guide/debug.md
       - Run without the Studio: guide/without-studio.md
   - Development (in Portuguese):
       - Requisitos do projeto: desenvolvimento/requisitos-do-projeto.md

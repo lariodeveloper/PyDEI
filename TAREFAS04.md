@@ -25,7 +25,7 @@ Os passos da release estão na tarefa 18.
 | # | Tarefa | Requisitos | Depende de | Situação |
 |---|---|---|---|---|
 | 1 | Validação técnica dos componentes e do canvas | RF-011, §7.2 | — | Concluída |
-| 2 | Tipos de propriedade e propriedades comuns | RF-007, RF-011, RF-024 | 1 | Pendente |
+| 2 | Tipos de propriedade e propriedades comuns | RF-007, RF-011, RF-024 | 1 | Concluída |
 | 3 | Editores do Object Inspector | RF-007, §7.6 | 2 | Pendente |
 | 4 | Undo/redo | RF-008 | — | Pendente |
 | 5 | Copy/paste e seleção múltipla | RF-009, §7.2 | 4 | Pendente |
@@ -74,18 +74,17 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 **Objetivo:** o Core e o runtime passam a aceitar as propriedades de que o designer completo e os componentes novos precisam. É a base das tarefas 3, 7, 8 e 9.
 
 **Escopo:**
-- Tipos novos no registro: cor, lista e valor vazio ("automático") para tamanhos.
+- Tipos novos no registro: cor, espaçamento e valor vazio ("automático") para tamanhos.
 - Tamanho: largura, altura, mínimo e máximo (§7.2).
 - Espaçamento: margem e *padding*.
 - Aparência: cor de fundo, cor do texto e raio.
 - Tipografia: fonte, tamanho e negrito onde houver texto.
 - `visible` e `semantics_label` (RF-024).
-- Propriedades que dependem do container pai: colunas ocupadas (Grid) e posição (Stack).
 - Validação, serialização determinística e JSON Schema dos tipos novos.
 - Atributos tipados na classe gerada, para o autocomplete.
 - Os formulários existentes abrem e, salvos sem alteração, ficam idênticos byte a byte.
 
-**Decidido na tarefa 1:** tamanho, margem e `visible` vão direto no controle do Flet. Cor de fundo, *padding* e raio pedem um `Container` em volta, criado só quando uma dessas propriedades é usada.
+**Resultado:** ver `docs/desenvolvimento/specs/2026-12-25-property-types-design.md`. O tipo lista foi para a tarefa 7, e as propriedades de Grid e Stack, para a 8.
 
 **Perguntas para o brainstorming:**
 - Todos os componentes ganham todas as propriedades comuns, ou só as que fazem sentido para cada um?
@@ -99,15 +98,15 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 **Objetivo:** editar as propriedades novas sem digitar o valor à mão (RF-007).
 
 **Escopo:**
-- Seletor de cor, com o texto da cor também editável.
-- Seletor de fonte e editor de espaçamentos (os quatro lados juntos ou separados).
-- Editor de lista, para as opções do Select, as colunas da Table e as abas do TabView.
+- Seletor de cor, com o texto da cor também editável. Como no Delphi: lista das cores do tema, valor hexadecimal e uma paleta.
+- Seletor de fonte, com as fontes instaladas no Windows, e editor de espaçamentos (os quatro lados juntos ou separados).
 - Tamanho com a opção "automático".
 - Categorias Appearance, Typography e Accessibility.
 - Restaurar o valor padrão, como hoje.
 
 **Perguntas para o brainstorming:**
 - O Flet não tem seletor de cor próprio. Paleta pronta com campo de texto, ou um seletor completo feito no Studio?
+- Com as propriedades novas, a lista ficou longa. Uma aba **Favorites** com as mais usadas, como no Lazarus, um campo de busca de propriedades, os dois ou nenhum?
 
 **Pronto quando:** cada propriedade da tarefa 2 tem um editor, e um valor inválido mostra o erro sem perder o que foi digitado.
 
@@ -173,6 +172,7 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 **Escopo:** para cada componente:
 - Registro, validação, componente tipado no runtime e desenho no modo de design.
 - Eventos próprios, como `on_change`, com o valor novo.
+- Tipo lista no registro e editor de lista no Inspector, para as opções do Select. A Table e o TabView vão usá-los depois.
 - Ícone na paleta, e foco desligado na área de design (`_take_no_focus`).
 - Tabela no guia.
 - Image: arquivos de `src/assets`, escolhidos no Inspector, com o texto alternativo.
@@ -190,6 +190,7 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Escopo:**
 - Registro, runtime e modo de design dos quatro, com o caminho escolhido na tarefa 1.
+- Propriedades que dependem do container pai: colunas ocupadas (Grid) e posição (Stack).
 - Troca das faixas de inserção por um indicador sobreposto, em todos os containers, inclusive Column e Row. O designer fica igual ao app.
 - No Stack, o componente cai no ponto do mouse; no Grid, antes ou depois do filho apontado.
 - TabView: criar, renomear, reordenar e apagar abas; no designer, clicar numa aba a mostra.
@@ -211,6 +212,7 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - **Table:** colunas definidas no designer, linhas preenchidas pelo código, seleção de linha com evento e rolagem com muitas linhas.
 - **Dialog:** um formulário próprio, com os três arquivos, desenhado no designer, aberto e fechado pelo código, com o resultado devolvido a quem o abriu, em eventos `def` e `async def`.
 - Mensagem e confirmação prontas, para o caso comum.
+- Botão do Enter, botão do Esc e resultado do diálogo, como `Default`, `Cancel` e `ModalResult` no Delphi.
 
 **Decidido na tarefa 1:** o Dialog é mostrado como `AlertDialog`. A Table é um `DataTable` com linhas sob demanda: 1 000 linhas levam cerca de 0,4 s e 5 000, cerca de 2 s. Paginação fica para depois. Navegar entre formulários comuns continua em aberto (§23.2).
 

@@ -5,6 +5,7 @@ import asyncio
 import flet as ft
 import pytest
 
+from pydei.core import get_spec
 from pydei.designer import create_project, ops
 from pydei.studio.environment import find_runtime_dir
 from pydei.studio.inspector import Inspector
@@ -47,13 +48,10 @@ def test_nothing_selected(inspector):
 def test_one_editor_per_type(state, inspector):
     add(state, "Label")
     kinds = {name: type(editor) for name, editor in inspector.editors.items()}
-    assert kinds == {
-        "name": ft.TextField,
-        "value": ft.TextField,
-        "expand": ft.Switch,
-        "size": ft.TextField,
-        "bold": ft.Switch,
-    }
+    assert set(kinds) == {"name", *(p.name for p in get_spec("Label").props)}
+    assert kinds["value"] is kinds["size"] is kinds["bgcolor"] is kinds["margin"] is ft.TextField
+    assert kinds["bold"] is ft.Switch
+    assert kinds["text_align"] is ft.Dropdown
     state.select(state.doc.form.children[0].id)
     assert type(inspector.editors["alignment"]) is ft.Dropdown
 
@@ -81,6 +79,36 @@ def test_steps_of_a_number(state, inspector):
     write(inspector.editors["size"], "0")
     less.on_click(None)
     assert label.props["size"] == 0  # a negative size breaks the layout
+
+
+def test_automatic_is_an_empty_field(state, inspector):
+    label = add(state, "Label")
+    width = inspector.editors["width"]
+    assert width.value == "" and width.hint_text == "auto"
+    assert inspector.editors["size"].hint_text is None
+    less, more = inspector.steps["width"]
+    less.on_click(None)
+    assert "width" not in label.props
+    more.on_click(None)
+    assert label.props["width"] == 1
+    write(width, "")
+    assert "width" not in label.props
+
+
+def test_minimum_of_the_steps(state, inspector):
+    field = add(state, "TextField")
+    write(inspector.editors["max_length"], "1")
+    inspector.steps["max_length"][0].on_click(None)
+    assert field.props["max_length"] == 1
+
+
+def test_sides_are_written_as_text(state, inspector):
+    label = add(state, "Label")
+    write(inspector.editors["margin"], "top 4, left 8")
+    assert label.props["margin"] == {"top": 4, "left": 8}
+    assert inspector.editors["margin"].value == "top 4, left 8"
+    write(inspector.editors["margin"], "4 4")
+    assert "left 8, top 4" in inspector.editors["margin"].error
 
 
 def test_switch_and_list(state, inspector):

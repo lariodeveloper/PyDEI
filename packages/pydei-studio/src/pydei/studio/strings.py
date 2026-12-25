@@ -38,6 +38,7 @@ TEXT: dict[str, str] = {
     "properties": "Properties",
     "events": "Events",
     "inspector": "Object Inspector",
+    "automatic": "auto",
     "restore_default": "Restore the default",
     "decrease": "Decrease",
     "increase": "Increase",

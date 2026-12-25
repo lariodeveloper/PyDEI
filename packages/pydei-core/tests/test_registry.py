@@ -1,3 +1,4 @@
+from pydei.core import check_value
 from pydei.core.registry import CROSS_AXIS, MAIN_AXIS, PROP_CATEGORIES, REGISTRY, get_spec
 
 
@@ -27,12 +28,10 @@ def test_unknown_type():
     assert get_spec("Slider") is None
 
 
-def test_defaults_match_types_and_choices():
+def test_defaults_are_valid_values():
     for spec in REGISTRY.values():
         for p in spec.props:
-            assert type(p.default) is p.type, (spec.type, p.name)
-            if p.choices:
-                assert p.default in p.choices
+            assert check_value(p, p.default) is None, (spec.type, p.name)
 
 
 def test_every_property_has_a_known_category():
@@ -42,3 +41,18 @@ def test_every_property_has_a_known_category():
     assert found["expand"] == "Layout"
     assert found["bold"] == "Typography"
     assert found["disabled"] == "Behavior"
+    assert found["bgcolor"] == "Appearance"
+    assert found["semantics_label"] == "Accessibility"
+
+
+def test_common_properties():
+    common = {"width", "height", "min_width", "min_height", "max_width", "max_height"}
+    common |= {"margin", "padding", "bgcolor", "border_radius", "visible", "disabled", "tooltip"}
+    text = {"color", "font_family", "size", "bold", "italic", "semantics_label"}
+    for name in ("Column", "Row", "Button", "TextField"):
+        assert common <= {p.name for p in get_spec(name).props}
+    assert common - {"disabled"} <= {p.name for p in get_spec("Label").props}
+    for name in ("Label", "Button", "TextField"):
+        assert text <= {p.name for p in get_spec(name).props}
+    assert get_spec("Row").prop("padding").default == 0
+    assert get_spec("Button").prop("padding").default is None  # the one Material gives it

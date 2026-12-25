@@ -24,6 +24,20 @@ def test_default_props_are_omitted():
     assert '"spacing"' not in dumps(doc)
 
 
+def test_spacing_sides_have_a_fixed_order():
+    doc = loads(CANONICAL)
+    doc.form.children[0].props["margin"] = {"bottom": 1, "left": 2}
+    out = dumps(doc)
+    assert out.index('"left": 2') < out.index('"bottom": 1')
+    assert dumps(loads(out)) == out
+
+
+def test_automatic_is_omitted():
+    doc = loads(CANONICAL)
+    doc.form.children[0].props["width"] = None
+    assert dumps(doc) == CANONICAL
+
+
 def test_unknown_fields_are_preserved_after_known_ones():
     text = CANONICAL.replace('"schema_version": 1,', '"schema_version": 1,\n  "zeta": {"a": 1},')
     out = dumps(loads(text))

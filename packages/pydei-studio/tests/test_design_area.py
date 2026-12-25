@@ -80,6 +80,16 @@ def drawn(control, kind):
     return None
 
 
+def ancestors(control, target):
+    """The controls around `target`, or an empty list."""
+    for child in [getattr(control, "content", None), *(getattr(control, "controls", None) or [])]:
+        if child is target:
+            return [control]
+        if isinstance(child, ft.Control) and (found := ancestors(child, target)):
+            return [control, *found]
+    return []
+
+
 def test_canvas_controls_take_no_focus(state):
     """Tab in the Inspector must not go to a control that the next change redraws."""
     column = state.doc.form.children[0]
@@ -94,6 +104,49 @@ def test_canvas_controls_take_no_focus(state):
     state.select(None)
     assert drawn(area, ft.Button).disabled
     assert drawn(area, ft.Button).style is None
+
+
+def test_canvas_keeps_the_style_of_a_button(state):
+    button = ops.add_component(state.doc, "Button", state.doc.form.children[0].id, 0)
+    for name, value in {"padding": 30, "color": "error", "autofocus": True}.items():
+        ops.set_prop(state.doc, button.id, name, value)
+    area = build_design_area(state, None)
+    state.select(None)
+    style = drawn(area, ft.Button).style
+    assert style.padding.left == 30
+    assert style.color == {ft.ControlState.DISABLED: ft.Colors.ERROR}
+    assert drawn(area, ft.Button).autofocus is False
+
+
+def test_an_invisible_component_is_faded(state):
+    label = ops.add_component(state.doc, "Label", state.doc.form.children[0].id, 0)
+    ops.set_prop(state.doc, label.id, "visible", False)
+    area = build_design_area(state, None)
+    state.select(None)
+    assert frames(area, {})[label.id].opacity == 0.4
+    text = drawn(area, ft.Text)
+    assert text.value == "Label"
+    assert all(c.visible for c in ancestors(area, text))
+
+
+def test_a_disabled_container_can_still_be_used(state):
+    column = state.doc.form.children[0]
+    ops.set_prop(state.doc, column.id, "disabled", True)
+    ops.add_component(state.doc, "Button", column.id, 0)
+    ops.add_component(state.doc, "TextField", column.id, 1)
+    area = build_design_area(state, None)
+    state.select(None)
+    field = drawn(area, ft.TextField)
+    assert field.disabled
+    assert not any(c.disabled for c in ancestors(area, field))
+    assert drawn(area, ft.Button).style is None  # grey, as in the app
+
+
+def test_background_of_the_form(state):
+    ops.set_prop(state.doc, state.doc.form.id, "bgcolor", "primary_container")
+    area = build_design_area(state, None)
+    state.select(None)
+    assert area.controls[0].content.bgcolor == ft.Colors.PRIMARY_CONTAINER
 
 
 def test_click_selects_at_once_and_a_second_one_opens_the_event(state):

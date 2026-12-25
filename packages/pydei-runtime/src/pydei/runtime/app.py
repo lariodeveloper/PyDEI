@@ -10,6 +10,7 @@ from pydei.core import get_spec
 
 from .events import dispatch, report_error
 from .form import Form
+from .renderer import flet_color
 from .updates import set_loop
 
 
@@ -34,19 +35,23 @@ def report_display_errors(page: ft.Page) -> None:
     page.on_error = report
 
 
+def set_up_window(page: ft.Page, props: dict[str, object]) -> None:
+    """Apply the Form's properties to the window."""
+    values = {p.name: props.get(p.name, p.default) for p in get_spec("Form").props}
+    page.title = values["title"]
+    page.bgcolor = flet_color(values["bgcolor"])
+    for name in ("width", "height", "min_width", "min_height", "resizable"):
+        setattr(page.window, name, values[name])
+    if values["maximized"]:
+        page.window.maximized = True
+
+
 def run(form_class: type[Form]) -> None:
     async def main(page: ft.Page) -> None:
         set_loop(asyncio.get_running_loop())
         form = form_class()
         root = form._doc.form
-        spec = get_spec("Form")
-
-        def prop(name: str) -> object:
-            return root.props.get(name, spec.prop(name).default)
-
-        page.title = prop("title")
-        page.window.width = prop("width")
-        page.window.height = prop("height")
+        set_up_window(page, root.props)
         form.page = page
         report_display_errors(page)
         page.add(*form.controls)

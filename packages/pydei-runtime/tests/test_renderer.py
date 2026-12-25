@@ -4,11 +4,20 @@ import flet as ft
 import pytest
 
 from pydei.core import Node
-from pydei.runtime.renderer import apply_prop, build_control
+from pydei.runtime import renderer
+from pydei.runtime.renderer import apply_prop
 
 
 def n(type_, **props):
     return Node(id=str(uuid.uuid4()), type=type_, name="x1", props=props)
+
+
+def build_control(node, children):
+    return renderer.build_control(node, children)[0]
+
+
+def box(node, children=()):
+    return renderer.build_control(node, list(children))[1]
 
 
 def test_label():
@@ -38,7 +47,7 @@ def test_cross_axis_and_scroll():
     assert col.scroll == ft.ScrollMode.AUTO
     row = build_control(n("Row", wrap=True), [])
     assert row.vertical_alignment == ft.CrossAxisAlignment.CENTER and row.wrap
-    apply_prop(col, "Column", "scroll", False)
+    apply_prop(col, None, "Column", "scroll", {"scroll": False})
     assert col.scroll is None
 
 
@@ -66,9 +75,73 @@ def test_unknown_prop_is_ignored():
 def test_expand_false_is_left_unset():
     # Flet 1.1.4 wraps any control whose expand is not None in Expanded, which breaks a
     # wrapping Row (the child of a Flutter Wrap): the screen shows a grey error box.
-    button = build_control(n("Button"), [])
-    assert button.expand is None
-    apply_prop(button, "Button", "expand", True)
-    assert button.expand is True
-    apply_prop(button, "Button", "expand", False)
-    assert button.expand is None
+    button, outer = renderer.build_control(n("Button"), [])
+    assert outer.expand is None
+    apply_prop(button, outer, "Button", "expand", {"expand": True})
+    assert outer.expand is True and button.expand is None
+    apply_prop(button, outer, "Button", "expand", {"expand": False})
+    assert outer.expand is None
+
+
+@pytest.mark.parametrize("kind", ["Column", "Row", "Label", "Button", "TextField"])
+def test_the_box_has_the_size_and_the_place(kind):
+    props = {"width": 50, "min_height": 9, "margin": {"left": 3}, "visible": False}
+    c = box(n(kind, tooltip="Tip", **props))
+    assert isinstance(c, ft.Container)
+    assert (c.width, c.min_height, c.max_width) == (50, 9, None)
+    assert c.margin == ft.Margin(3, 0, 0, 0)
+    assert c.visible is False and c.tooltip == "Tip"
+    assert box(n(kind)).tooltip is None
+
+
+@pytest.mark.parametrize("kind", ["Column", "Row", "Label"])
+def test_the_box_draws_what_the_control_cannot(kind):
+    c = box(n(kind, bgcolor="#253142", padding=4, border_radius=6))
+    assert (c.bgcolor, c.border_radius, c.padding) == ("#253142", 6, ft.Padding.all(4))
+
+
+def test_theme_color():
+    assert build_control(n("Label", color="on_surface"), []).color == ft.Colors.ON_SURFACE
+
+
+def test_label_text():
+    props = {"font_family": "Consolas", "italic": True, "text_align": "end", "max_lines": 2}
+    c = build_control(n("Label", semantics_label="Total", **props), [])
+    assert (c.font_family, c.italic, c.text_align) == ("Consolas", True, ft.TextAlign.END)
+    assert (c.max_lines, c.overflow) == (2, ft.TextOverflow.ELLIPSIS)
+    assert c.semantics_label == "Total"
+    c = build_control(n("Label"), [])
+    assert (c.font_family, c.max_lines, c.overflow, c.semantics_label) == (None,) * 4
+
+
+def test_button_style():
+    assert build_control(n("Button"), []).style is None  # Material's
+    c = build_control(n("Button", bgcolor="primary", padding=30, border_radius=2), [])
+    assert c.bgcolor == ft.Colors.PRIMARY and c.style.padding == ft.Padding.all(30)
+    assert c.style.shape.radius == 2 and c.style.text_style is None
+    text = build_control(n("Button", italic=True), []).style.text_style
+    assert text.italic and text.size == 14 and text.weight == ft.FontWeight.W_500
+    text = build_control(n("Button", bold=True, size=20), []).style.text_style
+    assert text.size == 20 and text.weight == ft.FontWeight.BOLD
+
+
+def test_button_label_for_screen_readers():
+    c = build_control(n("Button", text="X", semantics_label="Close"), [])
+    assert (c.content.value, c.content.semantics_label) == ("X", "Close")
+
+
+def test_textfield_style():
+    c = build_control(n("TextField"), [])
+    assert (c.text_style, c.border, c.content_padding, c.text_size) == (None,) * 4
+    props = {"bold": True, "size": 20, "border_radius": 9, "padding": {"top": 1}}
+    c = build_control(n("TextField", max_length=5, read_only=True, autofocus=True, **props), [])
+    assert c.text_size == 20 and c.text_style.weight == ft.FontWeight.BOLD
+    assert c.border.border_radius == 9 and c.content_padding == ft.Padding(0, 1, 0, 0)
+    assert c.max_length == 5 and c.read_only and c.autofocus
+
+
+def test_textfield_label_for_screen_readers():
+    merged = box(n("TextField", semantics_label="Customer")).content
+    assert isinstance(merged, ft.MergeSemantics)  # Semantics alone does not reach the reader
+    assert merged.content.label == "Customer"
+    assert isinstance(merged.content.content, ft.TextField)

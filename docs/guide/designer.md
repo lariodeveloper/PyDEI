@@ -31,9 +31,55 @@ The **Properties** tab groups the properties of the selected component. A proper
 
 Property names are the same ones you use in the code.
 
+In the Inspector, a property that reads *auto* has no value: the component decides. Clear the field to go back to *auto*.
+
+### Colors
+
+A color is `#RRGGBB`, such as `#253142`, or a theme color. A theme color changes with the light and the dark theme of Windows, so the text stays readable in both. Pair each background with its `on_` color, such as `primary` and `on_primary`.
+
+Theme colors: `primary`, `on_primary`, `primary_container`, `on_primary_container`, `secondary`, `on_secondary`, `secondary_container`, `on_secondary_container`, `tertiary`, `on_tertiary`, `tertiary_container`, `on_tertiary_container`, `error`, `on_error`, `error_container`, `on_error_container`, `surface`, `on_surface`, `on_surface_variant`, `surface_container_low`, `surface_container`, `surface_container_high`, `outline`, `outline_variant`.
+
+### Spacing
+
+`margin` and `padding` are one number for the four sides, or only the sides you want. In the Inspector, type `8` or `left 8, top 4`. In the code:
+
+```python
+self.title_label.margin = 8
+self.title_label.margin = {"left": 8, "top": 4}
+```
+
 ## Components
 
 These are the components of this version. Every one except the Form also has a `name`, which you choose.
+
+### Common properties
+
+Every component except the Form has the ones marked *all*.
+
+| Property | Default | Components | What it does |
+|---|---|---|---|
+| `tooltip` | empty | all | Text shown when the mouse stops over the component |
+| `expand` | off | all | Fill the free space of the container |
+| `width` | auto | all | Fixed width |
+| `height` | auto | all | Fixed height |
+| `min_width` | auto | all | Never narrower than this |
+| `min_height` | auto | all | Never shorter than this |
+| `max_width` | auto | all | Never wider than this |
+| `max_height` | auto | all | Never taller than this |
+| `margin` | `0` | all | Space outside the component |
+| `padding` | `0`, auto in `Button` and `TextField` | all | Space between the edge of the component and its content |
+| `bgcolor` | auto | all | Background color |
+| `border_radius` | `0`, auto in `Button` and `TextField` | all | How round the corners are |
+| `visible` | on | all | Off hides the component, and the others take its place. The designer shows it faded |
+| `disabled` | off | `Column`, `Row`, `Button`, `TextField` | It cannot be used. In a Column or a Row, neither can what is inside |
+| `color` | auto | `Label`, `Button`, `TextField` | Color of the text |
+| `font_family` | empty | `Label`, `Button`, `TextField` | Name of a font installed in Windows, such as `Consolas` |
+| `bold` | off | `Label`, `Button`, `TextField` | Bold text |
+| `italic` | off | `Label`, `Button`, `TextField` | Italic text |
+| `semantics_label` | empty | `Label`, `Button`, `TextField` | What a screen reader says instead of the text, such as `Close` for a button that shows `X` |
+
+!!! note
+    In a Column with `horizontal_alignment` set to `stretch`, `width` and `max_width` have no effect.
 
 ### Form
 
@@ -44,6 +90,11 @@ The window itself. Its name is the name of the file.
 | `title` | file name | Text in the title bar |
 | `width` | `800` | Width of the window when it opens |
 | `height` | `600` | Height of the window when it opens |
+| `min_width` | auto | The user cannot make the window narrower than this |
+| `min_height` | auto | The user cannot make the window shorter than this |
+| `bgcolor` | auto | Background color |
+| `resizable` | on | The user can change the size of the window |
+| `maximized` | off | The window opens maximized |
 
 Event: `on_load`.
 
@@ -54,7 +105,6 @@ Event: `on_load`.
 | `spacing` | `10` | Space between the components |
 | `alignment` | `start` | Vertical position: `start`, `center`, `end`, `space_between`, `space_around` or `space_evenly` |
 | `horizontal_alignment` | `start` | Horizontal position: `start`, `center`, `end` or `stretch` |
-| `expand` | off | Fill the free space of the container |
 | `scroll` | off | Show a scroll bar when the content does not fit |
 
 ### Row
@@ -64,7 +114,6 @@ Event: `on_load`.
 | `spacing` | `10` | Space between the components |
 | `alignment` | `start` | Horizontal position: `start`, `center`, `end`, `space_between`, `space_around` or `space_evenly` |
 | `vertical_alignment` | `center` | Vertical position: `start`, `center`, `end` or `stretch` |
-| `expand` | off | Fill the free space of the container |
 | `wrap` | off | Continue on the next line when the content does not fit |
 
 ### Label
@@ -73,16 +122,16 @@ Event: `on_load`.
 |---|---|---|
 | `value` | `Label` | The text |
 | `size` | `14` | Size of the text |
-| `bold` | off | Bold text |
-| `expand` | off | Fill the free space of the container |
+| `text_align` | `start` | Position of the text in the width of the Label: `start`, `center` or `end` |
+| `max_lines` | auto | A longer text is cut and ends with "…" |
 
 ### Button
 
 | Property | Default | What it does |
 |---|---|---|
 | `text` | `Button` | Text on the button |
-| `disabled` | off | The button cannot be clicked |
-| `expand` | off | Fill the free space of the container |
+| `size` | auto | Size of the text |
+| `autofocus` | off | The button has the keyboard focus when the form opens |
 
 Event: `on_click`.
 
@@ -94,8 +143,11 @@ Event: `on_click`.
 | `label` | empty | Title of the field |
 | `hint` | empty | Hint shown while the field is empty |
 | `password` | off | Hide what is typed |
-| `disabled` | off | The field cannot be edited |
-| `expand` | off | Fill the free space of the container |
+| `read_only` | off | The user can select and copy the text, but not change it |
+| `max_length` | auto | How many characters fit. A counter shows below the field |
+| `size` | auto | Size of the text |
+| `text_align` | `start` | Position of the text in the field: `start`, `center` or `end` |
+| `autofocus` | off | The field has the keyboard focus when the form opens |
 
 Events: `on_change` and `on_submit` (the user pressed ++enter++).
 

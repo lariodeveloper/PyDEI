@@ -1,7 +1,7 @@
 import asyncio
 from types import SimpleNamespace
 
-from pydei.runtime.app import bring_to_front, report_display_errors
+from pydei.runtime.app import bring_to_front, report_display_errors, set_up_window
 
 
 class FakeWindow:
@@ -37,3 +37,19 @@ def test_display_errors_are_printed_once(capsys):
     for text in ("bad layout", "bad layout", "no image"):
         page.on_error(SimpleNamespace(data=text))
     assert capsys.readouterr().err == "Display error: bad layout\nDisplay error: no image\n"
+
+
+def test_window_properties():
+    page = SimpleNamespace(window=SimpleNamespace(maximized=None))
+    set_up_window(page, {"title": "T", "bgcolor": "surface", "min_width": 300})
+    window = page.window
+    assert (page.title, page.bgcolor) == ("T", "surface")
+    assert (window.width, window.height, window.min_width, window.min_height) == (
+        800,
+        600,
+        300,
+        None,
+    )
+    assert window.resizable is True and window.maximized is None  # False would restore it
+    set_up_window(page, {"maximized": True, "resizable": False})
+    assert window.maximized is True and window.resizable is False

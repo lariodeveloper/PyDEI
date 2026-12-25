@@ -60,6 +60,7 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Notificação durante o fechamento | `on_notification` não confere `studio.closing`; um diagnóstico publicado durante o fechamento só gera um traceback no stderr. | Quando incomodar |
 | Aba Problems redesenhada inteira | Cada mudança reconstrói todas as linhas e atualiza o painel todo. Atualizar só a lista e limitar o número de linhas (por exemplo 500). | Quando houver muitos problemas |
 | Teste de latência no CI | Mede cerca de 0,51 s contra o limite de 1 s; pode falhar num runner sobrecarregado. | Se falhar no CI |
+| Teste do debugger instável | `test_debug_run_waits_for_the_debugger` falhou uma vez no 3.12, com três suítes ao mesmo tempo (2026-12-25), e passou nas repetições. Suspeita: o teste confere a porta conectando e desconectando, e o debugpy pode tratar isso como o fim do cliente. | Se falhar no CI |
 
 ### Studio: redesenho da interface
 
@@ -68,8 +69,11 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Pendência | Detalhe | Quando |
 |---|---|---|
 | Valores locais sem criptografia | O valor das variáveis locais de uma configuração de execução fica em texto puro nas preferências do Studio (`run_env`). O Gerenciador de Credenciais do Windows seria o lugar para senhas. | Quando incomodar |
-| Propriedades de aparência dos componentes | Cor de fundo e do texto, raio, tamanho, margem, fonte, `visible` e rótulo acessível ainda não existem no Core nem no runtime. As categorias Appearance, Typography e Accessibility do inspetor dependem delas. | 0.4 |
-| Editores especializados que faltam | Seletor de cor, de fonte e editor de espaçamentos. Dependem das propriedades acima. | 0.4 |
+| Propriedades que o Delphi tem e o PyDEI não | Borda e ícone no botão, só números e maiúsculas no TextField (`NumbersOnly`, `CharCase`), cursor do mouse, menu de contexto, ordem do Tab, herança de fonte e cor do container e referência a outro componente (`FocusControl`). | Quando fizer falta |
+| `width` numa Column com `stretch` | O Flutter dá ao filho a largura inteira e ignora `width` e `max_width`. O guia avisa. | Quando incomodar |
+| JSON Schema das propriedades | O schema publicado descreve `props` como um objeto aberto; tipos e valores são conferidos só pelo `validate`. | Quando alguém usar o schema fora do Studio |
+| Rótulo acessível num leitor de tela | O `semantics_label` foi conferido no depurador de semântica do Flutter, não no Narrador. | 1.0 (acessibilidade) |
+| Editores especializados que faltam | Seletor de cor, de fonte e editor de espaçamentos. As propriedades já existem, com campos de texto simples. | 0.4 |
 | Componentes novos na biblioteca | Grid, Stack, CheckBox, ComboBox (`Select`), TabView e ScrollArea já estão no escopo da 1.0. Radio, Switch, Slider, Panel e DataGrid aparecem na proposta e estão fora dele: decidir. | 0.4 |
 | Canvas: aparência | Grid pontilhado (só como referência visual), moldura de janela em volta do form, limites de Rows e Columns, indicador de inserção mais claro e etiqueta com o nome do componente selecionado. | 0.4 |
 | Canvas: foco dos componentes novos | O canvas não pode receber foco, senão o Tab do inspetor cai num controle que será refeito. O Flet não tem como excluir uma área do foco, então `_take_no_focus` trata TextField e Button um a um. Cada componente novo que aceite foco precisa entrar ali. | 0.4, com os componentes novos |

@@ -1,5 +1,7 @@
 """PyDEI components: typed wrappers over Flet controls used by the user's code."""
 
+from typing import NoReturn
+
 import flet as ft
 
 from pydei.core import ComponentSpec, Node, check_value, get_spec
@@ -12,23 +14,39 @@ _OWN = frozenset({"name", "type", "control"})
 _EDITED_BY_USER = frozenset({("TextField", "value")})
 
 
+class _Sides(dict):
+    """The sides of a spacing. Read-only: changing one of them would not update the screen."""
+
+    def _read_only(self, *args: object, **kwargs: object) -> NoReturn:
+        raise TypeError("Assign the whole property, as in: label.margin = {'left': 8}")
+
+    __setitem__ = __delitem__ = update = pop = popitem = clear = setdefault = __ior__ = _read_only
+
+
+def _frozen(value: object) -> object:
+    return _Sides(value) if isinstance(value, dict) else value
+
+
 class Component:
     """Assigning a property updates the screen. The Flet control is in `.control`."""
 
     name: str
     type: str
     control: ft.Control
+    _box: ft.Control
     _spec: ComponentSpec | None
     _values: dict[str, object]
 
-    def __init__(self, node: Node, control: ft.Control) -> None:
+    def __init__(self, node: Node, control: ft.Control, box: ft.Control) -> None:
         spec = get_spec(node.type)
-        values = {p.name: node.props.get(p.name, p.default) for p in spec.props} if spec else {}
+        props = spec.props if spec else ()
+        values = {p.name: _frozen(node.props.get(p.name, p.default)) for p in props}
         object.__setattr__(self, "_spec", spec)
         object.__setattr__(self, "_values", values)
         object.__setattr__(self, "name", node.name)
         object.__setattr__(self, "type", node.type)
         object.__setattr__(self, "control", control)
+        object.__setattr__(self, "_box", box)
 
     def __getattr__(self, name: str) -> object:
         values = object.__getattribute__(self, "_values")
@@ -61,49 +79,79 @@ class Component:
         if prop is None:
             raise AttributeError(f"{self.type} has no property {name!r}")
         if message := check_value(prop, value):
-            wrong_choice = prop.choices and type(value) is prop.type
-            raise (ValueError if wrong_choice else TypeError)(f"{self.name}.{name}: {message}")
-        self._values[name] = value
-        apply_prop(self.control, self.type, name, value)
-        request_update(self.control)
+            wrong_type = message.startswith("expected")
+            raise (TypeError if wrong_type else ValueError)(f"{self.name}.{name}: {message}")
+        self._values[name] = _frozen(value)
+        apply_prop(self.control, self._box, self.type, name, self._values)
+        request_update(self._box)
 
 
-class Column(Component):
+class _Visual(Component):
+    """What every component has."""
+
+    tooltip: str
+    expand: bool
+    width: int | None
+    height: int | None
+    min_width: int | None
+    min_height: int | None
+    max_width: int | None
+    max_height: int | None
+    margin: int | dict[str, int]
+    padding: int | dict[str, int] | None
+    bgcolor: str | None
+    border_radius: int | None
+    visible: bool
+
+
+class _WithText(_Visual):
+    color: str | None
+    font_family: str
+    size: int | None
+    bold: bool
+    italic: bool
+    semantics_label: str
+
+
+class Column(_Visual):
     spacing: int
     alignment: str
     horizontal_alignment: str
-    expand: bool
+    disabled: bool
     scroll: bool
 
 
-class Row(Component):
+class Row(_Visual):
     spacing: int
     alignment: str
     vertical_alignment: str
-    expand: bool
     wrap: bool
+    disabled: bool
 
 
-class Label(Component):
+class Label(_WithText):
     value: str
     size: int
-    bold: bool
-    expand: bool
+    text_align: str
+    max_lines: int | None
 
 
-class Button(Component):
+class Button(_WithText):
     text: str
     disabled: bool
-    expand: bool
+    autofocus: bool
 
 
-class TextField(Component):
+class TextField(_WithText):
     value: str
     label: str
     hint: str
+    text_align: str
     password: bool
+    read_only: bool
+    max_length: int | None
     disabled: bool
-    expand: bool
+    autofocus: bool
 
 
 COMPONENT_CLASSES: dict[str, type[Component]] = {

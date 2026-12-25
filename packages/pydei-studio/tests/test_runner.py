@@ -264,7 +264,12 @@ def start_window(root: Path, setup: str = ""):
     write_main(root, WINDOW.format(setup=setup))
     runner, out, exits = recording_runner(root)
     runner.start()
-    wait_until(lambda: ("stdout", "ready") in out)
+    try:
+        # the first Tk window on a cold CI machine took more than 10 s
+        wait_until(lambda: ("stdout", "ready") in out, timeout=60)
+    except AssertionError:
+        runner.stop()
+        pytest.fail(f"no window; output: {out}, exit: {exits}")
     return runner, out, exits
 
 

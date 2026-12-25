@@ -24,7 +24,7 @@ Os passos da release estão na tarefa 18.
 
 | # | Tarefa | Requisitos | Depende de | Situação |
 |---|---|---|---|---|
-| 1 | Validação técnica dos componentes e do canvas | RF-011, §7.2 | — | Pendente |
+| 1 | Validação técnica dos componentes e do canvas | RF-011, §7.2 | — | Concluída |
 | 2 | Tipos de propriedade e propriedades comuns | RF-007, RF-011, RF-024 | 1 | Pendente |
 | 3 | Editores do Object Inspector | RF-007, §7.6 | 2 | Pendente |
 | 4 | Undo/redo | RF-008 | — | Pendente |
@@ -33,7 +33,7 @@ Os passos da release estão na tarefa 18.
 | 7 | Componentes simples | RF-011 | 2, 3 | Pendente |
 | 8 | Componentes de layout | RF-011, §9 | 1, 2, 3 | Pendente |
 | 9 | Table e Dialog | RF-011 | 1, 2, 3 | Pendente |
-| 10 | Canvas: aparência e navegação | RF-004, §7.2 | 1 | Pendente |
+| 10 | Canvas: aparência e navegação | RF-004, §7.2 | 1, 8 | Pendente |
 | 11 | Preview | RF-010 | 7, 8 | Pendente |
 | 12 | Eventos e métodos em sincronia | RF-013, RF-014, §10.1 | 4 | Pendente |
 | 13 | Renomear formulários | §7.5 | — | Pendente |
@@ -65,6 +65,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - Dá para desenhar alças, contornos e etiquetas por cima do componente selecionado sem mudar o layout dele?
 - O app pode ter tema claro ou escuro próprio dentro do canvas, sem seguir o Windows?
 
+**Resultado:** nenhum componente ficou bloqueado. Decisões e medições em `docs/desenvolvimento/specs/2026-12-25-components-validation-design.md`.
+
 **Pronto quando:** a especificação tem a decisão de cada componente e do canvas, com o resultado de cada protótipo, e as tarefas 2, 8, 9 e 10 estão ajustadas conforme ela.
 
 ## 2. Tipos de propriedade e propriedades comuns
@@ -78,9 +80,12 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - Aparência: cor de fundo, cor do texto e raio.
 - Tipografia: fonte, tamanho e negrito onde houver texto.
 - `visible` e `semantics_label` (RF-024).
+- Propriedades que dependem do container pai: colunas ocupadas (Grid) e posição (Stack).
 - Validação, serialização determinística e JSON Schema dos tipos novos.
 - Atributos tipados na classe gerada, para o autocomplete.
 - Os formulários existentes abrem e, salvos sem alteração, ficam idênticos byte a byte.
+
+**Decidido na tarefa 1:** tamanho, margem e `visible` vão direto no controle do Flet. Cor de fundo, *padding* e raio pedem um `Container` em volta, criado só quando uma dessas propriedades é usada.
 
 **Perguntas para o brainstorming:**
 - Todos os componentes ganham todas as propriedades comuns, ou só as que fazem sentido para cada um?
@@ -185,13 +190,16 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Escopo:**
 - Registro, runtime e modo de design dos quatro, com o caminho escolhido na tarefa 1.
-- Indicador de inserção próprio de cada um.
+- Troca das faixas de inserção por um indicador sobreposto, em todos os containers, inclusive Column e Row. O designer fica igual ao app.
+- No Stack, o componente cai no ponto do mouse; no Grid, antes ou depois do filho apontado.
 - TabView: criar, renomear, reordenar e apagar abas; no designer, clicar numa aba a mostra.
 - Mover componentes entre os containers novos e os antigos.
 
+**Decidido na tarefa 1:** Grid é `ResponsiveRow`, Stack é `Stack`, ScrollView é uma coluna ou linha com `scroll`, e TabView é `Tabs` com `TabBar` e conteúdo trocado, sem `TabBarView`. O filho do Grid escolhe quantas colunas ocupa. A spec da tarefa 1 traz o cálculo da posição do mouse.
+
 **Perguntas para o brainstorming:**
 - O ScrollView é um componente próprio ou basta o `scroll` que a Column já tem?
-- No Grid, o filho escolhe quantas colunas ocupa? Se sim, essa propriedade só vale dentro de um Grid.
+- No Grid, a largura do filho muda com o tamanho da janela (`xs`, `md`) já na 0.4?
 
 **Pronto quando:** um formulário com abas, e uma grade dentro de uma delas, é montado só arrastando e aparece igual no app.
 
@@ -201,12 +209,14 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Escopo:**
 - **Table:** colunas definidas no designer, linhas preenchidas pelo código, seleção de linha com evento e rolagem com muitas linhas.
-- **Dialog:** desenhado no designer, aberto e fechado pelo código, com o resultado devolvido a quem o abriu, em eventos `def` e `async def`.
+- **Dialog:** um formulário próprio, com os três arquivos, desenhado no designer, aberto e fechado pelo código, com o resultado devolvido a quem o abriu, em eventos `def` e `async def`.
 - Mensagem e confirmação prontas, para o caso comum.
 
+**Decidido na tarefa 1:** o Dialog é mostrado como `AlertDialog`. A Table é um `DataTable` com linhas sob demanda: 1 000 linhas levam cerca de 0,4 s e 5 000, cerca de 2 s. Paginação fica para depois. Navegar entre formulários comuns continua em aberto (§23.2).
+
 **Perguntas para o brainstorming:**
-- O Dialog é um componente dentro do formulário ou um formulário próprio, com os três arquivos, aberto por outro? O segundo caminho também resolve a navegação entre formulários, que ainda está em aberto (§23.2).
-- Quantas linhas a Table precisa aguentar? O `DataTable` do Flet desenha todas de uma vez.
+- No `.pydeiform`, o diálogo é um tipo de raiz novo (`Dialog`) ou um `Form` com uma propriedade?
+- Como o diálogo recebe dados de quem o abre e devolve o resultado?
 
 **Pronto quando:** um cadastro lista registros numa tabela e edita um deles num diálogo, sem usar o Flet diretamente.
 
@@ -216,11 +226,13 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Escopo:**
 - Moldura de janela em volta do formulário, no tamanho dele, sobre um fundo pontilhado.
-- Limites visíveis dos containers e indicador de inserção mais claro.
+- Limites visíveis dos containers. O indicador de inserção novo entra na tarefa 8.
 - Etiqueta com o nome do componente selecionado, e alças que ajustam largura e altura quando o layout permite.
 - Zoom de 25% a 400% e pan.
 - Tema claro ou escuro para o app em desenho.
-- Paleta com rolagem, e paleta e árvore com a mesma largura.
+- Paleta e árvore com a mesma largura. A paleta já rola.
+
+**Decidido na tarefa 1:** zoom e pan pelo `InteractiveViewer`; contorno, etiqueta e alças sobrepostos, com as alças dentro do componente; tema do app definido no `Container` do formulário.
 
 **Fora do escopo:** snap to grid e guias de alinhamento, que dependem do container `Canvas` (depois da 1.0).
 
@@ -323,7 +335,7 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Objetivo:** o designer continua rápido em formulários grandes, e a interface passa a ter alguma verificação automática.
 
-**O que já se sabe:** a área de design é refeita por inteiro a cada operação, e a otimização foi deixada para a 0.4 (especificação §13, item 8).
+**O que já se sabe:** a área de design é refeita por inteiro a cada operação, e a otimização foi deixada para a 0.4 (especificação §13, item 8). Na tarefa 1, refazer 200 componentes levou cerca de 160 ms e mudar um só, menos de 25 ms. Um arrasto simulado é cancelado se o cursor real estiver fora da janela.
 
 **Escopo:**
 - Medir a resposta ao arrastar com 200 componentes (RNF-003: 50 ms) e a abertura de um projeto com 20 formulários (RNF-002: 3 s).

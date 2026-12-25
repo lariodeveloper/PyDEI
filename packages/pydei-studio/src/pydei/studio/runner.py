@@ -7,6 +7,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import IO
@@ -14,6 +15,7 @@ from typing import IO
 from .strings import TEXT
 
 _JOIN_TIMEOUT = 2.0
+CLOSE_GRACE = 5.0  # for the app to finish after its window was asked to close
 
 
 def kill_tree(process: subprocess.Popen) -> None:
@@ -26,6 +28,15 @@ def kill_tree(process: subprocess.Popen) -> None:
         )
     else:
         os.killpg(process.pid, signal.SIGTERM)
+
+
+def _ask_to_close(process: subprocess.Popen) -> bool:
+    """Close the app's windows as their X does; False when it has none."""
+    if sys.platform != "win32":
+        return False
+    # Without /F it only asks. stdout has a line for each window asked, whatever the language.
+    command = ["taskkill", "/T", "/PID", str(process.pid)]
+    return bool(subprocess.run(command, capture_output=True, check=False).stdout.strip())
 
 
 def _debug_command(port: int) -> list[str]:
@@ -68,6 +79,9 @@ class AppRunner:
         self._run = 0
         self._stopped = False
         self._waiter: threading.Thread | None = None
+        self._closing: subprocess.Popen | None = None  # asked to close
+        # an app paused by the debugger can't close by itself
+        self.is_paused: Callable[[], bool] = lambda: False
 
     def start(self, debug: bool = False) -> None:
         """Run the script; with `debug`, it waits for a client on `debug_port` (see Debugger)."""
@@ -123,10 +137,29 @@ class AppRunner:
         if run == self._run:
             self.on_exit(None if self._stopped else code)
 
+    def _close(self, process: subprocess.Popen) -> bool:
+        """Let the app finish as when the user closes it; False when it has to be ended."""
+        if self._closing is process or self.is_paused():  # a second Stop doesn't wait
+            return False
+        self._closing = process
+        if not _ask_to_close(process):
+            return False
+        end = time.monotonic() + CLOSE_GRACE
+        while process.poll() is None:
+            if self.is_paused():
+                return False
+            if time.monotonic() > end:
+                self.on_output("stderr", TEXT["app_ended"].format(seconds=round(CLOSE_GRACE)))
+                return False
+            time.sleep(0.05)
+        return True
+
     def stop(self) -> None:
+        """Close the app, or end it when it can't or won't close; takes up to CLOSE_GRACE."""
         if self.is_running():
             self._stopped = True
-            kill_tree(self._process)
+            if not self._close(self._process):
+                kill_tree(self._process)
             try:
                 self._process.wait(timeout=5)
             except subprocess.TimeoutExpired:

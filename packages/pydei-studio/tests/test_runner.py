@@ -1,7 +1,10 @@
 import socket
 import sys
+import threading
 import time
 from pathlib import Path
+
+import pytest
 
 from pydei.studio.runner import AppRunner
 
@@ -242,3 +245,78 @@ def _listening(port: int) -> bool:
     except OSError:
         return False
     return True
+
+
+# Closing the app like the X of its window
+
+windows_only = pytest.mark.skipif(sys.platform != "win32", reason="asks the window to close")
+WINDOW = """
+import tkinter
+root = tkinter.Tk()
+root.after(100, lambda: print("ready"))
+{setup}
+root.mainloop()
+print("saved")
+"""
+
+
+def start_window(root: Path, setup: str = ""):
+    write_main(root, WINDOW.format(setup=setup))
+    runner, out, exits = recording_runner(root)
+    runner.start()
+    wait_until(lambda: ("stdout", "ready") in out)
+    return runner, out, exits
+
+
+@windows_only
+def test_stop_lets_the_app_finish(tmp_path):
+    runner, out, exits = start_window(tmp_path)
+    runner.stop()
+    assert ("stdout", "saved") in out
+    assert exits == [None]
+
+
+@windows_only
+def test_stop_ends_an_app_that_does_not_close(tmp_path, monkeypatch):
+    monkeypatch.setattr("pydei.studio.runner.CLOSE_GRACE", 0.5)
+    runner, out, exits = start_window(tmp_path, "root.protocol('WM_DELETE_WINDOW', lambda: None)")
+    runner.stop()
+    assert not runner.is_running()
+    assert ("stdout", "saved") not in out
+    assert any(s == "stderr" and "did not close" in line for s, line in out)
+    assert exits == [None]
+
+
+@windows_only
+def test_second_stop_does_not_wait(tmp_path):
+    asked = "root.protocol('WM_DELETE_WINDOW', lambda: print('asked'))"
+    runner, out, exits = start_window(tmp_path, asked)
+    first = threading.Thread(target=runner.stop)
+    first.start()
+    wait_until(lambda: ("stdout", "asked") in out)
+    began = time.monotonic()
+    runner.stop()
+    first.join()
+    assert time.monotonic() - began < 3
+    assert not any("did not close" in line for _, line in out)
+
+
+@windows_only
+def test_paused_app_is_ended_at_once(tmp_path):
+    runner, out, exits = start_window(tmp_path)
+    runner.is_paused = lambda: True
+    runner.stop()
+    assert not runner.is_running()
+    assert ("stdout", "saved") not in out
+
+
+@windows_only
+def test_app_without_a_window_is_ended_at_once(tmp_path):
+    write_main(tmp_path, "import time\nprint('ready')\ntime.sleep(30)\n")
+    runner, out, exits = recording_runner(tmp_path)
+    runner.start()
+    wait_until(lambda: out)
+    began = time.monotonic()
+    runner.stop()
+    assert time.monotonic() - began < 3
+    assert out == [("stdout", "ready")]

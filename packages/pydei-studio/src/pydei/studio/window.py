@@ -175,7 +175,7 @@ class Studio:
         if self.sync_process is not None and self.sync_process.poll() is None:
             kill_tree(self.sync_process)  # don't keep the Studio alive waiting for uv
         if self.runner is not None:
-            self.runner.stop()
+            await asyncio.to_thread(self.runner.stop)  # the app may take a few seconds to close
         if self.lsp is not None:
             await asyncio.to_thread(self.lsp.stop)  # up to a few seconds if pylsp is stuck
         for page in (self.designer_page, self.main_page):

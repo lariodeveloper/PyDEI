@@ -183,13 +183,14 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Stop encerra o app sem fechamento gracioso | O Stop encerra a árvore de processos (`taskkill /T /F`). O app não recebe nenhum aviso para terminar o que estava fazendo. | 0.3 |
+| Processo aberto pelo app continua vivo depois do Stop | O Stop fecha o app como o X, e um processo que ele abriu e deixou rodando não é encerrado junto. Antes, a árvore inteira era encerrada. | Quando incomodar |
 
 ### Runtime
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Erros de layout do Flutter não aparecem em lugar nenhum | No modo release, um erro de layout vira uma caixa cinza, sem mensagem no terminal. Foi assim que o bug do `expand=False` na `Row` com `wrap` passou despercebido até a aceitação. Falta um modo de depuração ou registro desses erros. | 0.3 |
+| Erro da tela sem o nome do componente | O Console mostra `Display error:` com a mensagem do Flutter, que não diz qual componente causou o erro. Alguns erros de layout nem chegam, porque o modo release não confere tudo (conteúdo que não cabe, por exemplo). | Quando incomodar |
+| Evento `on_close` do formulário | Previsto em §10.1, mas o formulário só tem `on_load`. Por enquanto, o que roda ao fechar vai depois do `run(...)` no `main.py`. | 0.4 |
 
 ### Qualidade e infraestrutura
 

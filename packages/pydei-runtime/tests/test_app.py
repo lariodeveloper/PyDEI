@@ -1,6 +1,7 @@
 import asyncio
+from types import SimpleNamespace
 
-from pydei.runtime.app import bring_to_front
+from pydei.runtime.app import bring_to_front, report_display_errors
 
 
 class FakeWindow:
@@ -28,3 +29,11 @@ def test_no_to_front_outside_studio(monkeypatch):
     page = FakePage()
     asyncio.run(bring_to_front(page))
     assert page.window.calls == 0
+
+
+def test_display_errors_are_printed_once(capsys):
+    page = FakePage()
+    report_display_errors(page)
+    for text in ("bad layout", "bad layout", "no image"):
+        page.on_error(SimpleNamespace(data=text))
+    assert capsys.readouterr().err == "Display error: bad layout\nDisplay error: no image\n"

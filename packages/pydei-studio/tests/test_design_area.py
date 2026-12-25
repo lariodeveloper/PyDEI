@@ -116,3 +116,13 @@ def test_click_selects_at_once_and_a_second_one_opens_the_event(state):
     assert state.selected_id == button.id and opened == []
     click()
     assert opened == [(button.id, "on_click", f"on_{button.name}_click", False)]
+
+
+def test_saving_a_changed_form_tells_who_runs_it(state):
+    saved = []
+    state.on_saved = saved.append
+    state.save()  # nothing changed on the disk
+    assert saved == []
+    ops.add_component(state.doc, "Label", state.doc.form.children[0].id, 0)
+    state.save()
+    assert saved == [state.form_path]

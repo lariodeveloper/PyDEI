@@ -1,6 +1,7 @@
 """Search panel flows without a window (spec 2026-12-13-search-replace)."""
 
 import asyncio
+import inspect
 import time
 
 from pydei.studio import search_panel
@@ -151,3 +152,36 @@ def test_toggling_an_option_searches_again(tmp_path):
 
     asyncio.run(flow())
     assert panel.status.value == "1 results in 1 files"
+
+
+def test_enter_replaces_the_search_of_the_typing(tmp_path, monkeypatch):
+    searches = []
+
+    def count(root, pattern, cancel):
+        searches.append(pattern.pattern)
+        return [], False
+
+    monkeypatch.setattr(search_panel, "search_project", count)
+    panel = SearchPanel(tmp_path, _nothing)
+
+    async def flow():
+        panel.field.value = "foo"
+        panel._on_change(None)
+        result = panel.field.on_submit(None)
+        if inspect.iscoroutine(result):  # as Flet does
+            await result
+        await asyncio.sleep(0.5)
+
+    asyncio.run(flow())
+    assert len(searches) == 1
+
+
+def test_unexpected_error_is_shown(tmp_path, monkeypatch, capsys):
+    def broken(root, pattern, cancel):
+        raise RuntimeError("no luck")
+
+    monkeypatch.setattr(search_panel, "search_project", broken)
+    panel = SearchPanel(tmp_path, _nothing)
+    asyncio.run(panel.search("foo"))
+    assert "no luck" in panel.status.value
+    assert "RuntimeError" in capsys.readouterr().err

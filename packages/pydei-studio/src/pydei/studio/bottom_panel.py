@@ -58,6 +58,12 @@ class BottomPanel:
         clear = self._clear = ft.IconButton(
             ft.Icons.DELETE_SWEEP, tooltip=TEXT["clear"], on_click=lambda e: self.clear()
         )
+        self._copy = ft.IconButton(
+            ft.Icons.CONTENT_COPY,
+            icon_size=20,
+            tooltip=TEXT["copy_all"],
+            on_click=lambda e: self.copy_all(),
+        )
         header = ft.Row(
             [
                 ft.TabBar(
@@ -69,11 +75,13 @@ class BottomPanel:
                     tab_alignment=ft.TabAlignment.START,
                     expand=True,
                 ),
+                self._copy,
                 clear,
                 self._toggle,
             ],
             spacing=0,
         )
+        self.on_copy: Callable[[str], Awaitable[None]] | None = None
         # a click on a file and line of a traceback
         self.on_link: Callable[[Path, int], Awaitable[None]] | None = None
         self.limit: Callable[[], float] = lambda: 600  # the tallest it may get
@@ -101,8 +109,11 @@ class BottomPanel:
         self._show(False)
 
     def _on_tab(self, e: ft.Event) -> None:
-        self._clear.visible = self.tab == CONSOLE  # clearing is for the console
-        self._clear.update()
+        self._show_buttons()
+        self._update()
+
+    def _show_buttons(self) -> None:
+        self._clear.visible = self._copy.visible = self.tab == CONSOLE  # they are for the console
 
     @property
     def tab(self) -> int:
@@ -111,7 +122,7 @@ class BottomPanel:
     def show_tab(self, tab: int) -> None:
         """Open the panel on this tab."""
         self._tabs.selected_index = tab
-        self._clear.visible = tab == CONSOLE
+        self._show_buttons()
         self._set_open(True)
 
     def show_problems(
@@ -208,6 +219,12 @@ class BottomPanel:
         self._total = 0
         self._console.controls.clear()
         self._console.update()
+
+    async def copy_all(self) -> None:
+        """Copy every line, also the ones the list has not drawn, which a selection misses."""
+        lines = [line for _, lines in self._blocks for line in lines]
+        if lines and self.on_copy is not None:
+            await self.on_copy("\n".join(lines))
 
     def lines_from_last(self) -> Iterator[str]:
         for _, lines in reversed(self._blocks):

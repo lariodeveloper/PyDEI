@@ -55,7 +55,7 @@ To turn this off, clear **Stop on errors** in the **Debug** tab. The Studio reme
 
 ### Change things while the app runs
 
-You can add and remove breakpoints while the app runs. You can also edit the code, but the app keeps running the old version until you restart it: the status bar shows "Code changed: restart to apply". **Restart** debugs again if you were debugging.
+You can add and remove breakpoints while the app runs. You can also edit the code and the forms, but the app keeps running the old version until you restart it: the status bar shows "Code changed: restart to apply". **Restart** debugs again if you were debugging.
 
 ## Choose what to run
 
@@ -89,7 +89,7 @@ uv python install 3.13
 
 ## Console
 
-The Console shows what the app prints. Errors are in red. It keeps the last 5,000 lines, and the button on the right clears it.
+The Console shows what the app prints. Errors are in red. It keeps the last 5,000 lines. The buttons on the right copy all of them and clear the Console.
 
 When an error shows a traceback, each file and line in it is underlined: click one to open the file there. Press ++f4++, or use **Run > Go to Last Error**, to go straight to the line of your code where the last error happened. ++alt+left++ goes back.
 

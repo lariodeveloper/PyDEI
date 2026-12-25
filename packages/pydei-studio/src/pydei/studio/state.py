@@ -23,6 +23,7 @@ class StudioState:
         self.selected_id: str | None = None
         self.dirty = False
         self.typing = False  # a text field has focus: keys edit text, not the form
+        self.on_saved: Callable[[Path], None] = lambda path: None  # a form that changed on disk
         self.listeners: list[Callable[[], None]] = []
 
     def _notify(self) -> None:
@@ -69,10 +70,13 @@ class StudioState:
         return deleted
 
     def save(self) -> None:
+        before = self.form_path.read_bytes() if self.form_path.exists() else None
         save_form(self.doc, self.form_path)
         write_ui_module(self.form_path, self.doc)
         self.dirty = False
         self._notify()
+        if self.form_path.read_bytes() != before:
+            self.on_saved(self.form_path)
 
     def new_form(self, name: str) -> Path:
         path = create_form(self.project.root / "src" / "forms", name)

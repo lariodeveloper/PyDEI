@@ -12,11 +12,13 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 |---|---|---|
 | Apagar a linha marcada passa a marca para a seguinte | É o comportamento do Monaco, igual ao do VS Code. O Ctrl+Z devolve a marca ao lugar. | Só se incomodar |
 
-### Debugger (tarefas 1, 2 e 4)
+### Debugger (tarefas 1, 2, 4 e 5)
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
 | App congelado se o Studio cair durante uma pausa | Sem o pedido `disconnect`, o app continua parado e precisa ser encerrado pelo Gerenciador de Tarefas. Fechar o Studio normalmente encerra o app. Resolver a queda exige código específico do Windows (por exemplo, um Job Object), e o caso é raro. | Sem versão definida |
+| Console e aba Debug sem letra de largura fixa | O `CODE_FONT` pede "Cascadia Code, Consolas", mas os textos do Flet saem com a letra comum: ele parece aceitar um nome só. Vem da 0.2. | 0.3 (tarefa 10) |
+| Hover avalia no nível escolhido da pilha | O mesmo nome em outra função mostra o valor do nível atual, e também aparece em comentários e textos. Como no VS Code. | Só se incomodar |
 | Pause com o app ocioso para no `run(...)` | Sem código do usuário rodando, o Pause espera algo acontecer na janela e para na única linha do usuário na pilha, o `run(MainWindow)` do `main.py`, e não no método do evento. Vem do debugpy. O guia explica e indica o breakpoint. | Só se incomodar |
 | Form alterado durante a depuração não avisa | O aviso "Code changed" cobre os arquivos abertos no editor. Salvar um form no designer muda o `_ui.py` sem avisar que é preciso reiniciar. | Quando incomodar |
 | Debugger com o Python embutido não verificado | A validação usou o Python do workspace. Falta conferir com o Studio instalado. | 0.5 |
@@ -68,7 +70,6 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Pendência | Detalhe | Quando |
 |---|---|---|
 | Configurações de execução com nome | A barra só escolhe o arquivo a executar, e a escolha vale até fechar o Studio. Faltam argumentos, variáveis de ambiente e configurações salvas (requisitos §13.1). | 0.3, com o debugger |
-| Aba Debug | Aba no painel inferior ou ícone na barra de atividades. O botão Debug já existe. | 0.3 (tarefa 5) |
 | Propriedades de aparência dos componentes | Cor de fundo e do texto, raio, tamanho, margem, fonte, `visible` e rótulo acessível ainda não existem no Core nem no runtime. As categorias Appearance, Typography e Accessibility do inspetor dependem delas. | 0.4 |
 | Editores especializados que faltam | Seletor de cor, de fonte e editor de espaçamentos. Dependem das propriedades acima. | 0.4 |
 | Componentes novos na biblioteca | Grid, Stack, CheckBox, ComboBox (`Select`), TabView e ScrollArea já estão no escopo da 1.0. Radio, Switch, Slider, Panel e DataGrid aparecem na proposta e estão fora dele: decidir. | 0.4 |

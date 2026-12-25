@@ -60,6 +60,8 @@ class EditorArea:
         self.breakpoints: Breakpoints | None = None  # the project's, once it is open
         self.on_breakpoints: Callable[[], None] = lambda: None  # they changed: save them
         self.on_edited: Callable[[Path], None] = lambda path: None  # a file the app may run
+        # the value of an expression in the paused app, for the mouse over the code
+        self.on_evaluate: Callable[[str], Awaitable[str | None]] | None = None
         self.problems = Problems()
         self.on_tabs: Callable[[], None] = lambda: None  # the open, active or changed tabs changed
         # what the main window does for a shortcut pressed in the editor, e.g. "f5"
@@ -80,6 +82,7 @@ class EditorArea:
             on_resolve=self._on_resolve,
             on_definition=self._on_definition,
             on_goto=self._on_goto,
+            on_hover=self._on_hover,
             on_breakpoint_click=self._on_breakpoint_click,
             on_breakpoints_moved=self._on_breakpoints_moved,
         )
@@ -228,6 +231,11 @@ class EditorArea:
             except Exception:  # noqa: BLE001 - no definition beats an editor left waiting
                 pass
         await self.editor.answer(data["id"], found)
+
+    async def _on_hover(self, e: ft.Event) -> None:
+        data = json.loads(e.data)
+        text = await self.on_evaluate(data["expression"]) if self.on_evaluate else None
+        await self.editor.answer(data["id"], text)
 
     async def _on_goto(self, e: ft.Event) -> None:
         data = json.loads(e.data)

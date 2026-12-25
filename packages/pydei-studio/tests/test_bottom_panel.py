@@ -161,3 +161,12 @@ def test_dragging_the_border_resizes_within_limits():
     assert panel.control.height == 80
     asyncio.run(panel._on_drag_end(None))
     assert saved == [80]
+
+
+def test_show_tab_opens_the_panel_there():
+    panel = BottomPanel(lambda: None)
+    panel.show_tab(2)
+    assert panel.control.content.selected_index == panel.tab == 2
+    assert panel._view.visible and not panel._clear.visible  # nothing to clear there
+    panel.show_tab(0)
+    assert panel.tab == 0 and panel._clear.visible

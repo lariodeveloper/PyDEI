@@ -16,7 +16,7 @@
 // Bridge: messages are JSON text both ways. Dart -> page: init, config, focus, announce, current_line, request and the
 // document messages (open, show, close, replace, saved, insert, rename). Page -> Dart: loaded, ready,
 // change {uri, dirty}, edit {uri, changes (LSP-shaped)}, shortcut, reply,
-// complete {id, uri, line, character}, resolve {id, item} and definition {id, uri, line, character},
+// complete {id, uri, line, character}, hover {id, expression}, resolve {id, item} and definition {id, uri, line, character},
 // all answered by answer {id, result}, goto {from, to}, breakpoint_click {uri, line} and
 // breakpoints_moved {uri, lines}. One Monaco model per document, keyed by uri.
 const post = m => window.chrome.webview.postMessage(m);
@@ -169,6 +169,21 @@ require(['vs/editor/editor.main'], function () {
     }
     return u;
   }
+  // The value of a name or attribute (never a call) while the app is paused.
+  const NAMES = /(?<![\p{L}\p{N}_.])[\p{L}_][\p{L}\p{N}_]*(?:\.[\p{L}_][\p{L}\p{N}_]*)*/gu;
+  monaco.languages.registerHoverProvider('python', {
+    async provideHover(model, position) {
+      if (!paused) return null;
+      const at = position.column - 1, line = position.lineNumber;
+      const text = model.getLineContent(line);
+      const found = [...text.matchAll(NAMES)].find(m => m.index <= at && at <= m.index + m[0].length);
+      const word = model.getWordAtPosition(position);
+      if (!found || !word) return null;
+      const range = new monaco.Range(line, found.index + 1, line, word.endColumn);
+      const value = await ask({ type: 'hover', expression: text.slice(found.index, word.endColumn - 1) });
+      return value && { range, contents: [{ value: '~~~~~~~~python\n' + value + '\n~~~~~~~~' }] };
+    },
+  });
   monaco.languages.registerDefinitionProvider('python', {
     async provideDefinition(model, position) {
       const uri = hostUri(model);

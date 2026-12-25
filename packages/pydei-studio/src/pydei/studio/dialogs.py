@@ -5,6 +5,7 @@ import asyncio
 import flet as ft
 
 from .strings import TEXT
+from .theme import CODE_FONT
 
 
 def show_message(page: ft.Page, message: str) -> None:
@@ -87,6 +88,24 @@ async def ask_text(
         )
     )
     return await future
+
+
+def show_text(page: ft.Page, title: str, text: str) -> None:
+    """A long text to read, select and copy."""
+    page.show_dialog(
+        ft.AlertDialog(
+            title=ft.Text(title),
+            content=ft.Container(
+                ft.Column(
+                    [ft.Text(text, selectable=True, size=12, font_family=CODE_FONT)],
+                    scroll=ft.ScrollMode.AUTO,
+                ),
+                width=700,
+                height=400,
+            ),
+            actions=[ft.TextButton(TEXT["close"], on_click=lambda e: page.pop_dialog())],
+        )
+    )
 
 
 async def show_error(

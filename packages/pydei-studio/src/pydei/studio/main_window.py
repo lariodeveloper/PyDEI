@@ -20,6 +20,7 @@ from pydei.designer import (
 )
 
 from .assets import LOGO_ICO, icon_path, logo_path
+from .bottom_panel import CONSOLE
 from .breakpoints import Breakpoints
 from .debug_controls import DebugControls
 from .dialogs import ask, ask_text, show_error, show_message
@@ -445,7 +446,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
         await asyncio.to_thread(runner.stop)  # up to a few seconds
         if studio.closing:
             return
-        bottom.expand()
+        bottom.show_tab(CONSOLE)
         bottom.write("info", TEXT["run_separator"].format(time=time.strftime("%H:%M:%S")))
         if await prepare_env():
             path = script if script.exists() else main_script
@@ -491,6 +492,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
     editor.breakpoints = Breakpoints(project.root)
     editor.breakpoints.restore(studio.prefs)
     editor.on_edited = debug.edited
+    editor.on_evaluate = debug.panel.evaluate
+    bottom.debug_view.content = debug.panel.control
 
     def on_breakpoints() -> None:
         editor.breakpoints.save(studio.prefs)

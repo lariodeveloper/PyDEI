@@ -42,6 +42,8 @@ class CodeEditor(ft.LayoutControl):
     "character"}: a list of {"uri", "range", "text"}, with `text` None when the document is open
     here or can't be read. `on_goto` {"from": {"uri", "line", "column"}, "to": {"uri", "line",
     "column", "length"}} (1-based, as in `reveal`) asks to show a definition the user went to.
+    `on_hover` {"id", "expression"}, only while a current line is set, waits for `answer` with the
+    text to show for the name under the mouse, or None.
     `on_breakpoint_click` {"uri", "line"} asks to toggle a breakpoint (margin click or
     `toggle_breakpoint`); the marks only change with `set_breakpoints`. `on_breakpoints_moved`
     {"uri", "lines"} tells where edits took them. Both are 1-based.
@@ -61,6 +63,7 @@ class CodeEditor(ft.LayoutControl):
     on_resolve: ft.ControlEventHandler["CodeEditor"] | None = None
     on_definition: ft.ControlEventHandler["CodeEditor"] | None = None
     on_goto: ft.ControlEventHandler["CodeEditor"] | None = None
+    on_hover: ft.ControlEventHandler["CodeEditor"] | None = None
     on_breakpoint_click: ft.ControlEventHandler["CodeEditor"] | None = None
     on_breakpoints_moved: ft.ControlEventHandler["CodeEditor"] | None = None
 
@@ -124,7 +127,7 @@ class CodeEditor(ft.LayoutControl):
         await self._post({"type": "announce", "text": text})
 
     async def answer(self, id: int, result: Any) -> None:
-        """Answer the page's `complete`, `resolve` or `definition` request `id`."""
+        """Answer the page's `complete`, `resolve`, `definition` or `hover` request `id`."""
         await self._post({"type": "answer", "id": id, "result": result})
 
     async def reveal(self, uri: str, line: int, column: int, length: int) -> None:

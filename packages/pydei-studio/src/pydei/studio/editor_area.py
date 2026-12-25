@@ -21,6 +21,7 @@ from pydei.designer import (
 )
 from pydei.editor import CodeEditor, language_for
 
+from .breakpoints import Breakpoints, body_line
 from .dialogs import choose, show_message
 from .problems import Problems, summary, uri_path
 from .strings import TEXT
@@ -56,6 +57,8 @@ class EditorArea:
         self.root: Path | None = None  # the project's folder: files outside it are libraries
         # where each go to definition left from: (path, line, column), 1-based
         self._back: deque[tuple[Path, int, int]] = deque(maxlen=100)
+        self.breakpoints: Breakpoints | None = None  # the project's, once it is open
+        self.on_breakpoints: Callable[[], None] = lambda: None  # they changed: save them
         self.problems = Problems()
         self.on_tabs: Callable[[], None] = lambda: None  # the open, active or changed tabs changed
         # what the main window does for a shortcut pressed in the editor, e.g. "f5"
@@ -66,7 +69,7 @@ class EditorArea:
             dark=is_dark(page),
             shortcuts=[
                 *("ctrl+s", "ctrl+w", "ctrl+shift+f", "alt+left"),
-                *("f5", "shift+f5", "ctrl+shift+f5"),
+                *("f5", "shift+f5", "ctrl+shift+f5", "f9"),
             ],
             on_change=self._on_change,
             on_edit=self._on_edit,
@@ -75,6 +78,8 @@ class EditorArea:
             on_resolve=self._on_resolve,
             on_definition=self._on_definition,
             on_goto=self._on_goto,
+            on_breakpoint_click=self._on_breakpoint_click,
+            on_breakpoints_moved=self._on_breakpoints_moved,
         )
         self._bar = ft.Row(scroll=ft.ScrollMode.AUTO, spacing=0)
         bar = ft.Container(self._bar, bgcolor=ft.Colors.SURFACE)
@@ -244,6 +249,57 @@ class EditorArea:
         if self.lsp is not None and _python(path) and not self._library(path):
             getattr(self.lsp, method)(path.as_uri(), *args)
 
+    # Breakpoints (spec 2026-12-25-breakpoints)
+
+    def _breakable(self, path: Path) -> bool:
+        """The debugger doesn't stop in libraries."""
+        return self.breakpoints is not None and _python(path) and not self._library(path)
+
+    async def _set_breakpoints(self, path: Path, lines: list[int]) -> None:
+        self.breakpoints.set(path, lines)
+        await self._show_breakpoints(path)
+        self.on_breakpoints()
+
+    async def _show_breakpoints(self, path: Path) -> None:
+        tab = self.tabs.find(path)
+        if tab is None:
+            return
+        lines = self.breakpoints.get(path)
+        if not tab.dirty:
+            tab.saved_breakpoints = lines
+        await self.editor.set_breakpoints(path.as_uri(), lines if self._breakable(path) else None)
+
+    async def _on_breakpoint_click(self, e: ft.Event) -> None:
+        data = json.loads(e.data)
+        tab = self._tab_of(data["uri"])
+        if tab is None or not self._breakable(tab.path):
+            return
+        line = body_line(await self.editor.get_text(data["uri"]) or "", data["line"])
+        lines = set(self.breakpoints.get(tab.path)) ^ {line}
+        await self._set_breakpoints(tab.path, list(lines))
+        text = TEXT["breakpoint_added" if line in lines else "breakpoint_removed"]
+        await self.editor.announce(text.format(line=line))
+
+    def _on_breakpoints_moved(self, e: ft.Event) -> None:
+        data = json.loads(e.data)
+        tab = self._tab_of(data["uri"])
+        if tab is not None and self._breakable(tab.path):
+            self.breakpoints.set(tab.path, data["lines"])
+            self.on_breakpoints()
+
+    async def toggle_breakpoint(self) -> None:
+        """On the cursor's line, which only the editor knows: it answers with a click."""
+        if self.tabs.active is not None:
+            await self.editor.toggle_breakpoint()
+
+    async def clear_breakpoints(self) -> None:
+        for path in list(self.breakpoints.files):
+            await self._set_breakpoints(path, [])
+
+    async def breakpoints_landed(self, path: Path, lines: list[int]) -> None:
+        """The debugger moved them to lines that can stop."""
+        await self._set_breakpoints(path, lines)
+
     # Diagnostics from the language server (spec 2026-12-13-diagnostics)
 
     async def show_diagnostics(self, uri: str, diagnostics: list[dict]) -> None:
@@ -281,6 +337,8 @@ class EditorArea:
             await self.on_find_in_files()
         elif key == "alt+left":
             await self.go_back()
+        elif key == "f9":
+            await self.toggle_breakpoint()
         elif key in self.commands:
             await self.commands[key]()
 
@@ -309,6 +367,8 @@ class EditorArea:
             self._forget(replaced.path)
         language = language_for(path.name)
         await self.editor.open_document(path.as_uri(), file.text, language, tab.read_only)
+        if self._breakable(path):
+            await self._show_breakpoints(path)
         self._lsp("open", path, file.text)
         self._redraw()
 
@@ -369,6 +429,8 @@ class EditorArea:
         await self.editor.mark_saved(uri)
         self._lsp("save", tab.path)
         tab.dirty = tab.deleted = False
+        if self.breakpoints is not None:
+            tab.saved_breakpoints = self.breakpoints.get(tab.path)
         self._redraw()
         return True
 
@@ -392,6 +454,8 @@ class EditorArea:
                     return False
             elif choice != 1:
                 return False
+            else:
+                self._discard(tab)
         active = self.tabs.close(tab.path)
         await self.editor.close_document(tab.path.as_uri())
         self._lsp("close", tab.path)
@@ -400,6 +464,17 @@ class EditorArea:
             await self.editor.show_document(active.path.as_uri())
         self._redraw()
         return True
+
+    def _discard(self, tab: Tab) -> None:
+        """The edits that moved its breakpoints are gone: back to the lines of the saved text."""
+        if self._breakable(tab.path):
+            self.breakpoints.set(tab.path, tab.saved_breakpoints)
+            self.on_breakpoints()
+
+    def discard_changes(self) -> None:
+        """The Studio is closing without saving."""
+        for tab in self.tabs.dirty_tabs():
+            self._discard(tab)
 
     def dirty_names(self) -> list[str]:
         return [t.path.name for t in self.tabs.dirty_tabs()]
@@ -458,7 +533,13 @@ class EditorArea:
     # Explorer operations
 
     async def renamed(self, old: Path, new: Path) -> None:
-        for before, after in self.tabs.rename(old, new):
+        moved = self.tabs.rename(old, new)
+        if self.breakpoints is not None:
+            self.breakpoints.rename(old, new)
+            for path in [p for p in self.breakpoints.files if not _python(p)]:
+                self.breakpoints.set(path, [])
+            self.on_breakpoints()
+        for before, after in moved:
             await self.editor.rename_document(
                 before.as_uri(), after.as_uri(), language_for(after.name)
             )
@@ -467,6 +548,8 @@ class EditorArea:
             if self.problems.clear(before.as_uri()):
                 await self.editor.set_markers(after.as_uri(), [])
                 self.on_problems()
+            if self.breakpoints is not None:
+                await self._show_breakpoints(after)
             if _python(before) and _python(after):
                 self._lsp("rename", before, after.as_uri())
             elif _python(before):
@@ -480,6 +563,9 @@ class EditorArea:
             await self.editor.close_document(tab.path.as_uri())
             self._lsp("close", tab.path)
             self._forget(tab.path)
+        if self.breakpoints is not None:
+            self.breakpoints.remove(paths)
+            self.on_breakpoints()
         if self.tabs.active is not None:
             await self.editor.show_document(self.tabs.active.path.as_uri())
         self._redraw()

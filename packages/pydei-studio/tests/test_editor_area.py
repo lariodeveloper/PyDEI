@@ -10,6 +10,7 @@ import flet as ft
 import pytest
 
 from pydei.studio import editor_area
+from pydei.studio.breakpoints import Breakpoints
 from pydei.studio.editor_area import EditorArea
 from pydei.studio.lsp import ServerStopped
 
@@ -20,6 +21,9 @@ class FakeEditor:
         self.markers: list[tuple] = []
         self.answers: list[tuple] = []
         self.revealed: list[tuple] = []
+        self.breaks: dict[str, list[int] | None] = {}
+        self.toggles = 0
+        self.announced: list[str] = []
 
     async def open_document(self, uri, text, language, read_only=False):
         self.docs[uri] = text
@@ -43,6 +47,15 @@ class FakeEditor:
 
     async def reveal(self, uri, line, column, length):
         self.revealed.append((uri, line, column, length))
+
+    async def set_breakpoints(self, uri, lines):
+        self.breaks[uri] = lines
+
+    async def toggle_breakpoint(self):
+        self.toggles += 1
+
+    async def announce(self, text):
+        self.announced.append(text)
 
     async def answer(self, id, result):
         self.answers.append((id, result))
@@ -691,3 +704,173 @@ def test_shortcut_runs_a_command(tmp_path):
     assert ran == ["run"]
     shortcuts = EditorArea(area.page).editor.shortcuts
     assert {"f5", "shift+f5", "ctrl+shift+f5"} <= set(shortcuts)
+
+
+# Breakpoints (spec 2026-12-25-breakpoints)
+
+HANDLER = "def f():\n    a = 1\n    b = 2\n    c = 3\n"
+
+
+def _break_area(root):
+    area, _ = _area()
+    area.root = root
+    area.breakpoints = Breakpoints(root)
+    saved: list[str] = []
+    area.on_breakpoints = lambda: saved.append(area.breakpoints.dump())
+    return area, saved
+
+
+async def _click(area, path, line):
+    await area._on_breakpoint_click(_event(uri=path.as_uri(), line=line))
+
+
+def test_breakpoint_click_toggles(tmp_path):
+    path = _write(tmp_path / "a.py", HANDLER)
+
+    async def flow():
+        area, saved = _break_area(tmp_path)
+        await area.open(path)
+        assert area.editor.breaks[path.as_uri()] == []  # the margin shows, with no marks
+        await _click(area, path, 3)
+        await _click(area, path, 1)  # the def: first line of the body
+        assert area.editor.breaks[path.as_uri()] == [2, 3]
+        assert saved[-1] == '{"a.py": [2, 3]}'
+        await _click(area, path, 1)
+        await _click(area, path, 3)
+        assert area.editor.breaks[path.as_uri()] == []
+        assert saved[-1] == "{}"
+        assert area.editor.announced == [  # for screen readers: the dot is only a drawing
+            "Breakpoint added on line 3",
+            "Breakpoint added on line 2",
+            "Breakpoint removed from line 2",
+            "Breakpoint removed from line 3",
+        ]
+
+    asyncio.run(flow())
+
+
+def test_breakpoints_only_in_the_projects_python_files(tmp_path):
+    root = tmp_path / "app"
+    (root / ".venv").mkdir(parents=True)
+    paths = [
+        _write(root / "notes.md"),
+        _write(root / ".venv" / "lib.py"),
+        _write(tmp_path / "x.py"),
+    ]
+
+    async def flow():
+        area, _ = _break_area(root)
+        for path in paths:
+            await area.open(path, preview=False)
+            await _click(area, path, 1)
+        assert area.editor.breaks == {}
+        assert area.breakpoints.files == {}
+
+    asyncio.run(flow())
+
+
+def test_breakpoints_return_when_the_file_is_reopened(tmp_path):
+    path = _write(tmp_path / "a.py", HANDLER)
+
+    async def flow():
+        area, saved = _break_area(tmp_path)
+        area.breakpoints.set(path, [3])
+        await area.open(path)
+        assert area.editor.breaks[path.as_uri()] == [3]
+        area._on_breakpoints_moved(_event(uri=path.as_uri(), lines=[4]))
+        assert saved == ['{"a.py": [4]}']
+        await area.close(area.tabs.active)
+        assert area.breakpoints.get(path) == [4]
+
+    asyncio.run(flow())
+
+
+def test_closing_without_saving_restores_the_saved_lines(tmp_path, monkeypatch):
+    path = _write(tmp_path / "a.py", HANDLER)
+
+    async def dont_save(*args):
+        return 1
+
+    monkeypatch.setattr(editor_area, "choose", dont_save)
+
+    async def flow():
+        area, saved = _break_area(tmp_path)
+        await area.open(path)
+        await _click(area, path, 2)
+        area.tabs.set_dirty(path, True)
+        area._on_breakpoints_moved(_event(uri=path.as_uri(), lines=[7]))
+        assert await area.save()
+        area.tabs.set_dirty(path, True)
+        area._on_breakpoints_moved(_event(uri=path.as_uri(), lines=[9]))
+        await area.close(area.tabs.active)
+        assert saved[-1] == '{"a.py": [7]}'
+
+    asyncio.run(flow())
+
+
+def test_closing_the_studio_without_saving_restores_them_too(tmp_path):
+    path = _write(tmp_path / "a.py", HANDLER)
+
+    async def flow():
+        area, saved = _break_area(tmp_path)
+        await area.open(path)
+        await _click(area, path, 2)
+        area.tabs.set_dirty(path, True)
+        area._on_breakpoints_moved(_event(uri=path.as_uri(), lines=[9]))
+        area.discard_changes()
+        assert saved[-1] == '{"a.py": [2]}'
+
+    asyncio.run(flow())
+
+
+def test_breakpoints_follow_the_explorer(tmp_path):
+    path, other = _write(tmp_path / "a.py", HANDLER), tmp_path / "b.py"
+
+    async def flow():
+        area, saved = _break_area(tmp_path)
+        area.breakpoints.set(path, [2])
+        await area.open(path)
+        await area.renamed(path, other)
+        assert saved[-1] == '{"b.py": [2]}'
+        await area.renamed(other, tmp_path / "b.txt")  # no longer Python
+        assert saved[-1] == "{}"
+        assert area.editor.breaks[(tmp_path / "b.txt").as_uri()] is None
+        await area.renamed(tmp_path / "b.txt", path)
+        assert area.editor.breaks[path.as_uri()] == []
+        await _click(area, path, 2)
+        await area.deleted([path])
+        assert saved[-1] == "{}"
+
+    asyncio.run(flow())
+
+
+def test_clear_and_landed_breakpoints(tmp_path):
+    path, closed = _write(tmp_path / "a.py", HANDLER), tmp_path / "b.py"
+
+    async def flow():
+        area, saved = _break_area(tmp_path)
+        area.breakpoints.set(closed, [1])
+        await area.open(path)
+        await _click(area, path, 3)
+        await area.breakpoints_landed(path, [2, 2])  # as the debugger moved them
+        await area.breakpoints_landed(closed, [5])
+        assert area.editor.breaks == {path.as_uri(): [2]}
+        assert saved[-1] == '{"a.py": [2], "b.py": [5]}'
+        await area.clear_breakpoints()
+        assert area.editor.breaks == {path.as_uri(): []}
+        assert saved[-1] == "{}"
+
+    asyncio.run(flow())
+
+
+def test_f9_asks_the_editor_for_its_line(tmp_path):
+    path = _write(tmp_path / "a.py", HANDLER)
+
+    async def flow():
+        area, _ = _break_area(tmp_path)
+        await area.toggle_breakpoint()  # no file open
+        await area.open(path)
+        await area._on_shortcut(_event(key="f9"))
+        assert area.editor.toggles == 1
+
+    asyncio.run(flow())

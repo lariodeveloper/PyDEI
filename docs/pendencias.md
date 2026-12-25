@@ -6,6 +6,13 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 
 ## Versão 0.3
 
+### Studio: breakpoints (tarefa 3)
+
+| Pendência | Detalhe | Quando |
+|---|---|---|
+| Apagar a linha marcada passa a marca para a seguinte | É o comportamento do Monaco, igual ao do VS Code. O Ctrl+Z devolve a marca ao lugar. | Só se incomodar |
+| Guia diz que ainda não dá para depurar | Retirar a frase do `docs/guide/editor.md` quando o botão Debug existir. | 0.3 (tarefa 4) |
+
 ### Debugger (tarefas 1 e 2)
 
 | Pendência | Detalhe | Quando |

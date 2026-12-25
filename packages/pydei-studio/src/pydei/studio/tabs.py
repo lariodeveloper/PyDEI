@@ -1,6 +1,6 @@
 """Editor tabs with a preview tab, as in VS Code (spec 2026-12-13-tabbed-editor). No Flet here."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from pydei.designer import Signature
@@ -17,6 +17,7 @@ class Tab:
     signature: Signature | None = None
     deleted: bool = False
     unreadable: Signature | None = None  # disk state a reload failed on: don't retry it
+    saved_breakpoints: list[int] = field(default_factory=list)  # their lines in the saved text
 
 
 def _within(path: Path, root: Path) -> bool:

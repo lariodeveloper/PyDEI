@@ -11,17 +11,18 @@ Issues and pull requests are welcome in English or Portuguese. Code, identifiers
   2. `especificacao-tecnica-do-prototipo.md`: how the current version is built, with technical decisions in §13.
   3. `plano-de-implementacao.md`: the implementation tasks, with their interfaces and tests.
 - **Open an issue first** for anything bigger than a small fix, so we can agree on the approach before you write code.
-- **Respect the scope.** Version 0.1 has no code editor, debugger, undo/redo, CLI or packaging. Features for later versions belong to those versions.
+- **Respect the scope.** The current version has no debugger, undo/redo, CLI or packaging. Features for later versions belong to those versions.
 
 ## Setting up
 
-You need Windows, [uv](https://docs.astral.sh/uv/) and Git.
+You need Windows, [uv](https://docs.astral.sh/uv/) and Git. To open the Studio you also need Visual Studio Build Tools (C++ workload) and Windows Developer Mode, as the [installation guide](docs/guide/installation.md) explains. The tests run without them.
 
 ```bash
 git clone https://github.com/lariodeveloper/PyDEI.git
 cd PyDEI
-uv sync          # creates .venv with the four packages and the dev tools
+uv sync          # creates .venv with the five packages and the dev tools
 uv run pytest    # everything should pass
+uv run python scripts/build_client.py   # only to open the Studio
 ```
 
 ## Everyday commands
@@ -34,6 +35,7 @@ uv run ruff check . && uv run ruff format --check .        # lint and format
 uv run --python 3.12 pytest                                # oldest supported Python
 uv run python -m pydei.core.schema                         # regenerate the JSON Schema
 uv run pydei-studio <project_dir>                          # open the Studio
+uv run --group docs mkdocs serve                           # preview the documentation site
 ```
 
 If your editor keeps `.venv` locked, run the 3.12 tests in a separate environment: `UV_PROJECT_ENVIRONMENT=.venv312 uv run --python 3.12 pytest`.
@@ -42,7 +44,7 @@ If your editor keeps `.venv` locked, run the 3.12 tests in a separate environmen
 
 ### Architecture
 
-- The workspace has four packages under `packages/`, sharing the implicit namespace package `pydei`. Never create `src/pydei/__init__.py`.
+- The workspace has five packages under `packages/`, sharing the implicit namespace package `pydei`. Never create `src/pydei/__init__.py`.
 - **`pydei.core` and `pydei.designer` must never import `flet`.** A test enforces this. All design logic must be testable without windows.
 - User code never touches Flet directly: PyDEI components wrap Flet controls, and `.control` is the escape hatch.
 - Layouts are container based (Column, Row), with no coordinates.
@@ -55,7 +57,7 @@ If your editor keeps `.venv` locked, run the 3.12 tests in a separate environmen
 
 ### Licenses and dependencies
 
-- Anything that ships inside user apps (`pydei-core`, `pydei-runtime`) is **MIT-0**. The tools (`pydei-designer`, `pydei-studio`) are **MIT**. Keep code in the package whose license fits it.
+- Anything that ships inside user apps (`pydei-core`, `pydei-runtime`) is **MIT-0**. The tools (`pydei-designer`, `pydei-editor`, `pydei-studio`) are **MIT**. Keep code in the package whose license fits it.
 - New dependencies must have permissive licenses and must be listed in `THIRD_PARTY_LICENSES.md`. Tools embedded in the Studio must be pure Python.
 
 ### Studio UI

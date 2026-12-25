@@ -599,9 +599,7 @@ Categorias iniciais:
 
 - Containers.
 - Layouts.
-- Basic Controls.
-- Inputs.
-- Buttons.
+- Basic Controls (inclui botões e campos de texto).
 - Data Controls.
 - Navigation.
 - Display.
@@ -609,6 +607,8 @@ Categorias iniciais:
 - Menus.
 
 A inclusão de novos componentes deverá permitir registro automático na paleta.
+
+A paleta mostra cada componente com ícone e nome, tem busca por componente ou categoria, e as categorias são recolhíveis.
 
 ## 7.5. Árvore de componentes
 

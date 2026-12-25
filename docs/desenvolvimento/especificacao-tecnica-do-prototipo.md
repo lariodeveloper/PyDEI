@@ -281,8 +281,8 @@ O registro é um dicionário `type → ComponentSpec`, interno na versão 0.1 (o
 | `Column` | Layouts | Sim | `spacing` (int, 10), `alignment` (lista), `horizontal_alignment` (lista), `expand` (bool), `scroll` (bool) | — |
 | `Row` | Layouts | Sim | `spacing` (int, 10), `alignment` (lista), `vertical_alignment` (lista), `expand` (bool), `wrap` (bool) | — |
 | `Label` | Basic Controls | Não | `value` (str), `size` (int), `bold` (bool), `expand` (bool) | — |
-| `Button` | Buttons | Não | `text` (str), `disabled` (bool), `expand` (bool) | `on_click` |
-| `TextField` | Inputs | Não | `value` (str), `label` (str), `hint` (str), `password` (bool), `disabled` (bool), `expand` (bool) | `on_change`, `on_submit` |
+| `Button` | Basic Controls | Não | `text` (str), `disabled` (bool), `expand` (bool) | `on_click` |
+| `TextField` | Basic Controls | Não | `value` (str), `label` (str), `hint` (str), `password` (bool), `disabled` (bool), `expand` (bool) | `on_change`, `on_submit` |
 
 Os valores de `alignment` e similares usam nomes próprios do PyDEI (`start`, `center`, `end`, `space_between`, `space_around`, `space_evenly`), traduzidos para o Flet pelo renderizador.
 
@@ -673,3 +673,4 @@ Decisões técnicas que os requisitos não definiam. Revise antes da implementa�
 32. **Pendências da 0.1** (0.2): abrir ou criar outro form com alterações pergunta Save / Don't Save / Cancel. O "Recreate" repete a remoção do `.venv` por até 5 s, porque no Windows ela às vezes para no meio, e desiste com um erro claro se a pasta estiver em uso. O `examples/` passa no ruff com um `ruff.toml` próprio, que trata `pydei` como biblioteca, e um teste passa o ruff num projeto recém-criado. Detalhes em `specs/2026-12-24-pending-0.1-design.md`.
 33. **Correções rápidas** (0.2): apagar no Explorer avisa das abas com alterações não salvas; salvar sem resposta do editor mostra uma mensagem e mantém a aba alterada; a falha ao iniciar o app vai para o console; com o tema System, o Monaco e a logo acompanham a troca do Windows; o Stop e o Run param o app numa thread. Detalhes em `specs/2026-12-24-quick-fixes-design.md`.
 34. **Janela principal** (0.2): o Explorer usa linhas de 26 px com altura fixa, ícones por tipo e menu no botão direito, e mostra o `_ui.py` recolhido sob o form; o arquivo da aba ativa fica sempre selecionado, e ● marca alterações não salvas. A barra escolhe o arquivo a executar e a versão do Python, entre as que o `uv` encontra; trocar a versão grava `[tool.pydei] python` e recria o `.venv`, com confirmação. F5, Shift+F5 e Ctrl+Shift+F5 executam, param e reiniciam, também com o foco no Monaco. O painel inferior começa recolhido, é redimensionável e a altura fica nas preferências. Detalhes em `specs/2026-12-24-main-window-redesign-design.md`.
+35. **Biblioteca de componentes** (0.2): a paleta virou cartões com ícone, busca e categorias recolhíveis; Button e TextField passaram para "Basic Controls". Os ícones ficam no Studio, com um genérico para componentes sem ícone próprio. O `Draggable` do Flet ignora `expand`, então cada cartão fica dentro de um `Container`. Detalhes em `specs/2026-12-24-component-library-design.md`.

@@ -11,9 +11,10 @@ The **PyDEI Designer** window is where you draw a form. To open a form, click it
 - **Select:** click it on the form or in the **Component Tree**.
 - **Delete:** select it and press ++delete++.
 - **Save:** press ++ctrl+s++. A `*` in the window title means there are changes to save.
+- **Undo:** press ++ctrl+z++ to undo the last change, and ++ctrl+y++ or ++ctrl+shift+z++ to redo it. The buttons above the form do the same.
 
-!!! warning
-    There is no undo in the Designer yet. Save before a big change.
+!!! note
+    Undoing a new event only unbinds it. Its method stays in your code, and the Designer tells you so.
 
 ## Layout
 

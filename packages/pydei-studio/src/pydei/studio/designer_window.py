@@ -2,7 +2,7 @@
 
 import flet as ft
 
-from pydei.designer import OperationError
+from pydei.designer import OperationError, user_path
 
 from .assets import LOGO_ICO
 from .design_area import build_design_area
@@ -15,8 +15,13 @@ from .tree import build_tree
 from .window import Studio
 
 
-def panel(title: str, content: ft.Control, **kwargs) -> ft.Container:
+def panel(
+    title: str, content: ft.Control, actions: list[ft.Control] | None = None, **kwargs
+) -> ft.Container:
     header = ft.Text(title, size=12, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE_VARIANT)
+    if actions:
+        header.expand = True
+        header = ft.Row([header, *actions], spacing=4, height=18)
     return ft.Container(
         content=ft.Column([header, content], expand=True, spacing=6), padding=8, **kwargs
     )
@@ -67,6 +72,24 @@ async def main(page: ft.Page, studio: Studio) -> None:
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )
 
+    def undo(e: ft.Event | None = None) -> None:
+        if methods := state.undo():
+            file = user_path(state.form_path).name
+            message = TEXT["methods_stay"].format(file=file, methods=", ".join(methods))
+            show_message(page, message)
+
+    def redo(e: ft.Event | None = None) -> None:
+        state.redo()
+
+    undo_button, redo_button = (
+        ft.IconButton(
+            icon, icon_size=16, width=28, height=18, padding=0, tooltip=TEXT[name], on_click=action
+        )
+        for icon, name, action in (
+            (ft.Icons.UNDO, "undo", undo),
+            (ft.Icons.REDO, "redo", redo),
+        )
+    )
     palette = Palette(state)
     inspector = Inspector(state, studio.open_event_method)
     page.add(
@@ -82,7 +105,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
                     spacing=0,
                 ),
                 ft.VerticalDivider(width=1),
-                panel(TEXT["design_area"], design, expand=True),
+                panel(TEXT["design_area"], design, [undo_button, redo_button], expand=True),
                 ft.VerticalDivider(width=1),
                 panel(TEXT["inspector"], inspector.control, width=300),
             ],
@@ -94,6 +117,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     def refresh_title() -> None:
         no_form.visible = state.form_path is None
+        undo_button.disabled, redo_button.disabled = not state.can_undo, not state.can_redo
         if state.form_path is None:
             page.title = TEXT["designer_title"]
         else:
@@ -107,6 +131,9 @@ async def main(page: ft.Page, studio: Studio) -> None:
     def on_keyboard(e: ft.KeyboardEvent) -> None:
         if e.ctrl and e.key.upper() == "S":
             studio.save()
+        elif e.ctrl and e.key.upper() in ("Z", "Y"):
+            if not inspector.editing_text():
+                redo() if e.shift or e.key.upper() == "Y" else undo()
         elif e.key == "Escape":
             palette.clear_search()
             inspector.clear_search()

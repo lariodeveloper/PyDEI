@@ -27,7 +27,7 @@ Os passos da release estão na tarefa 18.
 | 1 | Validação técnica dos componentes e do canvas | RF-011, §7.2 | — | Concluída |
 | 2 | Tipos de propriedade e propriedades comuns | RF-007, RF-011, RF-024 | 1 | Concluída |
 | 3 | Editores do Object Inspector | RF-007, §7.6 | 2 | Concluída |
-| 4 | Undo/redo | RF-008 | — | Pendente |
+| 4 | Undo/redo | RF-008 | — | Concluída |
 | 5 | Copy/paste e seleção múltipla | RF-009, §7.2 | 4 | Pendente |
 | 6 | Designer pelo teclado | RNF-011, §19.7 | 5 | Pendente |
 | 7 | Componentes simples | RF-011 | 2, 3 | Pendente |
@@ -130,6 +130,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - Num campo de texto do Inspector, o Ctrl+Z desfaz a digitação ou a última operação do formulário?
 
 **Pronto quando:** uma sequência de operações de todos os tipos, desfeita por inteiro, devolve o arquivo original byte a byte.
+
+**Resultado:** ver `docs/desenvolvimento/specs/2026-12-25-undo-redo-design.md`. Desfazer um evento tira só a ligação e avisa que o método continua no `.py`. Num campo, o Ctrl+Z desfaz a digitação enquanto ela não foi aplicada.
 
 ## 5. Copy/paste e seleção múltipla
 

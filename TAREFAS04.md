@@ -26,7 +26,7 @@ Os passos da release estão na tarefa 18.
 |---|---|---|---|---|
 | 1 | Validação técnica dos componentes e do canvas | RF-011, §7.2 | — | Concluída |
 | 2 | Tipos de propriedade e propriedades comuns | RF-007, RF-011, RF-024 | 1 | Concluída |
-| 3 | Editores do Object Inspector | RF-007, §7.6 | 2 | Pendente |
+| 3 | Editores do Object Inspector | RF-007, §7.6 | 2 | Concluída |
 | 4 | Undo/redo | RF-008 | — | Pendente |
 | 5 | Copy/paste e seleção múltipla | RF-009, §7.2 | 4 | Pendente |
 | 6 | Designer pelo teclado | RNF-011, §19.7 | 5 | Pendente |
@@ -107,6 +107,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 **Perguntas para o brainstorming:**
 - O Flet não tem seletor de cor próprio. Paleta pronta com campo de texto, ou um seletor completo feito no Studio?
 - Com as propriedades novas, a lista ficou longa. Uma aba **Favorites** com as mais usadas, como no Lazarus, um campo de busca de propriedades, os dois ou nenhum?
+
+**Resultado:** ver `docs/desenvolvimento/specs/2026-12-25-inspector-editors-design.md`. Paleta pronta com campo de texto, e busca em vez de favoritas.
 
 **Pronto quando:** cada propriedade da tarefa 2 tem um editor, e um valor inválido mostra o erro sem perder o que foi digitado.
 

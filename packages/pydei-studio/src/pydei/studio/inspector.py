@@ -6,10 +6,20 @@ from collections.abc import Callable
 
 import flet as ft
 
-from pydei.core import PROP_CATEGORIES, Node, PropSpec, get_spec
+from pydei.core import (
+    PROP_CATEGORIES,
+    SIDES,
+    Color,
+    Node,
+    PropSpec,
+    Spacing,
+    get_spec,
+    spacing_sides,
+)
 from pydei.designer import OperationError, default_handler_name, ops
 
-from .palette import component_icon, section_header
+from .palette import SearchBox, component_icon, section_header
+from .pickers import color_square, pick_color, pick_font
 from .state import StudioState
 from .strings import TEXT
 
@@ -69,7 +79,11 @@ class Inspector:
         self.titles: dict[str, ft.Text] = {}
         self.restore: dict[str, ft.IconButton] = {}
         self.steps: dict[str, tuple[ft.IconButton, ft.IconButton]] = {}  # - and + of the numbers
+        self.pickers: dict[str, ft.IconButton] = {}  # opens a dialog, or the four sides
         self.event_buttons: dict[str, ft.Button] = {}
+        self._box = SearchBox(state, TEXT["search_properties"], self._search)
+        self.search = self._box.field
+        self._open_sides: set[str] = set()  # the spacings shown side by side
         self._syncs: list[Callable[[], None]] = []  # each one updates an editor from the form
         self._collapsed: set[str] = set()
         self._built: tuple | None = None  # what the editors are for
@@ -109,6 +123,13 @@ class Inspector:
         self._build_properties(self._node(self.state.selected_id))
         self.refresh()
 
+    def clear_search(self) -> None:
+        self._box.clear()
+
+    def _search(self) -> None:
+        self._build_properties(self._node(self.state.selected_id))
+        self.refresh()
+
     def _build(self, node: Node | None) -> None:
         self._build_properties(node)
         if node is None:
@@ -117,9 +138,11 @@ class Inspector:
         icon = ft.Icon(component_icon(node.type), size=20, color=ft.Colors.PRIMARY)
         kind = ft.Text(node.type, size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         tabs = [ft.Tab(label=TEXT["properties"]), ft.Tab(label=TEXT["events"])]
+        self._properties.expand = True
+        properties = ft.Column([self.search, self._properties], spacing=8)
         views = [
             ft.Container(view, padding=ft.Padding.only(top=8))
-            for view in (self._properties, self._events)
+            for view in (properties, self._events)
         ]
         self.control.controls = [
             ft.Row([icon, ft.Column([self._title, kind], spacing=0, expand=True)]),
@@ -137,21 +160,34 @@ class Inspector:
     # Properties
 
     def _build_properties(self, node: Node | None) -> None:
-        for built in (self.editors, self.titles, self.restore, self.steps, self._syncs):
+        for built in (
+            self.editors,
+            self.titles,
+            self.restore,
+            self.steps,
+            self.pickers,
+            self._syncs,
+        ):
             built.clear()
         self._properties.controls = []
         if node is None:
             return
         spec = get_spec(node.type)
+        text = self._box.text.replace(" ", "_")
         for category in PROP_CATEGORIES:
-            props = [p for p in spec.props if p.category == category] if spec else []
-            named = category == PROP_CATEGORIES[0]  # the first group starts with the name
+            in_category = text in category.lower()
+            props = [
+                p
+                for p in (spec.props if spec else ())
+                if p.category == category and (in_category or text in p.name)
+            ]
+            # The first group starts with the name.
+            named = category == PROP_CATEGORIES[0] and (in_category or text in "name")
             if not props and not named:
                 continue
-            opened = category not in self._collapsed
-            self._properties.controls.append(
-                section_header(category, opened, lambda e, name=category: self.toggle(name))
-            )
+            opened = bool(text) or category not in self._collapsed
+            on_click = None if text else lambda e, name=category: self.toggle(name)
+            self._properties.controls.append(section_header(category, opened, on_click))
             if not opened:
                 continue
             lines: list[ft.Control] = [self._name_editor(node)] if named else []
@@ -172,6 +208,11 @@ class Inspector:
                     ),
                     padding=ft.Padding.only(left=4, right=8, bottom=8),
                 )
+            )
+
+        if not self._properties.controls:
+            self._properties.controls.append(
+                ft.Text(TEXT["no_properties"], size=12, color=ft.Colors.ON_SURFACE_VARIANT)
             )
 
     def _name_editor(self, node: Node) -> ft.Control:
@@ -271,7 +312,19 @@ class Inspector:
         else:
             editor = line = self._text(node_id, lambda: ops.prop_text(current()), apply)
             editor.hint_text = TEXT["automatic"] if prop.default is None else None
-        if prop.type in (int, float):
+        if prop.type is Color:
+            line = ft.Row(
+                [self._picker(node_id, prop, pick_color, current, apply), editor], spacing=4
+            )
+            editor.expand = True
+        elif prop.name == "font_family":
+            line = ft.Row(
+                [editor, self._picker(node_id, prop, pick_font, current, apply)], spacing=4
+            )
+            editor.expand = True
+        elif prop.type is Spacing:
+            line = self._spacing(node_id, prop, editor, current, apply)
+        elif prop.type in (int, float):
 
             def step(amount: int) -> None:
                 value = current()
@@ -286,6 +339,62 @@ class Inspector:
             line = ft.Row([editor, less, more], spacing=0)
         self.editors[prop.name] = editor
         return ft.Column([head, line], spacing=0)
+
+    def _picker(self, node_id: str, prop: PropSpec, pick, current, apply) -> ft.IconButton:
+        """A button that chooses the value in a dialog."""
+
+        async def choose(e: ft.Event) -> None:
+            self.state.typing = True  # Delete is for the dialog
+            try:
+                value = await pick(e.page, current())
+            finally:
+                self.state.typing = False
+            # Its form can be closed in the main window while the dialog is open.
+            if value is not None and self._node(node_id) is not None:
+                apply(value)
+
+        is_color = prop.type is Color
+        tooltip = TEXT["choose_color"] if is_color else TEXT["choose_font"]
+        button = _small_button(ft.Icons.EXPAND_MORE, tooltip, choose)
+        if is_color:
+            self._syncs.append(lambda: setattr(button, "icon", color_square(current())))
+        self.pickers[prop.name] = button
+        return button
+
+    def _spacing(self, node_id: str, prop: PropSpec, editor, current, apply) -> ft.Control:
+        """The text field, and a button that shows one field for each side."""
+
+        def side_field(index: int) -> ft.Control:
+            side = SIDES[index]
+
+            def shown() -> str:
+                value = current()
+                return "" if value is None else str(spacing_sides(value)[index])
+
+            field = self._text(
+                node_id, shown, lambda text: apply(ops.set_side(current(), side, text))
+            )
+            field.expand = True
+            self.editors[f"{prop.name}.{side}"] = field
+            return ft.Row([ft.Text(side, size=12, width=42), field], spacing=4, expand=True)
+
+        fields = [side_field(i) for i in range(len(SIDES))]
+        sides = ft.Column(
+            [ft.Row(fields[:2], spacing=8), ft.Row(fields[2:], spacing=8)],
+            spacing=4,
+            visible=prop.name in self._open_sides,
+        )
+
+        def toggle(e: ft.Event | None) -> None:
+            self._open_sides ^= {prop.name}
+            sides.visible = prop.name in self._open_sides
+            self._update(sides)
+
+        button = self.pickers[prop.name] = _small_button(
+            ft.Icons.OPEN_IN_FULL, TEXT["each_side"], toggle
+        )
+        editor.expand = True
+        return ft.Column([ft.Row([editor, button], spacing=4), sides], spacing=4)
 
     # Events
 

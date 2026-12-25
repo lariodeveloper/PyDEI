@@ -1,4 +1,4 @@
-from pydei.core.registry import CROSS_AXIS, MAIN_AXIS, REGISTRY, get_spec
+from pydei.core.registry import CROSS_AXIS, MAIN_AXIS, PROP_CATEGORIES, REGISTRY, get_spec
 
 
 def test_registry_has_prototype_components():
@@ -33,3 +33,12 @@ def test_defaults_match_types_and_choices():
             assert type(p.default) is p.type, (spec.type, p.name)
             if p.choices:
                 assert p.default in p.choices
+
+
+def test_every_property_has_a_known_category():
+    found = {p.name: p.category for s in REGISTRY.values() for p in s.props}
+    assert set(found.values()) == set(PROP_CATEGORIES)
+    assert found["value"] == "General"
+    assert found["expand"] == "Layout"
+    assert found["bold"] == "Typography"
+    assert found["disabled"] == "Behavior"

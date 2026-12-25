@@ -15,6 +15,9 @@ _HIDDEN_TYPES = {"method", "builtin_function_or_method", "function", "module", "
 _CUT = 200  # characters of a value in its row
 _LONG = 80  # from here on a button shows the whole value
 _HOVER_CUT = 1000
+# What debugpy adds to the names of the stack when it stops at an error.
+_CURRENT = " (Current frame)"
+_CAUSE = re.compile(r"\[Chained Exc: .*\] (.+)", re.DOTALL)
 _PLAIN_REPR = re.compile(r"<(?:.*\.)?(\w+) object at 0x[0-9A-Fa-f]+>")  # an object without its own
 
 
@@ -28,6 +31,11 @@ class _Item:
     ref: int  # asks for its children; 0: it has none
     path: tuple[str, ...]
     children: list["_Item"] | None = field(default=None)  # None: not loaded
+
+
+def _frame_name(name: str) -> str:
+    cause = _CAUSE.fullmatch(name)
+    return TEXT["cause"].format(name=cause[1]) if cause else name.removesuffix(_CURRENT)
 
 
 def _short(value: str) -> str:
@@ -67,9 +75,18 @@ class DebugPanel:
         self._turn = 0  # what is loading belongs to an older stop or level when this moved on
         self.stack = ft.ListView(spacing=0, expand=True)
         self.variables = ft.ListView(spacing=0, expand=True)
+        self.errors = ft.Checkbox(
+            label=TEXT["stop_on_errors"],
+            value=True,
+            tooltip=TEXT["stop_on_errors_tip"],
+            label_style=ft.TextStyle(size=12),
+            visual_density=ft.VisualDensity.COMPACT,
+        )
         self.control = ft.Row(
             [
-                ft.Column([self._title("call_stack"), self.stack], spacing=0, expand=1),
+                ft.Column(
+                    [self._title("call_stack"), self.stack, self.errors], spacing=0, expand=1
+                ),
                 ft.VerticalDivider(width=1),
                 ft.Column([self._title("variables"), self.variables], spacing=0, expand=3),
             ],
@@ -190,7 +207,9 @@ class DebugPanel:
         return ft.Container(
             ft.Row(
                 [
-                    ft.Text(frame["name"], size=12, font_family=CODE_FONT, no_wrap=True),
+                    ft.Text(
+                        _frame_name(frame["name"]), size=12, font_family=CODE_FONT, no_wrap=True
+                    ),
                     ft.Text(
                         f"{path.name}:{frame['line']}",
                         size=12,

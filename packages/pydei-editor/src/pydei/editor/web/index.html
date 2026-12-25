@@ -6,6 +6,7 @@
 .pydei-break,.pydei-break-hint{background:radial-gradient(circle,var(--pydei-break) 0 5px,transparent 6px)}
 .pydei-current{background:var(--pydei-current)}
 .pydei-current-edge{background:var(--pydei-current-edge);width:4px!important;margin-left:3px}
+.pydei-error{box-sizing:border-box;padding:0 10px;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--pydei-text);border-left:3px solid var(--pydei-break);background:color-mix(in srgb,var(--pydei-break) 18%,transparent)}
 #say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .pydei-break-hint{opacity:.45;cursor:pointer}</style>
 <link rel="stylesheet" href="https://pydei.monaco/vs/editor/editor.main.css">
@@ -86,6 +87,7 @@ require(['vs/editor/editor.main'], function () {
     monaco.editor.setTheme(theme);
     document.body.style.background = THEMES[theme].editor;
     document.body.style.setProperty('--pydei-break', THEMES[theme].break);
+    document.body.style.setProperty('--pydei-text', THEMES[theme].text);
     document.body.style.setProperty('--pydei-current', THEMES[theme].current);
     document.body.style.setProperty('--pydei-current-edge', '#' + THEMES[theme].keyword);
     ed.updateOptions({ ariaLabel: m.aria_label });
@@ -247,22 +249,41 @@ require(['vs/editor/editor.main'], function () {
     d.lines = lines;
     post({ type: 'breakpoints_moved', uri: d.uri, lines });
   }
-  // Where the app is paused: {uri, line}, and its decoration when that document is open.
+  // Where the app is paused: {uri, line, message}, and its decoration when that document is open.
   let paused = null;
-  function setCurrentLine(uri, line) {
+  function setCurrentLine(uri, line, message) {
     if (paused && paused.model && !paused.model.isDisposed()) paused.model.deltaDecorations(paused.ids, []);
-    paused = uri ? { uri, line, model: null, ids: [] } : null;
+    paused = uri ? { uri, line, message, model: null, ids: [] } : null;
     placeCurrentLine();
   }
   function placeCurrentLine() {
     const d = paused && docs[paused.uri];
-    if (!d) return;
+    if (!d) return drawMessage();
     const line = Math.min(paused.line, d.model.getLineCount());
     const old = paused.model === d.model ? paused.ids : [];
     paused.model = d.model;
     paused.ids = d.model.deltaDecorations(old, [{ range: new monaco.Range(line, 1, line, 1), options: {
       isWholeLine: true, className: 'pydei-current', linesDecorationsClassName: 'pydei-current-edge',
       stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges } }]);
+    drawMessage();
+  }
+  // The error, under its line. Zones belong to the editor and go away with each setModel.
+  let zone = null;
+  function drawMessage() {
+    ed.changeViewZones(zones => {
+      if (zone) zones.removeZone(zone);
+      zone = null;
+      if (!paused || !paused.message || !paused.model || ed.getModel() !== paused.model) return;
+      const font = ed.getOption(monaco.editor.EditorOption.fontInfo);
+      const columns = Math.max(20, Math.floor((ed.getLayoutInfo().contentWidth - 40) / font.typicalHalfwidthCharacterWidth));
+      const rows = paused.message.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / columns)), 0);
+      const domNode = document.createElement('div');
+      domNode.className = 'pydei-error';
+      domNode.textContent = paused.message;  // text, never HTML
+      ed.applyFontInfo(domNode);
+      zone = zones.addZone({ afterLineNumber: paused.model.getDecorationRange(paused.ids[0]).startLineNumber,
+                             heightInLines: Math.min(rows, 10), domNode });
+    });
   }
   const hint = ed.createDecorationsCollection();
   function marginLine(e) {  // the line under the pointer, when it is in the breakpoint margin
@@ -300,6 +321,7 @@ require(['vs/editor/editor.main'], function () {
     ed.setModel(d.model);
     if (d.view) ed.restoreViewState(d.view);
     ed.updateOptions({ readOnly: d.readOnly, glyphMargin: d.lines !== null });
+    drawMessage();
   }
 
   window.chrome.webview.addEventListener('message', ev => {
@@ -314,7 +336,7 @@ require(['vs/editor/editor.main'], function () {
     }
     else if (m.type === 'config') configure(m);
     else if (m.type === 'focus') ed.focus();
-    else if (m.type === 'current_line') setCurrentLine(m.uri, m.line);
+    else if (m.type === 'current_line') setCurrentLine(m.uri, m.line, m.message);
     else if (m.type === 'announce') {  // a new element: the same text twice is said twice
       const line = document.createElement('div');
       line.textContent = m.text;

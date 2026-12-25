@@ -61,7 +61,9 @@ def test_toggle_breakpoint(monkeypatch):
 
 def test_set_current_line(monkeypatch):
     msg = _posted(monkeypatch, lambda ed: ed.set_current_line("file:///a.py", 3))
-    assert msg == {"type": "current_line", "uri": "file:///a.py", "line": 3}
+    assert msg == {"type": "current_line", "uri": "file:///a.py", "line": 3, "message": None}
+    msg = _posted(monkeypatch, lambda ed: ed.set_current_line("file:///a.py", 3, "KeyError"))
+    assert msg["message"] == "KeyError"
     msg = _posted(monkeypatch, lambda ed: ed.set_current_line(None))
     assert msg["uri"] is None
 

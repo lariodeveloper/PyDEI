@@ -11,6 +11,7 @@ from pydei.studio import debug_controls
 from pydei.studio.breakpoints import Breakpoints
 from pydei.studio.debug_controls import DebugControls
 from pydei.studio.debugger import DebuggerError, Stop
+from pydei.studio.preferences import Preferences
 
 
 class FakeDebugger:
@@ -19,7 +20,11 @@ class FakeDebugger:
         self.calls: list = []
         self.error = None
 
-    def start(self, breakpoints):
+    def set_exceptions(self, filters):
+        self.exceptions = filters
+
+    def start(self, breakpoints, exceptions):
+        self.exceptions = exceptions
         self.calls.append(("start", dict(breakpoints)))
 
     def set_breakpoints(self, path, lines):
@@ -40,6 +45,7 @@ class FakeDebugger:
 
 class FakePanel:
     def __init__(self):
+        self.errors = SimpleNamespace(value=True)
         self.calls: list = []
 
     async def show(self, thread_id):
@@ -74,7 +80,8 @@ class FakeEditor:
     async def reveal(self, uri, line, column, length):
         self.revealed.append((uri, line))
 
-    async def set_current_line(self, uri, line=0):
+    async def set_current_line(self, uri, line=0, message=None):
+        self.message = message
         self.line = (uri, line) if uri else None
 
     async def announce(self, text):
@@ -101,9 +108,9 @@ def app(tmp_path, monkeypatch):
     editor = FakeEditor(tmp_path)
     tabs: list[int] = []
     bottom = SimpleNamespace(show_tab=tabs.append)
-    controls = DebugControls(
-        SimpleNamespace(closing=False, bottom=bottom), page, editor, runner, lambda: None
-    )
+    prefs = Preferences(tmp_path / "prefs")
+    studio = SimpleNamespace(closing=False, bottom=bottom, prefs=prefs)
+    controls = DebugControls(studio, page, editor, runner, lambda: None)
     controls.debugger = FakeDebugger()
     controls.panel = FakePanel()
     editor.on_breakpoints = controls.sync_breakpoints
@@ -342,5 +349,47 @@ def test_frame_click_goes_to_its_line(app):
         await app.controls.show_line(app.path, 9)
         uri = app.path.as_uri()
         assert app.editor.revealed[-1] == (uri, 9) and app.editor.line == (uri, 3)
+
+    asyncio.run(flow())
+
+
+def test_an_error_shows_under_its_line(app):
+    async def fail(error, text):
+        stop = Stop("exception", text, 1, app.path, 3, error)
+        app.controls.debugger.stopped = stop
+        app.controls.on_stopped(stop)
+        await asyncio.sleep(0.01)
+
+    async def flow():
+        _debugging(app)
+        await fail("KeyError", "'missing'")
+        assert app.editor.message == "KeyError: 'missing'"
+        assert app.controls.status().startswith("Stopped by KeyError at a.py:3 — ")
+        assert app.editor.said == ["Stopped by KeyError at a.py:3. KeyError: 'missing'"]
+        await fail("ValueError", "")
+        assert app.editor.message == "ValueError"
+        await _stop_at(app, 4)
+        assert app.editor.message is None
+
+    asyncio.run(flow())
+
+
+def test_stop_on_errors_is_remembered(app):
+    def reopened():
+        return DebugControls(app.controls.studio, app.page, app.editor, app.runner, lambda: None)
+
+    async def flow():
+        c = app.controls
+        await c.start()
+        assert c.debugger.exceptions == ["userUnhandled"]
+        c.panel.errors.value = False
+        c.errors_changed(None)
+        assert c.debugger.exceptions == []  # at once
+        await c.start()
+        assert c.debugger.exceptions == []
+        assert reopened().panel.errors.value is False
+        c.panel.errors.value = True
+        c.errors_changed(None)
+        assert reopened().panel.errors.value is True
 
     asyncio.run(flow())

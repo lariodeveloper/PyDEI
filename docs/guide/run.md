@@ -35,6 +35,14 @@ While the app is paused, the **Debug** tab of the bottom panel shows:
 
 You can also point at a variable or an attribute in the code, such as `self.note_field.value`, to see its value.
 
+### Stop on errors
+
+When your code fails, the debugger stops at the line that caused the error and shows the message under it, with the variables in the **Debug** tab. If the error happens inside a library, it stops at your line that called the library. Errors that you handle with `try` and `except` don't stop the app.
+
+Click **Continue** and the app goes on as usual: it shows the error in its window, and the full traceback goes to the Console.
+
+To turn this off, clear **Stop on errors** in the **Debug** tab. The Studio remembers your choice.
+
 ### Change things while the app runs
 
 You can add and remove breakpoints while the app runs. You can also edit the code, but the app keeps running the old version until you restart it: the status bar shows "Code changed: restart to apply". **Restart** debugs again if you were debugging.

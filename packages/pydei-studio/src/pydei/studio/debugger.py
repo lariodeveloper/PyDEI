@@ -6,7 +6,7 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import Future
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from pylsp_jsonrpc.streams import JsonRpcStreamReader, JsonRpcStreamWriter
@@ -23,6 +23,8 @@ CONNECT_TIMEOUT = 0.1  # short: a refused connection takes this long on Windows
 # Python's own names in an object only get in the way of the user's.
 _PRESENTATION = {"special": "hide", "function": "hide", "class": "hide", "protected": "inline"}
 
+_NO_DESCRIPTION = "exception: no description"  # what debugpy says of an empty message
+
 
 class DebuggerError(Exception):
     """A request was refused or not answered, or there is no debugger to ask."""
@@ -33,10 +35,11 @@ class Stop:
     """Where the app is paused; `path` is None when the place is unknown."""
 
     reason: str  # "breakpoint", "step", "pause", "exception"
-    text: str
+    text: str  # the error's message, in an exception
     thread_id: int
     path: Path | None
     line: int
+    error: str = ""  # its type
 
 
 def _library_rules() -> list[dict]:
@@ -49,6 +52,15 @@ def _library_rules() -> list[dict]:
         return []
     folders = (runtime, runtime.parent / "pydei-core")
     return [{"path": str(folder / "src" / "**"), "include": False} for folder in folders]
+
+
+def _with_error(stop: Stop, info: Future) -> Stop:
+    """The stop with the error that `exceptionInfo` tells about."""
+    body = {} if info.exception() else info.result()
+    # debugpy writes a note after the type: "KeyError       (note: full exception trace is ..."
+    name = (body.get("exceptionId") or stop.text).split("  ")[0]
+    text = body.get("description") or ""
+    return replace(stop, error=name, text="" if text == _NO_DESCRIPTION else text)
 
 
 class _Connection:
@@ -151,6 +163,7 @@ class Debugger:
         self.stopped: Stop | None = None
         self._lock = threading.RLock()
         self._breakpoints: dict[Path, list[int]] = {}
+        self._exceptions: list[str] = []
         self._session: _Session | None = None
 
     def start(self, breakpoints: dict[Path, list[int]], exceptions: Sequence[str] = ()) -> None:
@@ -161,9 +174,10 @@ class Debugger:
         self._session = None  # nothing more from the old run
         self._resumed()
         self._breakpoints = {path: list(lines) for path, lines in breakpoints.items()}
+        self._exceptions = list(exceptions)
         self.runner.start(debug=True)
         session = self._session = _Session(self.runner.debug_port)
-        threading.Thread(target=self._connect, args=(session, exceptions), daemon=True).start()
+        threading.Thread(target=self._connect, args=(session,), daemon=True).start()
 
     def _alive(self, session: _Session) -> bool:
         return (
@@ -172,7 +186,7 @@ class Debugger:
             and self.runner.is_running()
         )
 
-    def _connect(self, session: _Session, exceptions: Sequence[str]) -> None:
+    def _connect(self, session: _Session) -> None:
         try:
             sock = self._open_socket(session)
             if sock is None:
@@ -182,7 +196,7 @@ class Debugger:
                 on_event=lambda name, body: self._on_event(session, name, body),
                 on_close=lambda: self._on_close(session),
             )
-            self._handshake(session, exceptions)
+            self._handshake(session)
         except (DebuggerError, TimeoutError) as exc:
             time.sleep(EXIT_GRACE)
             if self._alive(session):  # it would wait for a debugger forever
@@ -205,7 +219,7 @@ class Debugger:
                 return sock
         return None
 
-    def _handshake(self, session: _Session, exceptions: Sequence[str]) -> None:
+    def _handshake(self, session: _Session) -> None:
         def ask(command: str, **arguments: object) -> Future:
             return session.connection.request(command, arguments, START_TIMEOUT)
 
@@ -227,7 +241,8 @@ class Debugger:
             session.ready = True
             for path in self._breakpoints:
                 self._send_breakpoints(session, path)
-        ask("setExceptionBreakpoints", filters=list(exceptions)).result()
+            filters = ask("setExceptionBreakpoints", filters=self._exceptions)
+        filters.result()
         ask("configurationDone").result()
         attached.result()
 
@@ -249,14 +264,25 @@ class Debugger:
         frames = [] if trace.exception() else trace.result()["stackFrames"]
         frame = frames[0] if frames else {}
         path = frame.get("source", {}).get("path")
-        self.stopped = Stop(
+        stop = Stop(
             reason=body["reason"],
             text=body.get("text") or "",
             thread_id=body["threadId"],
             path=Path(path) if path else None,
             line=frame.get("line", 0),
         )
-        self.on_stopped(self.stopped)
+        if stop.reason != "exception":
+            self._stopped_at(session, stop)
+            return
+        info = session.connection.request(
+            "exceptionInfo", {"threadId": stop.thread_id}, REQUEST_TIMEOUT
+        )
+        info.add_done_callback(lambda future: self._stopped_at(session, _with_error(stop, future)))
+
+    def _stopped_at(self, session: _Session, stop: Stop) -> None:
+        if session is self._session:
+            self.stopped = stop
+            self.on_stopped(stop)
 
     def _on_close(self, session: _Session) -> None:
         if session is self._session:
@@ -286,6 +312,15 @@ class Debugger:
             session = self._session
             if session is not None and session.ready:  # else they go with the start
                 self._send_breakpoints(session, path)
+
+    def set_exceptions(self, filters: Sequence[str]) -> None:
+        """Replace the exception filters given to start()."""
+        with self._lock:
+            self._exceptions = list(filters)
+            session = self._session
+            if session is not None and session.ready:
+                arguments = {"filters": self._exceptions}
+                session.connection.request("setExceptionBreakpoints", arguments, REQUEST_TIMEOUT)
 
     def _send_breakpoints(self, session: _Session, path: Path) -> None:
         arguments = {

@@ -82,6 +82,7 @@ class AppRunner:
         self._run = 0
         self._stopped = False
         self._waiter: threading.Thread | None = None
+        self._ending = threading.Lock()  # held while stop() finds out who ends the app
         self._closing: subprocess.Popen | None = None  # asked to close
         # an app paused by the debugger can't close by itself
         self.is_paused: Callable[[], bool] = lambda: False
@@ -141,14 +142,18 @@ class AppRunner:
             reader.join()
         code = process.wait()
         if run == self._run:
-            self.on_exit(None if self._stopped else code)
+            with self._ending:
+                stopped = self._stopped
+            self.on_exit(None if stopped else code)
 
     def _close(self, process: subprocess.Popen) -> bool:
         """Let the app finish as when the user closes it; False when it has to be ended."""
         if self._closing is process or self.is_paused():  # a second Stop doesn't wait
             return False
         self._closing = process
-        if not _ask_to_close(process):
+        with self._ending:
+            asked = self._stopped = _ask_to_close(process)
+        if not asked:
             return False
         end = time.monotonic() + CLOSE_GRACE
         while process.poll() is None:
@@ -163,9 +168,12 @@ class AppRunner:
     def stop(self) -> None:
         """Close the app, or end it when it can't or won't close; takes up to CLOSE_GRACE."""
         if self.is_running():
-            self._stopped = True
-            if not self._close(self._process):
-                kill_tree(self._process)
+            process = self._process
+            if not self._close(process):
+                with self._ending:
+                    if process.poll() is None:  # else it ended by itself: keep its exit code
+                        self._stopped = True
+                        kill_tree(process)
             try:
                 self._process.wait(timeout=5)
             except subprocess.TimeoutExpired:

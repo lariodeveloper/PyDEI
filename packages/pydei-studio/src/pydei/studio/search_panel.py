@@ -6,6 +6,7 @@ cancels the older one and drops its results.
 
 import asyncio
 import threading
+import traceback
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
@@ -46,7 +47,7 @@ class SearchPanel:
             dense=True,
             expand=True,
             on_change=self._on_change,
-            on_submit=lambda e: self.search(self.field.value),
+            on_submit=lambda e: self._search_now(),
         )
         self.case = _option(ft.Icons.TEXT_FIELDS, TEXT["match_case"], self._search_now)
         self.word = _option(ft.Icons.SHORT_TEXT, TEXT["whole_word"], self._search_now)
@@ -71,7 +72,7 @@ class SearchPanel:
             pass
 
     def _search_now(self) -> None:
-        """An option changed: the shown results no longer apply, so search again."""
+        """Enter, or an option changed: don't wait for a pause in the typing."""
         if self._timer is not None:
             self._timer.cancel()
         self._timer = asyncio.get_running_loop().create_task(self.search(self.field.value))
@@ -101,8 +102,16 @@ class SearchPanel:
         except SearchError as exc:
             self._show([], str(exc))
             return
-        matches, truncated = await asyncio.to_thread(search_project, self.root, pattern, cancel)
+        error = None
+        try:
+            matches, truncated = await asyncio.to_thread(search_project, self.root, pattern, cancel)
+        except Exception as exc:
+            traceback.print_exc()
+            error = exc
         if generation != self._generation:  # a newer search started meanwhile
+            return
+        if error is not None:
+            self._show([], TEXT["search_failed"].format(error=error))
             return
         if truncated:
             status = TEXT["results_truncated"].format(limit=MAX_RESULTS)

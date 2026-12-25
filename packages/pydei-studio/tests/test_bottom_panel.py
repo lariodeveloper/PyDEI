@@ -209,3 +209,20 @@ def test_show_tab_opens_the_panel_there():
     assert panel._view.visible and not panel._clear.visible  # nothing to clear there
     panel.show_tab(0)
     assert panel.tab == 0 and panel._clear.visible
+
+
+def test_copy_all_takes_every_line():
+    copied = []
+
+    async def copy(text):
+        copied.append(text)
+
+    panel = BottomPanel(lambda: None)
+    panel.on_copy = copy
+    asyncio.run(panel.copy_all())
+    assert copied == []  # nothing to copy: the clipboard keeps what it has
+    for i in range(250):
+        panel.write("out" if i % 2 else "err", f"line {i}")
+    panel._drain()
+    asyncio.run(panel.copy_all())
+    assert copied == ["\n".join(f"line {i}" for i in range(250))]

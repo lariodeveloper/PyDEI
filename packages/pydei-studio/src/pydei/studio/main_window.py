@@ -335,6 +335,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
     editor = studio.editor = EditorArea(page)
     debug = DebugControls(studio, page, editor, runner, refresh_run_controls)
     studio.refresh_run_controls = refresh_run_controls
+    state.on_saved = debug.edited  # the running app has the old form
 
     def keep_sync_process(process) -> None:
         studio.sync_process = process
@@ -567,6 +568,12 @@ async def main(page: ft.Page, studio: Studio) -> None:
             await open_link(*link)
 
     bottom.on_link = open_link
+
+    async def copy_console(text: str) -> None:
+        await ft.Clipboard().set(text)
+        show_message(page, TEXT["copied"])
+
+    bottom.on_copy = copy_console
 
     editor.on_problems = lambda: bottom.show_problems(
         editor.problems.all(), project.root, open_problem

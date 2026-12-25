@@ -338,3 +338,25 @@ def test_arguments_variables_and_folder(tmp_path, monkeypatch):
     runner.start()
     wait_until(lambda: exits)
     assert out == [("stdout", f"['a b', '--x'] {data} app")]
+
+
+def test_an_app_that_ends_by_itself_during_stop_keeps_its_code(tmp_path, monkeypatch):
+    go = tmp_path / "go"
+    write_main(
+        tmp_path,
+        "import pathlib, sys, time\n"
+        "while not pathlib.Path('go').exists():\n    time.sleep(0.01)\n"
+        "sys.exit(3)\n",
+    )
+
+    def too_late(process):
+        go.touch()
+        process.wait()
+        time.sleep(0.2)  # the exit is seen before anyone knows who ended the app
+        return False
+
+    monkeypatch.setattr("pydei.studio.runner._ask_to_close", too_late)
+    runner, out, exits = recording_runner(tmp_path)
+    runner.start()
+    runner.stop()
+    assert exits == [3]

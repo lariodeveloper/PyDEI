@@ -19,7 +19,6 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | App congelado se o Studio cair durante uma pausa | Sem o pedido `disconnect`, o app continua parado e precisa ser encerrado pelo Gerenciador de Tarefas. Fechar o Studio normalmente encerra o app. Resolver a queda exige código específico do Windows (por exemplo, um Job Object), e o caso é raro. | Sem versão definida |
 | Hover avalia no nível escolhido da pilha | O mesmo nome em outra função mostra o valor do nível atual, e também aparece em comentários e textos. Como no VS Code. | Só se incomodar |
 | Pause com o app ocioso para no `run(...)` | Sem código do usuário rodando, o Pause espera algo acontecer na janela e para na única linha do usuário na pilha, o `run(MainWindow)` do `main.py`, e não no método do evento. Vem do debugpy. O guia explica e indica o breakpoint. | Só se incomodar |
-| Form alterado durante a depuração não avisa | O aviso "Code changed" cobre os arquivos abertos no editor. Salvar um form no designer muda o `_ui.py` sem avisar que é preciso reiniciar. | Quando incomodar |
 | Debugger com o Python embutido não verificado | A validação usou o Python do workspace. Falta conferir com o Studio instalado. | 0.5 |
 | Licença do `pydevd` na distribuição | O instalador do Studio precisa levar o texto da EPL-1.0 e dizer onde está o código-fonte (requisitos §2.6). | 0.5 |
 | Processos Python filhos não são depurados | Um app que abre outro processo Python roda normalmente na depuração, mas os breakpoints só valem no processo principal (`subProcess` desligado). | Sem versão definida |
@@ -144,9 +143,7 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Busca lê o disco | Abas com alterações não salvas aparecem com o texto salvo, e a seleção do achado pode cair no lugar errado nessa aba. | 0.4 |
 | Resultados não se atualizam sozinhos | Depois de editar ou salvar, é preciso buscar de novo. | 0.4 |
 | Regex catastrófica prende a thread | Um padrão como `(a+)+$` numa linha longa pode demorar muito; o cancelamento só age entre arquivos. A janela não trava, mas a thread continua até terminar o arquivo. | Quando fizer falta |
-| Enter busca duas vezes | Digitar e apertar Enter em menos de 300 ms roda a busca e a repete depois da pausa; grupos recolhidos voltam a abrir. | 0.4 |
 | `\r` sozinho conta linha diferente | Python separa linhas só no `\n` e o Monaco também no `\r` sozinho; num arquivo assim, o achado é selecionado na linha errada. | Quando fizer falta |
-| Erro inesperado na busca some | Uma exceção fora de `OSError`/`TextFileError` numa busca disparada pela digitação só vai para o log do asyncio; o painel não mostra nada. | 0.4 |
 | Negrito do achado procurado de novo no trecho | Com lookbehind ou âncoras, o negrito pode marcar outra ocorrência da mesma linha; o clique seleciona a certa. | Sem prazo |
 
 ### Studio: editor com abas (tarefa 6)
@@ -158,7 +155,6 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Abas não são lembradas entre sessões | O Studio abre sem abas. | 0.4 |
 | Aba fica "(deleted)" quando o arquivo volta com a mesma data | Restaurar da Lixeira mantém o `mtime`; a assinatura bate e a marca não sai. | 0.4 |
 | Prévia substituída antes do evento de alteração | Digitar na aba de prévia e abrir outro arquivo em poucos milissegundos, antes de o `change` chegar, descarta o que foi digitado. | 0.4 |
-| Clique na aba espera o duplo clique | O `GestureDetector` com `on_double_tap` atrasa o `on_tap` em cerca de 300 ms. | 0.4 |
 | "Reload" no aviso de salvar conta como salvo | Se o Reload falhar, o Run continua. O usuário já escolheu descartar as edições. | Sem prazo |
 
 ## Versão 0.1 (protótipo)
@@ -228,12 +224,9 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Copiar o console inteiro | A seleção (`SelectionArea`) só alcança as linhas já desenhadas, porque a lista é montada sob demanda. Falta um botão "Copy all". | 0.4 |
 | Teste de tempo de abertura fora do CI | `test_startup_time.py` (RNF-006) é pulado no CI e quando `examples/hello/.venv` não existe. Medido em 1,97 s na máquina de desenvolvimento. | Com testes de interface no CI |
 | Restart demora quando o app trava a saída | Se o app não fecha os pipes em 2 s depois do Stop, as linhas atrasadas da execução antiga são descartadas. | Sem prazo |
 | Saída atrasada depois do separador | Se o `join` de 2 s estourar, linhas da execução antiga podem aparecer depois do separador da nova, porque o contador de execução só muda no `start()`. | Sem prazo |
-| Clear fora do loop do Flet | O handler síncrono do Clear roda numa thread enquanto o `flush_loop` mexe na lista; no pior caso, uma linha se perde. | Sem prazo |
-| Stop junto com a saída natural do app | O console mostra "Process stopped" em vez do código de saída. | Sem prazo |
 
 ### Validação técnica do editor
 

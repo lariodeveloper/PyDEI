@@ -104,7 +104,6 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Pendência | Detalhe | Quando |
 |---|---|---|
 | Tema de alto contraste | Só há Dark, Light e System; o alto contraste do Windows não é seguido. | 1.0 |
-| Ícones na paleta | Os componentes da paleta são só texto. | 0.3 |
 | Cores do Monaco duplicadas | `index.html` repete as cores do `theme.py` sem teste que as amarre. | 0.3 |
 | Seleção na área de design usa o azul padrão do Material | `PRIMARY` é resolvido dentro do tema padrão do formulário, não no azul do Studio. Só cosmético. | Quando fizer falta |
 | Ponto dourado na barra de status | O ponto de "Running" sobre o azul tem contraste abaixo de 3:1; o texto ao lado carrega o significado. | Quando fizer falta |

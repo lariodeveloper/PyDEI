@@ -19,6 +19,9 @@ from .strings import TEXT
 
 RESUME_DELAY = 0.15  # seconds; a step stops again sooner than this, and the screen doesn't blink
 
+_MESSAGE_CUT = 1000  # characters; the console gets the whole error
+_ERRORS_KEY = "stop_on_errors"
+
 
 class DebugControls:
     """Joins the Debugger, whose callbacks come on its own threads, to the page and the editor.
@@ -43,6 +46,8 @@ class DebugControls:
         self.panel = DebugPanel(
             self._query, self.show_line, lambda name, text: show_text(page, name, text)
         )
+        self.panel.errors.value = studio.prefs.get(_ERRORS_KEY) != "no"
+        self.panel.errors.on_change = self.errors_changed
         self._stop: Stop | None = None  # the pause on the screen; the debugger's may be newer
         self._pausing = False  # asked, but the app is idle: it stops at its next event
         self._edited: set[Path] = set()  # files whose text isn't what the app runs
@@ -113,7 +118,16 @@ class DebugControls:
     def _place(self, stop: Stop) -> str:
         if stop.path is None:
             return TEXT["paused_unknown"]
-        return TEXT["paused_at"].format(name=stop.path.name, line=stop.line)
+        text = TEXT["stopped_by" if stop.error else "paused_at"]
+        return text.format(name=stop.path.name, line=stop.line, error=stop.error)
+
+    def _filters(self) -> list[str]:
+        """What left the user's code; the runtime catches the errors of events after that."""
+        return ["userUnhandled"] if self.panel.errors.value else []
+
+    def errors_changed(self, e: ft.Event | None) -> None:
+        self.studio.prefs.set(_ERRORS_KEY, "yes" if self.panel.errors.value else "no")
+        self.debugger.set_exceptions(self._filters())
 
     # Commands
 
@@ -124,7 +138,7 @@ class DebugControls:
         # saved before the run, but the environment may have taken a while since
         self._edited = {tab.path for tab in self.editor.tabs.tabs if tab.dirty}
         self._sent = dict(self.editor.breakpoints.files)
-        await asyncio.to_thread(self.debugger.start, self._sent)
+        await asyncio.to_thread(self.debugger.start, self._sent, self._filters())
 
     async def _ask(self, future: Future) -> bool:
         try:
@@ -189,9 +203,12 @@ class DebugControls:
                 return
             if tab is not None:  # else open() showed why
                 uri = tab.path.as_uri()
-                await self.editor.editor.set_current_line(uri, stop.line)
+                error = ": ".join(part for part in (stop.error, stop.text) if part)
+                message = error[:_MESSAGE_CUT] if stop.error else None
+                await self.editor.editor.set_current_line(uri, stop.line, message)
                 await self.editor.editor.reveal(uri, stop.line, 1, 0)
-                await self.editor.editor.announce(self._place(stop))
+                said = [self._place(stop), message] if message else [self._place(stop)]
+                await self.editor.editor.announce(". ".join(said))
         await self.panel.show(stop.thread_id)
 
     async def show_line(self, path: Path, line: int) -> None:

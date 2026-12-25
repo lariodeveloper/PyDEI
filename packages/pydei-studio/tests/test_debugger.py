@@ -123,6 +123,61 @@ def test_breakpoint_variable_and_end(real):
     assert app.resumed == 1
 
 
+ERRORS = """\
+import asyncio
+from pydei.runtime.events import Event, dispatch
+
+def helper(data):
+    return data["missing"]
+
+def handled(event):
+    try:
+        helper({})
+    except KeyError:
+        print("handled")
+
+def plain(event):
+    helper({})
+
+async def later(event):
+    await asyncio.sleep(0)
+    raise ValueError("two\\nlines")
+
+def empty(event):
+    raise ValueError
+
+async def main():
+    for method in (handled, plain, later, empty):
+        await dispatch(method, Event("on_click", None, None), lambda name, exc: print(name))
+
+asyncio.run(main())
+"""
+
+
+def test_stops_where_an_event_fails(real):
+    app = real(ERRORS)
+    app.debugger.start({}, ["userUnhandled"])
+    for count, expected in enumerate(
+        [("KeyError", "'missing'", 5), ("ValueError", "two\nlines", 18), ("ValueError", "", 21)], 1
+    ):
+        stop = app.wait_stop(count)
+        assert (stop.reason, stop.error, stop.text, stop.line) == ("exception", *expected)
+        app.debugger.resume()
+    wait_until(lambda: app.exits)
+    # as without the debugger: the app reports each error and goes on
+    assert [line for _, line in app.out] == ["handled", "plain", "later", "empty"]
+
+
+def test_errors_can_be_turned_off_while_paused(real):
+    app = real(ERRORS)
+    app.debugger.start({}, ["userUnhandled"])
+    app.wait_stop()
+    app.debugger.set_exceptions([])
+    app.debugger.resume()
+    wait_until(lambda: app.exits)
+    assert len(app.stops) == 1
+
+
 def test_variables_without_python_internals(real):
     code = (
         "class Note:\n    def __init__(self):\n        self.text = 'a'\n\n    def go(self): ...\n\n"

@@ -117,10 +117,12 @@ class CodeEditor(ft.LayoutControl):
         """The same as a margin click on the cursor's line."""
         await self._post({"type": "toggle_breakpoint"})
 
-    async def set_current_line(self, uri: str | None, line: int = 0) -> None:
+    async def set_current_line(
+        self, uri: str | None, line: int = 0, message: str | None = None
+    ) -> None:
         """Highlight the 1-based line where the app is paused; None removes it. It follows the
-        edits, and waits for the document when that isn't open."""
-        await self._post({"type": "current_line", "uri": uri, "line": line})
+        edits, and waits for the document when that isn't open. `message` goes under the line."""
+        await self._post({"type": "current_line", "uri": uri, "line": line, "message": message})
 
     async def announce(self, text: str) -> None:
         """Have the screen reader say this."""

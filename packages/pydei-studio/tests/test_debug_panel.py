@@ -231,3 +231,22 @@ def test_evaluate(tmp_path):
         assert await app.panel.evaluate("self.go") is None  # a method says nothing
 
     asyncio.run(flow())
+
+
+def test_stack_of_an_error_without_the_debuggers_notes(tmp_path):
+    app = App(tmp_path)
+    app.frames = [
+        _frame(1, "helper", app.main, 5),
+        _frame(2, "on_click (Current frame)", app.main, 12),
+        _frame(3, "[Chained Exc: 'a]\nb'] <module>", app.main, 7),
+    ]
+
+    async def flow():
+        await app.panel.show(1)
+        assert _rows(app.panel.stack) == [
+            "helper main_window.py:5",
+            "on_click main_window.py:12",
+            "<module> (cause) main_window.py:7",
+        ]
+
+    asyncio.run(flow())

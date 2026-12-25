@@ -27,7 +27,7 @@ Os passos da release estão na tarefa 12.
 | 1 | Validação técnica do debugpy | RF-018, §10.3, §13.2 | — | Concluída |
 | 2 | Cliente do debugger | RF-018 | 1 | Concluída |
 | 3 | Breakpoints no editor | RF-018 | 1 | Concluída |
-| 4 | Depurar: pausar, continuar e passo a passo | RF-018, §10.3 | 2, 3 | Pendente |
+| 4 | Depurar: pausar, continuar e passo a passo | RF-018, §10.3 | 2, 3 | Concluída |
 | 5 | Call stack e variáveis | RF-018 | 4 | Pendente |
 | 6 | Parada em exceções | RF-018, §10.3 | 4 | Pendente |
 | 7 | Traceback clicável no console | RF-017 | — | Pendente |

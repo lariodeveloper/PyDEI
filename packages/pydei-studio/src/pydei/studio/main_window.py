@@ -21,6 +21,7 @@ from pydei.designer import (
 
 from .assets import LOGO_ICO, icon_path, logo_path
 from .breakpoints import Breakpoints
+from .debug_controls import DebugControls
 from .dialogs import ask, ask_text, show_error, show_message
 from .editor_area import EditorArea
 from .environment import (
@@ -282,6 +283,18 @@ async def main(page: ft.Page, studio: Studio) -> None:
         ),
         height=28,
     )
+    debug_button = ft.OutlinedButton(
+        TEXT["debug"],
+        icon=ft.Icons.BUG_REPORT_OUTLINED,
+        disabled=True,
+        style=ft.ButtonStyle(
+            shape=ft.RoundedRectangleBorder(radius=4),
+            padding=ft.Padding.only(left=8, right=12),
+            text_style=ft.TextStyle(size=13, weight=ft.FontWeight.W_600),
+            icon_size=16,
+        ),
+        height=28,
+    )
     stop_button = _tool_button(ft.Icons.STOP, TEXT["stop_tip"])
     restart_button = _tool_button(ft.Icons.RESTART_ALT, TEXT["restart_tip"])
     main_script = project.root / "src" / "main.py"
@@ -292,11 +305,9 @@ async def main(page: ft.Page, studio: Studio) -> None:
     python_picker = _picker(python_name, TEXT["python_tip"])
     pythons: list[str] = []
     status_text = ft.TextStyle(color=ft.Colors.ON_TERTIARY, size=12)
+    running_text = ft.Text(TEXT["running"], style=status_text)
     running_status = ft.Row(
-        [
-            ft.Icon(ft.Icons.CIRCLE, color=ft.Colors.SECONDARY, size=10),
-            ft.Text(TEXT["running"], style=status_text),
-        ],
+        [ft.Icon(ft.Icons.CIRCLE, color=ft.Colors.SECONDARY, size=10), running_text],
         spacing=4,
         visible=False,
     )
@@ -307,13 +318,17 @@ async def main(page: ft.Page, studio: Studio) -> None:
         # Run stays enabled after a failed sync: clicking it syncs again (and shows the error).
         running = runner.is_running()
         env_status.visible = preparing
-        run_button.disabled = preparing or running or not env_usable
+        run_button.disabled = debug_button.disabled = preparing or running or not env_usable
         stop_button.disabled = restart_button.disabled = not running
         running_status.visible = running
+        running_text.value = debug.status()
+        debug.refresh()
         python_picker.disabled = preparing or not env_usable
         show_python()
         page.update()
 
+    editor = studio.editor = EditorArea(page)
+    debug = DebugControls(studio, page, editor, runner, refresh_run_controls)
     studio.refresh_run_controls = refresh_run_controls
 
     def keep_sync_process(process) -> None:
@@ -333,6 +348,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
         name = script.relative_to(project.root).as_posix()
         script_name.value = script.name
         run_button.tooltip = TEXT["run_tip"].format(script=name)
+        debug_button.tooltip = TEXT["debug_tip"].format(script=name)
         script_picker.items = [
             ft.PopupMenuItem(
                 content=path.relative_to(project.root).as_posix(),
@@ -421,7 +437,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
         refresh_run_controls()
         return ready
 
-    async def on_run(e: ft.Event) -> None:
+    async def run(debugging: bool) -> None:
         studio.save()
         if not await studio.editor.save_all():  # a cancelled save: don't run old code
             return
@@ -434,15 +450,28 @@ async def main(page: ft.Page, studio: Studio) -> None:
         if await prepare_env():
             path = script if script.exists() else main_script
             runner.script = path.relative_to(project.root).as_posix()
-            runner.start()
+            if debugging:
+                await debug.start()
+            else:
+                runner.start()
             refresh_run_controls()
+
+    async def on_run(e: ft.Event) -> None:
+        await run(debugging=False)
+
+    async def on_debug(e: ft.Event) -> None:
+        await run(debugging=True)
+
+    async def on_restart(e: ft.Event) -> None:
+        await run(debugging=runner.debug_port is not None)
 
     async def on_stop(e: ft.Event) -> None:
         await asyncio.to_thread(runner.stop)
         refresh_run_controls()
 
     run_button.on_click = on_run
-    restart_button.on_click = on_run
+    debug_button.on_click = on_debug
+    restart_button.on_click = on_restart
     stop_button.on_click = on_stop
 
     async def on_about(e: ft.Event) -> None:
@@ -456,12 +485,18 @@ async def main(page: ft.Page, studio: Studio) -> None:
         await show_panel(search, keep=True)
         await search.focus()
 
-    editor = studio.editor = EditorArea(page, find_in_files)
+    editor.on_find_in_files = find_in_files
     editor.lsp = studio.lsp
     editor.root = project.root
     editor.breakpoints = Breakpoints(project.root)
     editor.breakpoints.restore(studio.prefs)
-    editor.on_breakpoints = lambda: editor.breakpoints.save(studio.prefs)
+    editor.on_edited = debug.edited
+
+    def on_breakpoints() -> None:
+        editor.breakpoints.save(studio.prefs)
+        debug.sync_breakpoints()
+
+    editor.on_breakpoints = on_breakpoints
 
     async def open_problem(problem: Problem) -> None:
         await editor.open(problem.path, preview=False)
@@ -503,8 +538,17 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
         return press
 
+    async def debug_or_continue() -> None:
+        await shortcut(debug_button if debug.continue_button.disabled else debug.continue_button)()
+
+    step_over, step_into, step_out = debug.step_buttons
     editor.commands = {
-        "f5": shortcut(run_button),
+        "f5": debug_or_continue,
+        "ctrl+f5": shortcut(run_button),
+        "f6": shortcut(debug.pause_button),
+        "f10": shortcut(step_over),
+        "f11": shortcut(step_into),
+        "shift+f11": shortcut(step_out),
         "shift+f5": shortcut(stop_button),
         "ctrl+shift+f5": shortcut(restart_button),
     }
@@ -557,6 +601,12 @@ async def main(page: ft.Page, studio: Studio) -> None:
         ],
     )
 
+    def command(key: str):
+        async def run_command(e: ft.Event) -> None:
+            await editor.commands[key]()
+
+        return run_command
+
     file_items: list[tuple[str, object]] = [
         (TEXT["new_form"], on_new_form),
         (TEXT["new_file"], lambda e: explorer.new_item(folder=False)),
@@ -579,9 +629,14 @@ async def main(page: ft.Page, studio: Studio) -> None:
             _menu(
                 TEXT["menu_run"],
                 [
-                    (TEXT["run"], on_run),
-                    (TEXT["stop"], on_stop),
-                    (TEXT["restart"], on_run),
+                    (TEXT["debug_item"], command("f5")),
+                    (TEXT["run_item"], command("ctrl+f5")),
+                    (TEXT["stop_tip"], command("shift+f5")),
+                    (TEXT["restart_tip"], command("ctrl+shift+f5")),
+                    (TEXT["pause_tip"], command("f6")),
+                    (TEXT["step_over_item"], command("f10")),
+                    (TEXT["step_into_item"], command("f11")),
+                    (TEXT["step_out_item"], command("shift+f11")),
                     (TEXT["toggle_breakpoint"], lambda e: editor.toggle_breakpoint()),
                     (TEXT["clear_breakpoints"], lambda e: editor.clear_breakpoints()),
                 ],
@@ -620,8 +675,10 @@ async def main(page: ft.Page, studio: Studio) -> None:
         ft.Row(
             [
                 run_button,
+                debug_button,
                 stop_button,
                 restart_button,
+                debug.buttons,
                 ft.Container(width=4),
                 script_picker,
                 ft.Container(expand=True),
@@ -682,8 +739,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
             await editor.save()
         elif e.ctrl and e.key.upper() == "W" and editor.tabs.active is not None:
             await editor.close(editor.tabs.active)
-        elif e.key == "F5" and not e.alt:
-            name = "+".join([*["ctrl"] * e.ctrl, *["shift"] * e.shift, "f5"])
+        elif e.key in ("F5", "F6", "F10", "F11") and not e.alt:
+            name = "+".join([*["ctrl"] * e.ctrl, *["shift"] * e.shift, e.key.lower()])
             if name in editor.commands:
                 await editor.commands[name]()
         elif e.key == "F9" and not (e.ctrl or e.shift or e.alt):

@@ -2,13 +2,31 @@
 
 ## Run the app
 
-Click **Run** or press ++f5++. The Studio:
+Click **Run** or press ++ctrl+f5++. The Studio:
 
 1. saves the form and every open file;
 2. updates the project's Python environment, if needed;
 3. starts the app and opens the Console.
 
 To stop the app, press ++shift+f5++ or close its window. To start it again with your latest changes, press ++ctrl+shift+f5++.
+
+## Debug the app
+
+Click **Debug** or press ++f5++ to run the app under the debugger. It takes about a second longer to open, and stops at your [breakpoints](editor.md#breakpoints).
+
+When it stops, the Studio comes to the front and highlights the line that is about to run. The whole app is paused: its window stays on the screen but doesn't respond, and delivers your clicks when you continue.
+
+| Button | Shortcut | What it does |
+|---|---|---|
+| **Continue** | ++f5++ | Runs until the next breakpoint |
+| **Over** | ++f10++ | Runs this line and stops at the next one |
+| **Into** | ++f11++ | Goes into the function that this line calls, if it is yours |
+| **Out** | ++shift+f11++ | Runs to the end of this function |
+| **Pause** | ++f6++ | Stops a running app |
+
+An app that is waiting for the user has none of your code running, so **Pause** only takes effect when something happens in its window. It then stops at the `run(...)` line of `main.py`. To stop in an event method, use a breakpoint.
+
+You can add and remove breakpoints while the app runs. You can also edit the code, but the app keeps running the old version until you restart it: the status bar shows "Code changed: restart to apply". **Restart** debugs again if you were debugging.
 
 ## Choose what to run
 
@@ -31,7 +49,7 @@ The Console shows what the app prints. Errors are in red. It keeps the last 5,00
 Drag the top edge of the panel to change its height, or click the arrow to collapse it.
 
 !!! tip
-    `print()` is the simplest way to see what your code is doing. A debugger is planned for version 0.3.
+    `print()` is the simplest way to see what your code is doing. To follow it line by line, [debug the app](#debug-the-app).
 
 ## Add a package
 

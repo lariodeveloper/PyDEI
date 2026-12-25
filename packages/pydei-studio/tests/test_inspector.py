@@ -316,3 +316,35 @@ def test_open_sides_stay_open(state, inspector):
     assert inspector._open_sides == {"margin"}
     inspector.pickers["margin"].on_click(None)
     assert inspector._open_sides == set()
+
+
+def test_undo_replaces_the_fields(state, inspector):
+    """A focused Flutter field undoes its own text too: it must not write it back."""
+    label = add(state, "Label")
+    old = inspector.editors["value"]
+    old.on_focus(None)
+    old.value = "new"
+    old.on_submit(None)
+    assert not inspector.editing_text()
+    state.undo()
+    assert inspector.editors["value"].value == "Label"
+    old.value = "ne"  # what Flutter leaves in the old field
+    old.on_blur(None)
+    assert ops.find_node(state.doc, label.id).props == {}
+
+
+def test_editing_text(state, inspector):
+    add(state, "Label")
+    assert not inspector.editing_text()
+    field = inspector.editors["value"]
+    field.on_focus(None)
+    assert not inspector.editing_text()
+    field.value = "x"
+    assert inspector.editing_text()
+    field.on_blur(None)
+    assert not inspector.editing_text()
+    inspector.search.on_focus(None)
+    assert inspector.editing_text()
+    inspector.search.on_blur(None)
+    state.typing = True  # a dialog
+    assert inspector.editing_text()

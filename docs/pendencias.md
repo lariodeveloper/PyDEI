@@ -60,6 +60,7 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Notificação durante o fechamento | `on_notification` não confere `studio.closing`; um diagnóstico publicado durante o fechamento só gera um traceback no stderr. | Quando incomodar |
 | Aba Problems redesenhada inteira | Cada mudança reconstrói todas as linhas e atualiza o painel todo. Atualizar só a lista e limitar o número de linhas (por exemplo 500). | Quando houver muitos problemas |
 | Teste de latência no CI | Mede cerca de 0,51 s contra o limite de 1 s; pode falhar num runner sobrecarregado. | Se falhar no CI |
+| Janelas do Studio sumiram num teste manual | Uma vez (2026-12-25), com o Studio dirigido por um script, as três janelas sumiram logo depois de uma captura de tela, com alterações por salvar. O Windows não registrou queda, a causa não foi encontrada e os mesmos passos não repetiram o caso. | Se acontecer de novo |
 | Teste do debugger instável | `test_debug_run_waits_for_the_debugger` falhou uma vez no 3.12, com três suítes ao mesmo tempo (2026-12-25), e passou nas repetições. Suspeita: o teste confere a porta conectando e desconectando, e o debugpy pode tratar isso como o fim do cliente. | Se falhar no CI |
 
 ### Studio: redesenho da interface
@@ -81,7 +82,7 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Canvas: foco dos componentes novos | O canvas não pode receber foco, senão o Tab do inspetor cai num controle que será refeito. O Flet não tem como excluir uma área do foco, então `_take_no_focus` trata TextField e Button um a um. Cada componente novo que aceite foco precisa entrar ali. | 0.4, com os componentes novos |
 | Canvas: navegação | Zoom de 25% a 400% e pan. | 0.4 |
 | Canvas: tema do app em desenho | O canvas não segue o tema da IDE, mas segue o do Windows. Falta escolher claro ou escuro para o app. | 0.4 |
-| Canvas: edição | Undo/redo (RF-008), seleção múltipla e alças que ajustam largura e altura quando o layout permite. | 0.4 |
+| Canvas: edição | Seleção múltipla e alças que ajustam largura e altura quando o layout permite. | 0.4 |
 | Canvas: Preview | Testar o form sem as marcações do designer. | 0.4 |
 | Table: paginação | A Table desenhará todas as linhas: cerca de 0,4 s para 1 000 e 2 s para 5 000 (validação de 2026-12-25). Paginar ou carregar por partes fica para quando incomodar. | Quando incomodar |
 | Snap to grid e smart guides | Exigem posição por coordenadas, que só existe no container `Canvas` (requisitos §7.3). | Com o container `Canvas`, depois da 1.0 |

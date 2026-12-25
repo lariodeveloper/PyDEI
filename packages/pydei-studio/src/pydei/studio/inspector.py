@@ -83,6 +83,7 @@ class Inspector:
         self.event_buttons: dict[str, ft.Button] = {}
         self._box = SearchBox(state, TEXT["search_properties"], self._search)
         self.search = self._box.field
+        self._unapplied: Callable[[], bool] | None = None  # asks the field with the focus
         self._open_sides: set[str] = set()  # the spacings shown side by side
         self._syncs: list[Callable[[], None]] = []  # each one updates an editor from the form
         self._collapsed: set[str] = set()
@@ -100,9 +101,10 @@ class Inspector:
 
     def refresh(self) -> None:
         node = self._node(self.state.selected_id)
-        shown = node and (self.state.form_path, node.id, node.type)
+        shown = node and (self.state.form_path, node.id, node.type, self.state.revision)
         if node is None or shown != self._built:
             self.state.typing = False  # the focused field, if any, is about to be replaced
+            self._unapplied = None
             self._build(node)
             self._built = shown
         if node is not None:
@@ -122,6 +124,10 @@ class Inspector:
         self._collapsed ^= {category}
         self._build_properties(self._node(self.state.selected_id))
         self.refresh()
+
+    def editing_text(self) -> bool:
+        """Whether Ctrl+Z is for a text: one not applied yet, a search or a dialog."""
+        return self.state.typing and (self._unapplied is None or self._unapplied())
 
     def clear_search(self) -> None:
         self._box.clear()
@@ -237,6 +243,7 @@ class Inspector:
             error_max_lines=3,
         )
         shown: str | None = None  # the form's value the field was given
+        revision = self.state.revision
 
         def sync() -> None:
             nonlocal shown
@@ -246,6 +253,8 @@ class Inspector:
 
         def commit(e: ft.Event | None) -> None:
             if self._node(node_id) is None:  # deleted, or its form was closed
+                return
+            if revision != self.state.revision:  # undone: Flutter undid the field's text too
                 return
             try:
                 if field.value != shown:
@@ -259,9 +268,11 @@ class Inspector:
 
         def on_focus(e: ft.Event | None) -> None:
             self.state.typing = True
+            self._unapplied = lambda: field.value != shown
 
         def on_blur(e: ft.Event | None) -> None:
             self.state.typing = False
+            self._unapplied = None
             commit(e)
 
         field.on_submit, field.on_focus, field.on_blur = commit, on_focus, on_blur

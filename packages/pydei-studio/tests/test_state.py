@@ -146,3 +146,140 @@ def test_would_lose_changes(state):  # final review 5
     assert state.would_lose_changes([path])
     assert state.would_lose_changes([folder])
     assert not state.would_lose_changes([state.project.root / "README.md"])
+
+
+def column(state):
+    return state.doc.form.children[0]
+
+
+def test_undo_every_operation(state):
+    """RF-008: undoing everything gives the original file back."""
+    original = state.form_path.read_bytes()
+    row = state.apply(ops.add_component, "Row", column(state).id, 0)
+    button = state.apply(ops.add_component, "Button", column(state).id, 1)
+    state.apply(ops.move_component, button.id, row.id, 0)
+    state.apply(ops.rename_component, button.id, "ok_button")
+    state.apply(ops.set_prop, button.id, "margin", {"left": 8})
+    state.bind_event(button.id, "on_click", "on_ok")
+    state.select(row.id)
+    state.delete_selected()
+    final = state.doc.model_dump()
+    steps = 0
+    while state.can_undo:
+        state.undo()
+        steps += 1
+    assert steps == 7 and state.dirty  # the event saved the form
+    while state.can_redo:
+        state.redo()
+    assert state.doc.model_dump() == final
+    while state.can_undo:
+        state.undo()
+    state.save()
+    assert state.form_path.read_bytes() == original
+
+
+def test_undo_restores_the_selection(state):
+    button = state.apply(ops.add_component, "Button", column(state).id, 0)
+    state.select(button.id)
+    state.delete_selected()
+    assert state.selected_id is None
+    state.undo()
+    assert state.selected_id == button.id
+    state.undo()
+    assert state.selected_id is None
+    state.redo()
+    assert state.selected_id == button.id
+
+
+def test_dirty_compares_with_the_saved_form(state):
+    label = state.apply(ops.add_component, "Label", column(state).id, 0)
+    state.save()
+    state.apply(ops.set_prop, label.id, "value", "x")
+    state.apply(ops.set_prop, label.id, "value", "Label")  # back by hand
+    assert not state.dirty
+    state.undo()
+    assert state.dirty
+    state.undo()
+    assert not state.dirty
+    state.undo()  # before the save
+    assert state.dirty
+    state.redo()
+    assert not state.dirty
+
+
+def test_new_change_discards_redo_and_no_change_is_no_step(state):
+    label = state.apply(ops.add_component, "Label", column(state).id, 0)
+    state.apply(ops.set_prop, label.id, "value", "a")
+    state.undo()
+    state.apply(ops.set_prop, label.id, "value", "Label")  # it already is
+    assert state.can_redo
+    state.apply(ops.set_prop, label.id, "value", "b")
+    assert not state.can_redo
+    state.redo()  # nothing to do
+    assert ops.find_node(state.doc, label.id).props == {"value": "b"}
+
+
+def test_quick_number_steps_are_one(state, monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr("pydei.studio.state.monotonic", lambda: now[0])
+    label = state.apply(ops.add_component, "Label", column(state).id, 0)
+    for size in (15, 16, 17):
+        now[0] += 0.5
+        state.apply(ops.set_prop, label.id, "size", size)
+    now[0] += 2
+    state.apply(ops.set_prop, label.id, "size", 18)
+    state.apply(ops.set_prop, label.id, "width", 9)
+    sizes = []
+    for _ in range(3):
+        state.undo()
+        sizes.append(ops.find_node(state.doc, label.id).props.get("size"))
+    assert sizes == [18, 17, None]
+
+
+def test_quick_number_after_reopening_is_undone(state, monkeypatch):
+    monkeypatch.setattr("pydei.studio.state.monotonic", lambda: 0.0)
+    label = state.apply(ops.add_component, "Label", column(state).id, 0)
+    state.apply(ops.set_prop, label.id, "size", 15)
+    state.save()
+    state.open_form(state.form_path)
+    state.apply(ops.set_prop, label.id, "size", 16)
+    assert state.can_undo
+
+
+def test_text_and_switches_are_not_joined(state):
+    label = state.apply(ops.add_component, "Label", column(state).id, 0)
+    for value in (True, False):
+        state.apply(ops.set_prop, label.id, "bold", value)
+    for value in ("a", "b"):
+        state.apply(ops.set_prop, label.id, "value", value)
+    state.undo()
+    assert ops.find_node(state.doc, label.id).props == {"value": "a"}
+    state.undo()
+    state.undo()
+    assert ops.find_node(state.doc, label.id).props == {"bold": True}
+
+
+def test_undo_tells_which_methods_stay(state):
+    button = state.apply(ops.add_component, "Button", column(state).id, 0)
+    state.bind_event(button.id, "on_click", "on_ok")
+    assert state.undo() == ["on_ok"]
+    assert state.undo() == []
+
+
+def test_history_is_of_one_form_and_limited(state):
+    label = state.apply(ops.add_component, "Label", column(state).id, 0)
+    for i in range(120):
+        state.apply(ops.set_prop, label.id, "value", str(i))
+    steps = 0
+    while state.can_undo:
+        state.undo()
+        steps += 1
+    assert steps == 100
+    state.new_form("about")
+    assert not state.can_undo and not state.can_redo
+    state.undo()
+    assert not state.dirty
+    state.apply(ops.add_component, "Label", column(state).id, 0)
+    state.close_form()
+    assert not state.can_undo
+    state.undo()

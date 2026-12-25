@@ -24,6 +24,22 @@ def feedback(text: str) -> ft.Control:
     )
 
 
+def _take_no_focus(control: ft.Control) -> None:
+    """Keep the keyboard focus out of the canvas: each change redraws it, and Tab in the Inspector
+    would land on a control about to be destroyed."""
+    if isinstance(control, ft.TextField):
+        control.can_request_focus = False
+    elif isinstance(control, ft.Button) and not control.disabled:
+        # Flet cannot exclude a Button from the focus; a disabled one is, so draw it as enabled.
+        disabled = ft.ControlState.DISABLED
+        control.disabled = True
+        control.style = ft.ButtonStyle(
+            color={disabled: ft.Colors.PRIMARY},
+            bgcolor={disabled: ft.Colors.SURFACE_CONTAINER_LOW},
+            elevation={disabled: 1},
+        )
+
+
 def build_design_area(state: StudioState, on_event_method) -> ft.Control:
     """Rebuilt from `state.doc` whenever the state notifies its listeners. A double click opens
     the component's default event method: `on_event_method(node_id, event, name, is_async)`."""
@@ -74,7 +90,10 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
             on_accept=on_accept,
         )
 
-    def render(node: Node) -> ft.Control:
+    def render(node: Node, width: bool = True, height: bool = True, fill: bool = True):
+        """`width` and `height`: whether the node has a limited size to share among its children;
+        `fill`: whether its container can give it the free space. Where Flutter has no limit,
+        `expand` would turn the area into a grey box, so the node keeps its natural size."""
         spec = get_spec(node.type)
         is_container = spec is not None and spec.is_container
         children: list[ft.Control] = []
@@ -82,10 +101,16 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
             horizontal = node.type == "Row"
             empty = not node.children
             children.append(slot(node, 0, horizontal, empty))
+            wrap, scroll = node.props.get("wrap", False), node.props.get("scroll", False)
+            can_fill = width and not wrap if horizontal else height and not scroll
             for i, child in enumerate(node.children, start=1):
-                children += [render(child), slot(node, i, horizontal, False)]
+                filled = can_fill and bool(child.props.get("expand", False))
+                along = filled or bool(wrap)
+                w, h = (along, height) if horizontal else (width, filled)
+                children += [render(child, w, h, can_fill), slot(node, i, horizontal, False)]
         control = build_control(node, children)
         if not is_container:
+            _take_no_focus(control)
             control = ft.Container(content=control, ignore_interactions=True)
         selected = node.id == state.selected_id
         if selected:
@@ -103,17 +128,17 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
                 padding=4 if is_container else 1,
             ),
         )
-        expand = bool(node.props.get("expand", False)) or node is state.doc.form
         if node is state.doc.form:
-            framed.expand = expand
+            framed.expand = True
             return framed
-        return ft.Draggable(
+        drag = ft.Draggable(
             group=GROUP,
             data=f"move:{node.id}",
             content=framed,
             content_feedback=feedback(node.name),
-            expand=expand,
         )
+        # A Draggable ignores `expand`. None, not False: Flet treats False as set in a Row(wrap).
+        return ft.Container(drag, expand=(fill and node.props.get("expand", False)) or None)
 
     def rebuild() -> None:
         host.controls = [render(state.doc.form)] if state.doc is not None else []

@@ -261,6 +261,7 @@ class PropSpec:
     type: type          # str, int, float, bool
     default: object
     choices: tuple[str, ...] | None = None   # para propriedades de lista fixa
+    category: str = "General"                # grupo no Object Inspector
 
 @dataclass(frozen=True)
 class ComponentSpec:
@@ -674,3 +675,4 @@ Decisões técnicas que os requisitos não definiam. Revise antes da implementa�
 33. **Correções rápidas** (0.2): apagar no Explorer avisa das abas com alterações não salvas; salvar sem resposta do editor mostra uma mensagem e mantém a aba alterada; a falha ao iniciar o app vai para o console; com o tema System, o Monaco e a logo acompanham a troca do Windows; o Stop e o Run param o app numa thread. Detalhes em `specs/2026-12-24-quick-fixes-design.md`.
 34. **Janela principal** (0.2): o Explorer usa linhas de 26 px com altura fixa, ícones por tipo e menu no botão direito, e mostra o `_ui.py` recolhido sob o form; o arquivo da aba ativa fica sempre selecionado, e ● marca alterações não salvas. A barra escolhe o arquivo a executar e a versão do Python, entre as que o `uv` encontra; trocar a versão grava `[tool.pydei] python` e recria o `.venv`, com confirmação. F5, Shift+F5 e Ctrl+Shift+F5 executam, param e reiniciam, também com o foco no Monaco. O painel inferior começa recolhido, é redimensionável e a altura fica nas preferências. Detalhes em `specs/2026-12-24-main-window-redesign-design.md`.
 35. **Biblioteca de componentes** (0.2): a paleta virou cartões com ícone, busca e categorias recolhíveis; Button e TextField passaram para "Basic Controls". Os ícones ficam no Studio, com um genérico para componentes sem ícone próprio. O `Draggable` do Flet ignora `expand`, então cada cartão fica dentro de um `Container`. Detalhes em `specs/2026-12-24-component-library-design.md`.
+36. **Inspetor** (0.2): as propriedades aparecem por categoria (campo `category` do `PropSpec`), com um editor por tipo, as alteradas em negrito e um botão que restaura o padrão. Os editores só são recriados quando a seleção muda, para manter o foco e o texto em digitação. No canvas, o `expand` passou a ter efeito onde o Flutter tem limite de espaço, e os componentes não recebem foco. Detalhes em `specs/2026-12-24-inspector-redesign-design.md`.

@@ -24,11 +24,13 @@
 PyDEI (**Py**thon + **D**evelop, **E**mpacotar (package), **I**mplantar (deploy)) brings the productivity of classic RAD tools like Delphi to Python. You build the user interface visually, set properties in an Object Inspector, bind events to Python methods, and run the app. Your code stays plain Python.
 
 > [!WARNING]
-> PyDEI is an early prototype (version 0.1). It has a visual designer and a runtime, but no code editor, debugger or packaging yet. Formats and APIs may still change.
+> PyDEI is an early version. It has a visual designer, a code editor and a runtime, but no debugger or installer yet. Formats and APIs may still change.
 
-## Features (0.1)
+## Features
 
-- **Visual designer:** drag components from the palette into containers, reorder them, and move them between containers.
+- **Visual designer:** drag components from the library into containers, reorder them, and move them between containers.
+- **Code editor:** Monaco with tabs, autocomplete, errors as you type, go to definition, and search in the whole project.
+- **Run and console:** run, stop and restart the app from the Studio, and choose the project's Python version.
 - **Responsive layouts:** forms use Column and Row containers instead of fixed coordinates, so they adapt to the window size.
 - **Object Inspector:** edit properties and create event handlers, sync (`def`) or async (`async def`).
 - **Your code is safe:** the designer only *adds* event methods to your file and never changes any other byte of it.
@@ -62,16 +64,17 @@ Sync handlers run in a worker thread, and async handlers run on the UI loop. Eit
 
 ## Quick start
 
-You need Windows, [uv](https://docs.astral.sh/uv/) and Git. uv installs Python 3.14 for you if it is missing.
+You need Windows, [uv](https://docs.astral.sh/uv/), Git, Visual Studio Build Tools with the *Desktop development with C++* workload, and Windows Developer Mode turned on. uv installs Python for you if it is missing.
 
 ```bash
 git clone https://github.com/lariodeveloper/PyDEI.git
 cd PyDEI
 uv sync
+uv run python scripts/build_client.py  # compile the Studio's client (about 5 min the first time)
 uv run pydei-studio examples/hello     # open the example project in the Studio
 ```
 
-To start a new project, point the Studio at an empty folder. It offers to create the project there:
+The [installation guide](https://lariodeveloper.github.io/PyDEI/guide/installation/) explains each step. To start a new project, point the Studio at an empty folder. It offers to create the project there:
 
 ```bash
 uv run pydei-studio path/to/my_app
@@ -85,13 +88,14 @@ uv run python examples/hello/src/main.py
 
 ## Project layout
 
-PyDEI is a uv workspace with four packages that share the `pydei` namespace:
+PyDEI is a uv workspace with five packages that share the `pydei` namespace:
 
 | Package | License | Role |
 |---|---|---|
 | `pydei-core` | MIT-0 | Form model, component registry, validation, serialization, JSON Schema |
 | `pydei-runtime` | MIT-0 | Flet renderer, typed components, `Form` base class, event dispatch |
 | `pydei-designer` | MIT | Design-time logic with no UI: form operations, code generation, code editing |
+| `pydei-editor` | MIT | The Monaco code editor as a Flet extension |
 | `pydei-studio` | MIT | The IDE itself, built with Flet |
 
 ## Roadmap
@@ -109,7 +113,9 @@ Version 1.0 targets Windows. Linux and macOS come next, followed by mobile and w
 
 ## Documentation
 
-The planning documents (requirements, technical specification and implementation plan) are in [`docs/desenvolvimento/`](docs/desenvolvimento/). They are written in Portuguese. A user guide in English is planned for version 0.2.
+The [user guide](https://lariodeveloper.github.io/PyDEI/) covers installation, a first app, the designer, events and the code editor. Its source is in [`docs/guide/`](docs/guide/).
+
+The planning documents (requirements, technical specification and implementation plan) are in [`docs/desenvolvimento/`](docs/desenvolvimento/). They are written in Portuguese.
 
 ## Contributing
 
@@ -127,7 +133,7 @@ PyDEI is designed and built in Brazil 🇧🇷, as an independent open source pr
 
 ## License
 
-The tools (`pydei-designer` and `pydei-studio`) are under the [MIT License](LICENSE). Everything that ships inside your apps (`pydei-core` and `pydei-runtime`) is under [MIT-0](packages/pydei-core/LICENSE), which needs no attribution. Third-party licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+The tools (`pydei-designer`, `pydei-editor` and `pydei-studio`) are under the [MIT License](LICENSE). Everything that ships inside your apps (`pydei-core` and `pydei-runtime`) is under [MIT-0](packages/pydei-core/LICENSE), which needs no attribution. Third-party licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 ## Author
 

@@ -1,11 +1,13 @@
 site_name: PyDEI
-site_description: IDE RAD open source para Python (designer visual, editor, depurador e empacotamento)
+site_description: A visual RAD IDE for Python desktop apps
+site_url: https://lariodeveloper.github.io/PyDEI/
+repo_url: https://github.com/lariodeveloper/PyDEI
 docs_dir: docs
 strict: true
 
 theme:
   name: material
-  language: pt-BR
+  language: en
   features:
     - navigation.sections
     - navigation.top
@@ -14,11 +16,11 @@ theme:
     - scheme: default
       toggle:
         icon: material/brightness-7
-        name: Tema escuro
+        name: Dark theme
     - scheme: slate
       toggle:
         icon: material/brightness-4
-        name: Tema claro
+        name: Light theme
 
 plugins:
   - search
@@ -26,17 +28,26 @@ plugins:
 markdown_extensions:
   - tables
   - admonition
+  - def_list
   - pymdownx.details
+  - pymdownx.keys
   - pymdownx.superfences
   - toc:
       permalink: true
 
 nav:
-  - Início: index.md
-  - Desenvolvimento:
+  - Home: index.md
+  - User guide:
+      - Installation: guide/installation.md
+      - Your first app: guide/first-app.md
+      - Designer: guide/designer.md
+      - Events: guide/events.md
+      - Code editor: guide/editor.md
+      - Run and console: guide/run.md
+      - Run without the Studio: guide/without-studio.md
+  - Development (in Portuguese):
       - Requisitos do projeto: desenvolvimento/requisitos-do-projeto.md
       - Especificação técnica do protótipo: desenvolvimento/especificacao-tecnica-do-prototipo.md
       - Plano de implementação: desenvolvimento/plano-de-implementacao.md
-  - Operação:
       - Atualizar o Monaco: operacao/monaco.md
-  - Pendências: pendencias.md
+      - Pendências: pendencias.md

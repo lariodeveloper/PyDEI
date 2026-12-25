@@ -1,20 +1,26 @@
 # PyDEI
 
-**Python — Desenvolver, Empacotar e Implantar.** IDE RAD open source para Python, no estilo do Delphi e do Visual Studio: designer visual de formulários, editor de código, depurador e empacotamento, construída com [Flet](https://flet.dev).
+**A visual RAD IDE for Python: design forms by dragging components, write the logic in Python.**
 
-O projeto está em planejamento; a implementação da versão 0.1 (protótipo) segue o plano abaixo, tarefa por tarefa.
+![The PyDEI Studio main window with the code of a form](guide/images/studio.png)
 
-## Documentos de desenvolvimento
+PyDEI brings the productivity of classic RAD tools like Delphi to Python desktop apps. You draw the window, connect events to Python methods and press Run. The result is a normal Python project, which also runs without PyDEI.
 
-| Documento | Para quê |
-|---|---|
-| [Requisitos do projeto](desenvolvimento/requisitos-do-projeto.md) | O que o PyDEI deve ser, requisitos da 1.0 (`RF-xxx`, `RNF-xxx`) e decisões consolidadas |
-| [Especificação técnica do protótipo](desenvolvimento/especificacao-tecnica-do-prototipo.md) | Como a versão 0.1 é construída |
-| [Plano de implementação](desenvolvimento/plano-de-implementacao.md) | As tarefas da 0.1 em TDD, com interfaces e comandos |
-| [Pendências](pendencias.md) | O que ficou para depois |
+!!! warning
+    PyDEI is an early version for Windows. There is no debugger and no installer yet, and file formats and APIs may still change.
 
-O guia do usuário, em inglês, entra a partir da versão 0.2.
+## User guide
 
-## Licenças
+1. [Installation](guide/installation.md)
+2. [Your first app](guide/first-app.md)
+3. [Designer](guide/designer.md)
+4. [Events](guide/events.md)
+5. [Code editor](guide/editor.md)
+6. [Run and console](guide/run.md)
+7. [Run without the Studio](guide/without-studio.md)
 
-Ferramentas (Studio, Designer) em MIT; tudo o que vai junto com as aplicações geradas (Core, Runtime, componentes, templates) em MIT-0, sem atribuição obrigatória.
+## Project documents
+
+The planning documents are in Portuguese: [requirements](desenvolvimento/requisitos-do-projeto.md), [technical specification](desenvolvimento/especificacao-tecnica-do-prototipo.md) and [pending items](pendencias.md).
+
+The source code is on [GitHub](https://github.com/lariodeveloper/PyDEI). Issues are welcome in English or Portuguese.

@@ -1,3 +1,4 @@
+import socket
 import sys
 import time
 from pathlib import Path
@@ -209,3 +210,35 @@ def test_runs_the_chosen_script(tmp_path):
     runner.start()
     runner._process.wait(timeout=10)
     assert out.read_text() == "tool"
+
+
+def test_debug_run_waits_for_the_debugger(tmp_path):
+    # RF-018: the script must not run before the Studio has sent its breakpoints.
+    write_main(tmp_path, "print('ran')\n")
+    runner, out, exits = recording_runner(tmp_path)
+    runner.start(debug=True)
+    try:
+        wait_until(lambda: _listening(runner.debug_port), timeout=20)
+        time.sleep(0.5)
+        assert runner.is_running()
+        assert out == []  # no warning from debugpy in the user's console either
+    finally:
+        runner.stop()
+    assert exits == [None]
+
+
+def test_plain_run_has_no_debug_port(tmp_path):
+    write_main(tmp_path, "pass\n")
+    runner, out, exits = recording_runner(tmp_path)
+    runner.start(debug=True)
+    runner.start()
+    assert runner.debug_port is None
+    wait_until(lambda: exits == [None, 0])
+
+
+def _listening(port: int) -> bool:
+    try:
+        socket.create_connection(("127.0.0.1", port), 0.1).close()
+    except OSError:
+        return False
+    return True

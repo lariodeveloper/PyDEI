@@ -6,14 +6,14 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 
 ## Versão 0.3
 
-### Debugger: validação técnica (tarefa 1)
+### Debugger (tarefas 1 e 2)
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| App congelado se o Studio cair durante uma pausa | Sem o pedido `disconnect`, o app continua parado e precisa ser encerrado pelo Gerenciador de Tarefas. O fechamento normal do Studio é tratado na tarefa 2; a queda, não. | A decidir na tarefa 2 da 0.3 |
+| App congelado se o Studio cair durante uma pausa | Sem o pedido `disconnect`, o app continua parado e precisa ser encerrado pelo Gerenciador de Tarefas. Fechar o Studio normalmente encerra o app. Resolver a queda exige código específico do Windows (por exemplo, um Job Object), e o caso é raro. | Sem versão definida |
 | Debugger com o Python embutido não verificado | A validação usou o Python do workspace. Falta conferir com o Studio instalado. | 0.5 |
 | Licença do `pydevd` na distribuição | O instalador do Studio precisa levar o texto da EPL-1.0 e dizer onde está o código-fonte (requisitos §2.6). | 0.5 |
-| Depurar apps que criam outros processos Python | Não verificado. | Sem versão definida |
+| Processos Python filhos não são depurados | Um app que abre outro processo Python roda normalmente na depuração, mas os breakpoints só valem no processo principal (`subProcess` desligado). | Sem versão definida |
 
 ## Versão 0.2
 
@@ -214,6 +214,7 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
+| `UV_PROJECT_ENVIRONMENT` definida na máquina | O `uv sync` do Studio herda a variável e sincroniza a pasta que ela indica, em vez do `.venv` do projeto. Basta retirá-la do ambiente em `run_sync`. Achado ao rodar os testes da tarefa 2 da 0.3. | 0.3 (tarefa 10) |
 | Projeto preso ao caminho do workspace | O `[tool.uv.sources]` aponta para o `pydei-runtime` do workspace do Studio (editável). O projeto só roda em máquinas com o workspace nesse caminho; o Studio corrige o caminho ao abrir. | Publicação no PyPI (0.5) |
 | Studio instalado fora do workspace não prepara ambientes | Sem o workspace, não há runtime para apontar; o Studio mostra `runtime_not_found` e desabilita o Run. | Publicação no PyPI (0.5) |
 | `[tool.pydei] python` vazio ou começando com `-` | `""` é ignorado sem aviso, e `-x` vira argumento do uv. O arquivo é do próprio usuário. | Sem prazo |

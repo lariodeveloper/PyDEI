@@ -125,6 +125,8 @@ TEXT: dict[str, str] = {
     "unsaved_tabs_lost": "These files have unsaved changes that will be lost:\n{files}",
     "save_no_answer": "{name} was not saved: the editor did not answer. Try again.",
     "run_failed": "Could not start the app with {python}: {error}",
+    "debug_failed": "Could not start the debugger, so the app was stopped: {error}",
+    "debug_no_connection": "no answer from the app in {seconds} seconds",
     # Tabbed editor (task 6)
     "save_all": "Save All",
     "dont_save": "Don't Save",

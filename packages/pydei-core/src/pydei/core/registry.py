@@ -77,14 +77,14 @@ _SPECS = (
     ),
     ComponentSpec(
         "Button",
-        "Buttons",
+        "Basic Controls",
         False,
         (PropSpec("text", str, "Button"), _DISABLED, _EXPAND),
         ("on_click",),
     ),
     ComponentSpec(
         "TextField",
-        "Inputs",
+        "Basic Controls",
         False,
         (
             PropSpec("value", str, ""),

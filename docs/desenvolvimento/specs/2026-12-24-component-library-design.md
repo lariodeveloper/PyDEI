@@ -14,7 +14,7 @@ Achar um componente pelo ícone ou pela busca, em vez de ler uma lista de nomes.
 ## Desenho
 
 - **Título:** o painel passa a se chamar "Components", e a árvore, que tinha esse nome, "Component Tree".
-- **Cartões** com ícone e nome, dois por linha (o painel tem 220 px), com destaque ao passar o mouse. Arrastar funciona como antes.
+- **Cartões** de 28 px, com o ícone ao lado do nome, dois por linha (o painel tem 220 px; os de 52 px, com o ícone em cima, ficaram grandes demais), com destaque ao passar o mouse. Arrastar funciona como antes.
 - **Busca** enquanto se digita, pelo nome do componente ou da categoria, sem diferenciar maiúsculas. Com busca, as categorias aparecem abertas. Sem resultado, "No components found". Esc limpa.
 - **Delete na busca** apaga só texto (`state.typing`), nunca o componente selecionado.
 - **Categorias** recolhem com um clique no título. Começam abertas, e o estado vale até fechar o Studio.

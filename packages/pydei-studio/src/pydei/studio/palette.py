@@ -26,18 +26,16 @@ def component_icon(type_name: str) -> ft.Icons:
 
 def _card(type_name: str) -> ft.Control:
     box = ft.Container(
-        ft.Column(
+        ft.Row(
             [
-                ft.Icon(component_icon(type_name), size=20, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Icon(component_icon(type_name), size=16, color=ft.Colors.ON_SURFACE_VARIANT),
                 ft.Text(type_name, size=12, no_wrap=True),
             ],
-            spacing=2,
-            alignment=ft.MainAxisAlignment.CENTER,
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=6,
         ),
-        height=52,
-        alignment=ft.Alignment.CENTER,
-        border_radius=6,
+        height=28,
+        padding=ft.Padding.symmetric(horizontal=8),
+        border_radius=4,
         border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
         bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
     )

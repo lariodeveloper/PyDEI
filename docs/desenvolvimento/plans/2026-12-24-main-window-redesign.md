@@ -1,6 +1,6 @@
 # Main Window Redesign Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** A denser Explorer with icons and context menus, a compact toolbar that chooses the file and the Python, and a resizable console.
 
@@ -32,7 +32,7 @@
 
 **Interfaces — Produces:** `set_project_python(root: Path, version: str) -> None` (raises `ProjectError`); `installed_pythons(uv: str = "uv") -> list[str]` (e.g. `["3.14", "3.12"]`); `venv_version(root: Path) -> str | None`.
 
-- [ ] Failing tests, implementation, commit.
+- [x] Failing tests, implementation, commit.
 
 ### Task 2: Explorer
 
@@ -40,7 +40,7 @@
 
 **Interfaces — Produces:** `EditorArea.on_tabs: Callable[[], None]`; `Explorer.sync() -> None`, `Explorer.on_refreshed: Callable[[], None]`, `Explorer.scripts: list[Path]`; `file_icon(name: str) -> ft.Icons`.
 
-- [ ] Failing tests, implementation, commit.
+- [x] Failing tests, implementation, commit.
 
 ### Task 3: Bottom panel
 
@@ -48,7 +48,7 @@
 
 **Interfaces — Produces:** `BottomPanel.set_height(height: float) -> None`, `BottomPanel.limit: Callable[[], float]`, `BottomPanel.on_resized: Callable[[float], Awaitable[None]]`.
 
-- [ ] Failing tests, implementation, commit.
+- [x] Failing tests, implementation, commit.
 
 ### Task 4: Toolbar and shortcuts
 
@@ -56,9 +56,9 @@
 
 **Interfaces — Produces:** `AppRunner.script: str = "src/main.py"`; `EditorArea.commands: dict[str, Callable[[], Awaitable[None]]]`.
 
-- [ ] Failing tests, implementation, commit.
+- [x] Failing tests, implementation, commit.
 
 ### Task 5: Closing
 
-- [ ] Whole Studio on a temporary project, with screenshots in both themes.
-- [ ] Full tests on 3.14 and 3.12, coverage, lint; docs; PR to `develop`.
+- [x] Whole Studio on a temporary project, with screenshots in both themes.
+- [x] Full tests on 3.14 and 3.12, coverage, lint; docs; PR to `develop`.

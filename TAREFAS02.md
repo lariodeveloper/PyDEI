@@ -46,7 +46,7 @@ git push origin main develop --tags
 | 12 | Ir para definição | RF-016 | 9 | Concluída |
 | 13 | Pendências da 0.1 marcadas para a 0.2 | `docs/pendencias.md` | 3, 6 | Concluída |
 | 13.1 | Correções rápidas de pendências | `docs/pendencias.md` | 13 | Concluída |
-| 13.2 | Redesenho da janela principal | §8 (Studio), RNF de usabilidade | 13.1 | Pendente |
+| 13.2 | Redesenho da janela principal | §8 (Studio), RNF de usabilidade | 13.1 | Concluída |
 | 13.3 | Biblioteca de componentes | §7.4 | 13.1 | Pendente |
 | 13.4 | Redesenho do inspetor | §7.6, RF-007 | 13.3 | Pendente |
 | 14 | Guia do usuário em inglês | §19.6, §23.1 | 3, 12 | Pendente |
@@ -352,7 +352,7 @@ Algumas tarefas podem andar em paralelo quando não dependem uma da outra: por e
 
 **Escopo:**
 - Explorer: linhas de 24 a 28 px, ícones por tipo de arquivo, setas de expansão e linhas de indentação, menu no botão direito, ações só ao passar o mouse, marca de arquivo alterado, `_ui.py` agrupado sob o form e item do arquivo aberto selecionado.
-- Barra de ferramentas: Run menor, configurações de execução, seleção do interpretador Python e dicas com os atalhos.
+- Barra de ferramentas: Run menor, escolha do arquivo a executar, seleção do interpretador Python e dicas com os atalhos.
 - Painel inferior: redimensionável e recolhível.
 
 **Fica para depois:** debug (0.3) e Git (depois da 1.0), em `docs/pendencias.md`.

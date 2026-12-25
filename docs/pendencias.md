@@ -19,7 +19,6 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Posição e tamanho das janelas não são lembrados | A principal abre maximizada e o designer com o tamanho padrão, a cada sessão. | 0.4 |
 | Explorer não vê mudanças feitas fora do Studio | A árvore é recarregada depois das operações do Studio e pelo botão Refresh. Vigiar o disco fica para depois; a tarefa 6 detecta mudanças no arquivo aberto. | 0.4 |
 | Só o `.gitignore` da raiz é lido | Arquivos `.gitignore` em subpastas e as regras globais do Git são ignorados. | Quando fizer falta |
-| Explorer sem menu no clique direito | O Flet 1.1.4 não abre um `PopupMenuButton` pelo código; as ações ficam no botão "⋯" de cada linha. | 0.4 |
 | Arrastar arquivos no Explorer para mover | Fora do escopo da tarefa 5. | 0.4 |
 | Dois clientes Flutter abertos | Cada janela é um processo `flet.exe`, com a memória correspondente. Medir na aceitação da 0.2. | 0.2, tarefa 15 |
 | Designer aparece vazio durante a abertura | Enquanto a janela principal carrega o projeto (e mostra diálogos como "Create project?"), a janela do designer fica aberta e vazia. Escondê-la no começo não funcionou: o cliente Flet ignorou o `visible = True` depois, para uma janela escondida antes de aparecer pela primeira vez. Esconder e mostrar depois de aberta funciona. | 0.4 |
@@ -49,6 +48,7 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
+| Configurações de execução com nome | A barra só escolhe o arquivo a executar, e a escolha vale até fechar o Studio. Faltam argumentos, variáveis de ambiente e configurações salvas (requisitos §13.1). | 0.3, com o debugger |
 | Modo debug na barra de ferramentas | Botão de depurar, aba Debug no painel inferior e ícone na barra de atividades. | 0.3 |
 | Propriedades de aparência dos componentes | Cor de fundo e do texto, raio, tamanho, margem, fonte, `visible` e rótulo acessível ainda não existem no Core nem no runtime. As categorias Appearance, Typography e Accessibility do inspetor dependem delas. | 0.4 |
 | Editores especializados que faltam | Seletor de cor, de fonte e editor de espaçamentos. Dependem das propriedades acima. | 0.4 |
@@ -104,7 +104,6 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Pendência | Detalhe | Quando |
 |---|---|---|
 | Tema de alto contraste | Só há Dark, Light e System; o alto contraste do Windows não é seguido. | 1.0 |
-| Ícones por tipo de arquivo | O Explorer usa os ícones genéricos do Material para pastas e arquivos. | 0.3 |
 | Ícones na paleta | Os componentes da paleta são só texto. | 0.3 |
 | Ícone do `.exe` do cliente | O `build_client.py` copia a logo para `client/src/assets/icon.png`, mas o `flet.exe` só muda depois de recompilar o cliente; não foi conferido. A janela já usa a logo (`page.window.icon`). | 0.2, tarefa 15 |
 | Nome da empresa do cliente | A escolha de tema fica em `%APPDATA%\Your Company\pydei-studio-client`, o nome padrão do `flet build`. Definir `company` no `pyproject.toml.in` do cliente (isso muda a pasta, e a escolha salva se perde uma vez). | 0.2, tarefa 15 |
@@ -218,7 +217,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Painel inferior sem redimensionar | A altura do painel aberto é fixa (200 px). Falta arrastar a borda. | 0.4 |
 | Copiar o console inteiro | A seleção (`SelectionArea`) só alcança as linhas já desenhadas, porque a lista é montada sob demanda. Falta um botão "Copy all". | 0.4 |
 | Clicar num traceback não abre o arquivo | O editor já abre um arquivo numa linha (`CodeEditor.reveal`); falta reconhecer os caminhos no console. | 0.3, com o depurador |
 | Teste de tempo de abertura fora do CI | `test_startup_time.py` (RNF-006) é pulado no CI e quando `examples/hello/.venv` não existe. Medido em 1,97 s na máquina de desenvolvimento. | Com testes de interface no CI |

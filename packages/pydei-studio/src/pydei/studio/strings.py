@@ -103,6 +103,7 @@ TEXT: dict[str, str] = {
     "paused": "{place} — the app's window doesn't respond until you continue",
     "paused_at": "Paused at {name}:{line}",
     "paused_unknown": "Paused",
+    "still_starting": "The main window is still starting. Try again in a moment.",
     "code_changed": "Code changed: restart to apply",
     "last_error": "Go to Last Error (F4)",
     "no_error": "The Console has no error in your code",

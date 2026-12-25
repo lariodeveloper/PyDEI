@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import flet as ft
 import pytest
 
+from pydei.editor import control
 from pydei.studio import theme
 from pydei.studio.theme import DARK, LIGHT, apply_theme, build_theme, contrast, mode_from_saved
 
@@ -74,3 +75,30 @@ def test_no_literal_colours_outside_theme():
         assert not re.search(r'"#[0-9a-fA-F]{6}"', text), path.name
         for name in re.findall(r"ft\.Colors\.([A-Z0-9_]+)", text):
             assert name in ROLES, f"{path.name}: ft.Colors.{name}"
+
+
+@pytest.mark.parametrize(("name", "tokens"), [("dark", DARK), ("light", LIGHT)])
+def test_editor_page_repeats_the_studio_colours(name, tokens):
+    page = Path(control.__file__).parent / "web" / "index.html"
+    block = re.search(rf"'pydei-{name}': \{{(.*?)\}}", page.read_text("utf-8"), re.DOTALL)[1]
+    found = dict(re.findall(r"(\w+): '#?([0-9a-f]{6})'", block))
+    expected = {
+        "comment": tokens.muted,
+        "editor": tokens.editor,
+        "text": tokens.text,
+        "muted": tokens.muted,
+        "selection": tokens.selection,
+        "line": tokens.canvas,
+        "chrome": tokens.chrome,
+        "border": tokens.border,
+    }
+    # the light accent is unreadable on white, so the light theme has its own
+    if name == "dark":
+        expected |= {"keyword": tokens.accent, "cursor": tokens.accent}
+    else:
+        expected |= {"cursor": tokens.status}
+    assert {key: f"#{found[key]}" for key in expected} == expected
+
+
+def test_code_font_is_a_single_family():
+    assert "," not in theme.CODE_FONT  # Flet takes one name; a list falls back to the common font

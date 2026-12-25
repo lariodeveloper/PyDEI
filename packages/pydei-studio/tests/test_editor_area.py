@@ -937,3 +937,20 @@ def test_f9_asks_the_editor_for_its_line(tmp_path):
         assert area.editor.toggles == 1
 
     asyncio.run(flow())
+
+
+def test_double_click_pins_a_preview_tab(tmp_path):
+    path = tmp_path / "a.py"
+    path.write_text("x = 1\n", encoding="utf-8")
+
+    async def flow():
+        area, _ = _area()
+        await area.open(path)
+        assert area.tabs.active.preview
+        for expected in (True, False):
+            chip = area._bar.controls[0]
+            assert chip.on_double_tap is None  # it would delay on_tap
+            await chip.on_tap(None)
+            assert area.tabs.active.preview is expected
+
+    asyncio.run(flow())

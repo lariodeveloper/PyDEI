@@ -285,6 +285,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
             padding=ft.Padding.only(left=8, right=12),
             text_style=ft.TextStyle(size=13, weight=ft.FontWeight.W_600),
             icon_size=16,
+            shadow_color=ft.Colors.TRANSPARENT,  # it shows through the disabled button
         ),
         height=28,
     )

@@ -182,3 +182,11 @@ def test_system_theme_change(mode, follows):
     studio.system_theme_changed()
     assert studio.editor.editor.dark is (True if follows else None)
     assert logos == ([True] if follows else [])
+
+
+def test_event_before_the_main_window_is_ready_says_so():
+    shown = []
+    studio = Studio(Path("."))
+    studio.designer_page = SimpleNamespace(show_dialog=shown.append)
+    asyncio.run(studio.open_event_method("id", "on_click", "on_x_click", False))
+    assert "still starting" in shown[0].content.value

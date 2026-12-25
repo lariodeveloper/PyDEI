@@ -33,7 +33,7 @@ Os passos da release estão na tarefa 12.
 | 7 | Traceback clicável no console | RF-017 | — | Concluída |
 | 8 | Fechamento gracioso e erros de layout | RF-017 | — | Concluída |
 | 9 | Configurações de execução | §13.1, RF-017 | 4 | Concluída |
-| 10 | Pendências da 0.2 marcadas para a 0.3 | `docs/pendencias.md` | — | Pendente |
+| 10 | Pendências da 0.2 marcadas para a 0.3 | `docs/pendencias.md` | — | Concluída |
 | 11 | Guia: depurar um app | §19.6 | 5, 6, 9 | Pendente |
 | 12 | Aceitação e release 0.3.0 | todos acima | 1–11 | Pendente |
 

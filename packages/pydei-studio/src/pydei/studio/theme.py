@@ -56,7 +56,7 @@ LIGHT = Tokens(
     error="#c4362c",
 )
 
-CODE_FONT = "Cascadia Code, Consolas"
+CODE_FONT = "Consolas"  # one name only: Flet doesn't take a list
 
 MODES = {"dark": ft.ThemeMode.DARK, "light": ft.ThemeMode.LIGHT, "system": ft.ThemeMode.SYSTEM}
 

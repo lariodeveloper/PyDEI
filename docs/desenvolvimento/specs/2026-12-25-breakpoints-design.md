@@ -27,7 +27,7 @@ Marcar e desmarcar breakpoints na margem do editor. As marcas acompanham as edi�
 - **`breakpoints.py`** (Studio, sem Flet): a classe `Breakpoints` guarda as linhas por arquivo, com renomear, apagar e ler/gravar em JSON; `body_line` acha a linha de um `def`. É a fonte da verdade.
 - **Página do Monaco:** desenha as marcas, avisa o clique na margem (`breakpoint_click`) e as linhas que mudaram por edição (`breakpoints_moved`).
 - **Dart:** passa a repassar ao Python toda mensagem que não trata. Mensagens novas não exigem mais compilar o cliente.
-- **Preferências:** uma chave por projeto, `pydei.breakpoints:<pasta>`, com caminhos relativos. Nada vai para o projeto. Mover a pasta perde os breakpoints.
+- **Preferências:** um arquivo por projeto (chave `breakpoints:<pasta>`), com caminhos relativos. Com o mesmo projeto aberto em dois Studios, cada um grava só os arquivos em que mexeu. Nada vai para o projeto. Mover a pasta perde os breakpoints.
 
 ## Fora do escopo
 

@@ -18,6 +18,7 @@ from .bottom_panel import BottomPanel
 from .dialogs import choose, show_error, show_message
 from .event_flow import open_event_method
 from .lsp import LanguageServer
+from .preferences import Preferences
 from .runner import AppRunner, kill_tree
 from .state import StudioState
 from .strings import TEXT
@@ -46,7 +47,7 @@ class Studio:
         self.files_changed: Callable[[], None] = lambda: None
         self.event_lock = asyncio.Lock()  # one event flow at a time: no double insert
         self.theme_mode = ft.ThemeMode.SYSTEM  # read from the preferences by the main window
-        self.prefs: ft.SharedPreferences | None = None
+        self.prefs: Preferences | None = None  # set by the main window
         self.on_theme: Callable[[], None] = lambda: None  # set by the main window: swaps the logo
         self.bottom = BottomPanel(on_exit_flushed=lambda: self.refresh_run_controls())
 
@@ -138,10 +139,7 @@ class Studio:
         self._restyle()
         if self.prefs is not None:
             key = next(k for k, m in MODES.items() if m == mode)
-            try:
-                await self.prefs.set("pydei.theme", key)
-            except (RuntimeError, TimeoutError):  # not saved: the choice still applies now
-                pass
+            self.prefs.set("theme", key)
 
     def system_theme_changed(self) -> None:
         """Windows switched between light and dark: Flet restyles the windows by itself, but

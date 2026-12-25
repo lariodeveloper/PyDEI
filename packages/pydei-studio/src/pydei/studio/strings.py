@@ -73,6 +73,8 @@ TEXT: dict[str, str] = {
     "menu_run": "Run",
     "toggle_breakpoint": "Toggle Breakpoint (F9)",
     "clear_breakpoints": "Remove All Breakpoints",
+    "breakpoint_added": "Breakpoint added on line {line}",
+    "breakpoint_removed": "Breakpoint removed from line {line}",
     "menu_view": "View",
     "menu_help": "Help",
     "new_file": "New File",

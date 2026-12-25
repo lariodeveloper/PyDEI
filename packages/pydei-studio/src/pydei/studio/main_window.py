@@ -34,6 +34,7 @@ from .environment import (
 )
 from .explorer import Explorer
 from .lsp import LanguageServer
+from .preferences import Preferences
 from .problems import Problem, reveal_length
 from .runner import AppRunner
 from .search_panel import SearchPanel
@@ -90,9 +91,6 @@ def _menu(label: str, items: list[tuple[str, object]]) -> ft.SubmenuButton:
     )
 
 
-PREFS_TIMEOUT = 5  # seconds; the client may never answer
-
-
 def _environment_stamp(root: Path) -> tuple:
     """Changes when a sync may have changed the project's packages (or recreated the venv)."""
     files = (root / "pyproject.toml", root / "uv.lock", root / ".venv" / "pyvenv.cfg")
@@ -111,58 +109,17 @@ def restart_stamp(now: tuple, synced: bool) -> tuple:
     return now if synced else ("unsynced",)
 
 
-async def _saved_theme(studio: Studio) -> ft.ThemeMode:
-    """The theme chosen last time; System when nothing (readable) was saved."""
-    try:
-        studio.prefs = ft.SharedPreferences()
-        return mode_from_saved(
-            await asyncio.wait_for(studio.prefs.get("pydei.theme"), PREFS_TIMEOUT)
-        )
-    except Exception:  # noqa: BLE001 - a broken store must not stop the Studio
-        return ft.ThemeMode.SYSTEM
-
-
-PANEL_HEIGHT = "pydei.panel_height"
-
-
-async def _restore_panel(studio: Studio) -> None:
+def _restore_panel(studio: Studio) -> None:
     """Give the bottom panel the height it had last time, and save the next ones."""
 
     async def save(height: float) -> None:
-        try:
-            await studio.prefs.set(PANEL_HEIGHT, height)
-        except (RuntimeError, TimeoutError):  # not saved: it still applies now
-            pass
+        studio.prefs.set("panel_height", str(height))
 
-    if studio.prefs is None:
-        return
     studio.bottom.on_resized = save
     try:
-        height = await asyncio.wait_for(studio.prefs.get(PANEL_HEIGHT), PREFS_TIMEOUT)
-        studio.bottom.set_height(float(height))
-    except Exception:  # noqa: BLE001 - nothing (readable) saved: the default height
+        studio.bottom.set_height(float(studio.prefs.get("panel_height") or ""))
+    except ValueError:  # nothing (readable) saved: the default height
         pass
-
-
-async def _restore_breakpoints(studio: Studio, editor: EditorArea, root: Path) -> None:
-    """Bring back the project's breakpoints, and save them whenever they change."""
-    editor.breakpoints = Breakpoints(root)
-    if studio.prefs is None:
-        return
-    key = f"pydei.breakpoints:{root}"
-    try:
-        saved = await asyncio.wait_for(studio.prefs.get(key), PREFS_TIMEOUT)
-        editor.breakpoints.load(saved or "{}")
-    except Exception:  # noqa: BLE001 - nothing (readable) saved: no breakpoints
-        pass
-
-    async def save() -> None:
-        try:
-            await studio.prefs.set(key, editor.breakpoints.dump())
-        except (RuntimeError, TimeoutError):  # not saved: they still apply now
-            pass
-
-    editor.on_breakpoints = lambda: editor.page.run_task(save)
 
 
 def _picker(text: ft.Text, tooltip: str) -> ft.PopupMenuButton:
@@ -232,7 +189,10 @@ async def main(page: ft.Page, studio: Studio) -> None:
     page.window.prevent_close = True
     page.window.on_event = on_window_event
     page.update()
-    studio.theme_mode = await _saved_theme(studio)  # before `ready`: the designer reads it
+    studio.prefs = Preferences()
+    studio.theme_mode = mode_from_saved(
+        studio.prefs.get("theme")
+    )  # before `ready`: the designer reads it
     apply_theme(page, studio.theme_mode)
     page.update()
 
@@ -499,7 +459,9 @@ async def main(page: ft.Page, studio: Studio) -> None:
     editor = studio.editor = EditorArea(page, find_in_files)
     editor.lsp = studio.lsp
     editor.root = project.root
-    await _restore_breakpoints(studio, editor, project.root)
+    editor.breakpoints = Breakpoints(project.root)
+    editor.breakpoints.restore(studio.prefs)
+    editor.on_breakpoints = lambda: editor.breakpoints.save(studio.prefs)
 
     async def open_problem(problem: Problem) -> None:
         await editor.open(problem.path, preview=False)
@@ -734,7 +696,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
     page.update()
 
     bottom.limit = lambda: (page.height or 800) * 0.7
-    await _restore_panel(studio)
+    _restore_panel(studio)
     page.run_task(bottom.flush_loop)
     page.run_task(find_pythons)
     await studio.open_form(page, project.main_form)

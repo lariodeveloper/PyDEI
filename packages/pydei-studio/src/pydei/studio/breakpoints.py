@@ -5,6 +5,8 @@ import json
 import warnings
 from pathlib import Path
 
+from .preferences import Preferences
+
 
 def _is_docstring(node: ast.stmt) -> bool:
     return (
@@ -40,6 +42,7 @@ class Breakpoints:
     def __init__(self, root: Path) -> None:
         self.root = root
         self.files: dict[Path, list[int]] = {}
+        self._stored: dict[Path, list[int]] = {}  # `files` when last saved or restored
 
     def get(self, path: Path) -> list[int]:
         return list(self.files.get(path, []))
@@ -73,3 +76,22 @@ class Breakpoints:
         self.files = {}
         for path, lines in saved.items():
             self.set(path, lines)
+
+    @property
+    def _key(self) -> str:
+        return f"breakpoints:{self.root}"
+
+    def restore(self, prefs: Preferences) -> None:
+        self.load(prefs.get(self._key) or "{}")
+        self._stored = dict(self.files)
+
+    def save(self, prefs: Preferences) -> None:
+        """Save the files whose breakpoints changed here; another Studio with the same project
+        open may have changed the others."""
+        merged = Breakpoints(self.root)
+        merged.restore(prefs)
+        for path in self.files.keys() | self._stored.keys():
+            if self.get(path) != self._stored.get(path, []):
+                merged.set(path, self.get(path))
+        prefs.set(self._key, merged.dump())
+        self._stored = dict(self.files)

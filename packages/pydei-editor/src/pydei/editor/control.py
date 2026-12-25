@@ -114,6 +114,10 @@ class CodeEditor(ft.LayoutControl):
         """The same as a margin click on the cursor's line."""
         await self._post({"type": "toggle_breakpoint"})
 
+    async def announce(self, text: str) -> None:
+        """Have the screen reader say this."""
+        await self._post({"type": "announce", "text": text})
+
     async def answer(self, id: int, result: Any) -> None:
         """Answer the page's `complete`, `resolve` or `definition` request `id`."""
         await self._post({"type": "answer", "id": id, "result": result})

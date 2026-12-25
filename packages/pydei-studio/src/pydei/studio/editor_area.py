@@ -277,6 +277,8 @@ class EditorArea:
         line = body_line(await self.editor.get_text(data["uri"]) or "", data["line"])
         lines = set(self.breakpoints.get(tab.path)) ^ {line}
         await self._set_breakpoints(tab.path, list(lines))
+        text = TEXT["breakpoint_added" if line in lines else "breakpoint_removed"]
+        await self.editor.announce(text.format(line=line))
 
     def _on_breakpoints_moved(self, e: ft.Event) -> None:
         data = json.loads(e.data)

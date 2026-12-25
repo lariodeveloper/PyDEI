@@ -59,6 +59,11 @@ def test_toggle_breakpoint(monkeypatch):
     assert msg == {"type": "toggle_breakpoint"}
 
 
+def test_announce(monkeypatch):
+    msg = _posted(monkeypatch, lambda ed: ed.announce("Breakpoint added"))
+    assert msg == {"type": "announce", "text": "Breakpoint added"}
+
+
 def test_close_document(monkeypatch):
     msg = _posted(monkeypatch, lambda ed: ed.close_document("file:///a.py"))
     assert msg == {"type": "close", "uri": "file:///a.py"}

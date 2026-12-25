@@ -23,6 +23,7 @@ class FakeEditor:
         self.revealed: list[tuple] = []
         self.breaks: dict[str, list[int] | None] = {}
         self.toggles = 0
+        self.announced: list[str] = []
 
     async def open_document(self, uri, text, language, read_only=False):
         self.docs[uri] = text
@@ -52,6 +53,9 @@ class FakeEditor:
 
     async def toggle_breakpoint(self):
         self.toggles += 1
+
+    async def announce(self, text):
+        self.announced.append(text)
 
     async def answer(self, id, result):
         self.answers.append((id, result))
@@ -735,6 +739,12 @@ def test_breakpoint_click_toggles(tmp_path):
         await _click(area, path, 3)
         assert area.editor.breaks[path.as_uri()] == []
         assert saved[-1] == "{}"
+        assert area.editor.announced == [  # for screen readers: the dot is only a drawing
+            "Breakpoint added on line 3",
+            "Breakpoint added on line 2",
+            "Breakpoint removed from line 2",
+            "Breakpoint removed from line 3",
+        ]
 
     asyncio.run(flow())
 

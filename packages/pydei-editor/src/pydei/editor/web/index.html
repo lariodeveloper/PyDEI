@@ -4,12 +4,14 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://pydei.monaco 'unsafe-inline' 'unsafe-eval' blob: data:">
 <style>html,body,#ed{margin:0;height:100%;overflow:hidden}body{background:#1b2531}
 .pydei-break,.pydei-break-hint{background:radial-gradient(circle,var(--pydei-break) 0 5px,transparent 6px)}
+#say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .pydei-break-hint{opacity:.45;cursor:pointer}</style>
 <link rel="stylesheet" href="https://pydei.monaco/vs/editor/editor.main.css">
 </head><body><div id="ed" role="application" aria-label="Code editor"></div>
+<div id="say" role="status" aria-live="polite"></div>
 <script src="https://pydei.monaco/vs/loader.js"></script>
 <script>
-// Bridge: messages are JSON text both ways. Dart -> page: init, config, focus, request and the
+// Bridge: messages are JSON text both ways. Dart -> page: init, config, focus, announce, request and the
 // document messages (open, show, close, replace, saved, insert, rename). Page -> Dart: loaded, ready,
 // change {uri, dirty}, edit {uri, changes (LSP-shaped)}, shortcut, reply,
 // complete {id, uri, line, character}, resolve {id, item} and definition {id, uri, line, character},
@@ -276,6 +278,11 @@ require(['vs/editor/editor.main'], function () {
     }
     else if (m.type === 'config') configure(m);
     else if (m.type === 'focus') ed.focus();
+    else if (m.type === 'announce') {  // a new element: the same text twice is said twice
+      const line = document.createElement('div');
+      line.textContent = m.text;
+      document.getElementById('say').replaceChildren(line);
+    }
     else if (m.type === 'open') {
       if (!docs[m.uri]) {
         const model = monaco.editor.createModel(m.text, m.language);

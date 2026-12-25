@@ -87,6 +87,7 @@ To stop the app, close its window or press ++shift+f5++.
 
 ## Next steps
 
+- [Debug your app](debug.md): find two errors in this same app.
 - [Designer](designer.md): every component and property.
 - [Events](events.md): when to use `def` and when to use `async def`.
 - [Run without the Studio](without-studio.md): your project is a normal Python app.

@@ -1,4 +1,4 @@
-"""The component tables of the user guide match the registry."""
+"""The user guide matches the registry, and its debug exercise has the errors it describes."""
 
 import re
 from pathlib import Path
@@ -7,7 +7,8 @@ import pytest
 
 from pydei.core import REGISTRY
 
-GUIDE = Path(__file__).parents[3] / "docs" / "guide" / "designer.md"
+DOCS = Path(__file__).parents[3] / "docs" / "guide"
+GUIDE = DOCS / "designer.md"
 
 
 def shown(value):
@@ -32,3 +33,19 @@ def test_component_section(name):
             assert f"`{choice}`" in texts[prop.name]
     events = re.findall(r"`(on_\w+)`", section)
     assert events == list(REGISTRY[name].events)
+
+
+def test_debug_exercise():
+    text = (DOCS / "debug.md").read_text(encoding="utf-8")
+    code = re.search(r"```python\n(def initials.*?)```", text, re.S)[1]
+
+    def initials(code, name):
+        exec(code, scope := {})
+        return scope["initials"](name)
+
+    assert initials(code, "Ana") == "A"
+    with pytest.raises(IndexError):
+        initials(code, "Ana ")
+    code = code.replace('split(" ")', "split()")
+    assert initials(code, "Ana Lu") == "L"
+    assert initials(code.replace("letters = word", "letters += word"), "Ana Lu") == "AL"

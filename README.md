@@ -24,7 +24,7 @@
 PyDEI (**Py**thon + **D**evelop, **E**mpacotar (package), **I**mplantar (deploy)) brings the productivity of classic RAD tools like Delphi to Python. You build the user interface visually, set properties in an Object Inspector, bind events to Python methods, and run the app. Your code stays plain Python.
 
 > [!WARNING]
-> PyDEI is an early version. It has a visual designer, a code editor and a runtime, but no debugger or installer yet. Formats and APIs may still change.
+> PyDEI is an early version. It has a visual designer, a code editor, a debugger and a runtime, but no installer yet. Formats and APIs may still change.
 
 ## Features
 

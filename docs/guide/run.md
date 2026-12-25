@@ -22,40 +22,7 @@ An app that doesn't close in 5 seconds is ended without finishing. Stop it a sec
 
 ## Debug the app
 
-Click **Debug** or press ++f5++ to run the app under the debugger. It takes about a second longer to open, and stops at your [breakpoints](editor.md#breakpoints).
-
-When it stops, the Studio comes to the front and highlights the line that is about to run. The whole app is paused: its window stays on the screen but doesn't respond, and delivers your clicks when you continue.
-
-| Button | Shortcut | What it does |
-|---|---|---|
-| **Continue** | ++f5++ | Runs until the next breakpoint |
-| **Over** | ++f10++ | Runs this line and stops at the next one |
-| **Into** | ++f11++ | Goes into the function that this line calls, if it is yours |
-| **Out** | ++shift+f11++ | Runs to the end of this function |
-| **Pause** | ++f6++ | Stops a running app |
-
-An app that is waiting for the user has none of your code running, so **Pause** only takes effect when something happens in its window. It then stops at the `run(...)` line of `main.py`. To stop in an event method, use a breakpoint.
-
-### See the values
-
-While the app is paused, the **Debug** tab of the bottom panel shows:
-
-- **Call stack:** the function that is running and the ones that called it. Click one to go to its line and see its variables.
-- **Variables:** click an arrow to look inside an object. A component shows its name and properties. For a long value, click the button at the end of the row to read and copy all of it.
-
-You can also point at a variable or an attribute in the code, such as `self.note_field.value`, to see its value.
-
-### Stop on errors
-
-When your code fails, the debugger stops at the line that caused the error and shows the message under it, with the variables in the **Debug** tab. If the error happens inside a library, it stops at your line that called the library. Errors that you handle with `try` and `except` don't stop the app.
-
-Click **Continue** and the app goes on as usual: it shows the error in its window, and the full traceback goes to the Console.
-
-To turn this off, clear **Stop on errors** in the **Debug** tab. The Studio remembers your choice.
-
-### Change things while the app runs
-
-You can add and remove breakpoints while the app runs. You can also edit the code and the forms, but the app keeps running the old version until you restart it: the status bar shows "Code changed: restart to apply". **Restart** debugs again if you were debugging.
+Click **Debug** or press ++f5++ to run the app under the debugger. It stops at your breakpoints and on errors, and shows the values of your variables. [Debug your app](debug.md) explains how, with an exercise.
 
 ## Choose what to run
 
@@ -91,14 +58,14 @@ uv python install 3.13
 
 The Console shows what the app prints. Errors are in red. It keeps the last 5,000 lines. The buttons on the right copy all of them and clear the Console.
 
-When an error shows a traceback, each file and line in it is underlined: click one to open the file there. Press ++f4++, or use **Run > Go to Last Error**, to go straight to the line of your code where the last error happened. ++alt+left++ goes back.
+When an error shows a traceback, each file and line in it is underlined: click one to open the file there. Press ++f4++, or use **Run > Go to Last Error**, to go straight to the line of your code where the last error happened. ++alt+left++ goes back. With **Debug**, the app also [stops at the error](debug.md#stop-on-errors), and the traceback shows here when you continue.
 
 A line that starts with `Display error:` means that the window could not show something. A grey box in place of a component, or an image that doesn't load, usually has one.
 
 Drag the top edge of the panel to change its height, or click the arrow to collapse it.
 
 !!! tip
-    `print()` is the simplest way to see what your code is doing. To follow it line by line, [debug the app](#debug-the-app).
+    `print()` is the simplest way to see what your code is doing. To follow it line by line, [debug the app](debug.md).
 
 ## Add a package
 

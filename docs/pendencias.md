@@ -193,7 +193,7 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Imagens do guia feitas à mão | As capturas de `docs/guide/images/` vieram de um roteiro fora do repositório. Quando a interface mudar, é preciso refazê-las: `studio.png`, `designer.png` e `app.png`, no tema claro. | A cada mudança visual |
+| Imagens do guia feitas à mão | As capturas de `docs/guide/images/` vieram de um roteiro fora do repositório. Quando a interface mudar, é preciso refazê-las: `studio.png`, `designer.png`, `app.png`, `debug-error.png` e `debug-step.png`, no tema claro. | A cada mudança visual |
 | Fim do Material for MkDocs | O tema do site só recebe correções até 05/05/2027. O sucessor é o Zensical, que lê o mesmo `mkdocs.yml`. | Antes de maio de 2027 |
 
 ### Idioma do Studio

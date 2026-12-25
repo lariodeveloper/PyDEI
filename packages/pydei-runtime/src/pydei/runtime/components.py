@@ -38,6 +38,21 @@ class Component:
             return values[name]
         raise AttributeError(f"{type(self).__name__} has no attribute {name!r}")
 
+    def __dir__(self) -> list[str]:
+        """The name and the properties: what a debugger shows inside the component."""
+        return ["name", *self._values]
+
+    def __repr__(self) -> str:
+        """The name and the properties that aren't the default ones."""
+        shown = {"name": self.name}
+        for prop in self._spec.props if self._spec else ():
+            value = getattr(self, prop.name)
+            if value != prop.default:
+                shown[prop.name] = value
+        if shown.get("password") and "value" in shown:
+            shown["value"] = "***"  # a repr ends up in logs
+        return f"{self.type}({', '.join(f'{k}={v!r}' for k, v in shown.items())})"
+
     def __setattr__(self, name: str, value: object) -> None:
         if name in _OWN:
             object.__setattr__(self, name, value)

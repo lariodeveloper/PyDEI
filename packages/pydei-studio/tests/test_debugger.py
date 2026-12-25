@@ -123,6 +123,24 @@ def test_breakpoint_variable_and_end(real):
     assert app.resumed == 1
 
 
+def test_variables_without_python_internals(real):
+    code = (
+        "class Note:\n    def __init__(self):\n        self.text = 'a'\n\n    def go(self): ...\n\n"
+    )
+    app = real(code + "def f(note):\n    print(note)\n\nf(Note())\n")
+    app.debugger.start({app.main: [8]})
+    stop = app.wait_stop()
+
+    def ask(command, **arguments):
+        return app.debugger.request(command, **arguments).result(10)
+
+    frame = ask("stackTrace", threadId=stop.thread_id)["stackFrames"][0]
+    scope = ask("scopes", frameId=frame["id"])["scopes"][0]
+    (note,) = ask("variables", variablesReference=scope["variablesReference"])["variables"]
+    children = ask("variables", variablesReference=note["variablesReference"])["variables"]
+    assert (note["name"], [c["name"] for c in children]) == ("note", ["text"])
+
+
 def test_steps(real):
     app = real(CODE)
     app.debugger.start({app.main: [10]})

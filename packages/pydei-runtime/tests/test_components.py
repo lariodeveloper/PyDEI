@@ -55,3 +55,25 @@ def test_textfield_value_reflects_typed_text():
     assert tf.value == "typed by the user"
     tf.control.value = None
     assert tf.value == ""
+
+
+def test_repr_and_dir_are_for_the_user():
+    label = make_label()
+    assert repr(label) == "Label(name='label1', value='a')"  # not the defaults
+    label.size = 20
+    assert repr(label) == "Label(name='label1', value='a', size=20)"
+    assert dir(label) == ["bold", "expand", "name", "size", "value"]  # what a debugger shows
+
+
+def test_repr_shows_typed_text_but_not_a_password():
+    node = Node(id=str(uuid.uuid4()), type="TextField", name="field", props={})
+    field = COMPONENT_CLASSES["TextField"](node, build_control(node, []))
+    field.control.value = "typed"
+    assert repr(field) == "TextField(name='field', value='typed')"
+    field.password = True
+    assert repr(field) == "TextField(name='field', value='***', password=True)"
+
+
+def test_repr_of_an_unknown_type():
+    node = Node(id=str(uuid.uuid4()), type="Chart", name="chart1", props={})
+    assert repr(Component(node, None)) == "Chart(name='chart1')"

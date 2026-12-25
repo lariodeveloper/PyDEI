@@ -8,7 +8,10 @@ from pathlib import Path
 
 import flet as ft
 
+from .bottom_panel import DEBUG
+from .debug_panel import DebugPanel
 from .debugger import Debugger, DebuggerError, Stop
+from .dialogs import show_text
 from .editor_area import EditorArea
 from .foreground import allow_foreground
 from .runner import AppRunner
@@ -37,6 +40,9 @@ class DebugControls:
         self.runner = runner
         self._redraw = refresh
         self.debugger = Debugger(runner, self.on_stopped, self.on_resumed, self.on_breakpoints)
+        self.panel = DebugPanel(
+            self._query, self.show_line, lambda name, text: show_text(page, name, text)
+        )
         self._stop: Stop | None = None  # the pause on the screen; the debugger's may be newer
         self._pausing = False  # asked, but the app is idle: it stops at its next event
         self._edited: set[Path] = set()  # files whose text isn't what the app runs
@@ -127,6 +133,12 @@ class DebugControls:
             return False
         return True
 
+    async def _query(self, command: str, **arguments: object) -> dict | None:
+        try:
+            return await asyncio.wrap_future(self.debugger.request(command, **arguments))
+        except DebuggerError:  # it runs again, or there is no such name
+            return None
+
     def _command(self, name: str):
         async def run(e: ft.Event | None) -> None:
             await self._ask(getattr(self.debugger, name)())
@@ -160,6 +172,8 @@ class DebugControls:
 
         if over():
             return
+        if self._stop is None:  # not at each step: the user may have gone to the console
+            self.studio.bottom.show_tab(DEBUG)
         self._stop = stop
         self._pausing = False
         self._redraw()
@@ -168,21 +182,30 @@ class DebugControls:
             await self.page.window.to_front()
         except (RuntimeError, TimeoutError):  # the client is gone
             pass
-        if stop.path is None:
-            return
-        await self.editor.open(stop.path)
-        tab = self.editor.tabs.find(stop.path)
-        if tab is None or over():  # open() showed why
-            return
-        uri = tab.path.as_uri()
-        await self.editor.editor.set_current_line(uri, stop.line)
-        await self.editor.editor.reveal(uri, stop.line, 1, 0)
-        await self.editor.editor.announce(self._place(stop))
+        if stop.path is not None:
+            await self.editor.open(stop.path)
+            tab = self.editor.tabs.find(stop.path)
+            if over():
+                return
+            if tab is not None:  # else open() showed why
+                uri = tab.path.as_uri()
+                await self.editor.editor.set_current_line(uri, stop.line)
+                await self.editor.editor.reveal(uri, stop.line, 1, 0)
+                await self.editor.editor.announce(self._place(stop))
+        await self.panel.show(stop.thread_id)
+
+    async def show_line(self, path: Path, line: int) -> None:
+        """Go to a level of the call stack; the highlight stays where the app stopped."""
+        await self.editor.open(path)
+        tab = self.editor.tabs.find(path)
+        if tab is not None:
+            await self.editor.editor.reveal(tab.path.as_uri(), line, 1, 0)
 
     async def _show_resumed(self) -> None:
         await asyncio.sleep(RESUME_DELAY)
         if self.debugger.stopped is None:
             self._stop = None
+            self.panel.clear()
             await self.editor.editor.set_current_line(None)
             self._redraw()
 

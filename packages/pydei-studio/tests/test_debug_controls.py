@@ -38,6 +38,17 @@ class FakeDebugger:
         return command
 
 
+class FakePanel:
+    def __init__(self):
+        self.calls: list = []
+
+    async def show(self, thread_id):
+        self.calls.append(thread_id)
+
+    def clear(self):
+        self.calls.append("clear")
+
+
 class FakeEditor:
     def __init__(self, root):
         self.breakpoints = Breakpoints(root)
@@ -88,12 +99,23 @@ def app(tmp_path, monkeypatch):
     runner = SimpleNamespace(running=False, debug_port=None)
     runner.is_running = lambda: runner.running
     editor = FakeEditor(tmp_path)
-    controls = DebugControls(SimpleNamespace(closing=False), page, editor, runner, lambda: None)
+    tabs: list[int] = []
+    bottom = SimpleNamespace(show_tab=tabs.append)
+    controls = DebugControls(
+        SimpleNamespace(closing=False, bottom=bottom), page, editor, runner, lambda: None
+    )
     controls.debugger = FakeDebugger()
+    controls.panel = FakePanel()
     editor.on_breakpoints = controls.sync_breakpoints
     path = tmp_path / "a.py"
     return SimpleNamespace(
-        controls=controls, editor=editor, runner=runner, fronts=fronts, path=path, page=page
+        controls=controls,
+        editor=editor,
+        runner=runner,
+        fronts=fronts,
+        path=path,
+        page=page,
+        tabs=tabs,
     )
 
 
@@ -292,5 +314,33 @@ def test_nothing_happens_while_the_studio_closes(app):
         app.controls.on_stopped(Stop("breakpoint", "", 1, app.path, 3))
         app.controls.on_resumed()
         app.controls.on_breakpoints(app.path, [1])
+
+    asyncio.run(flow())
+
+
+def test_debug_tab_follows_the_pauses(app):
+    async def flow():
+        _debugging(app)
+        await _stop_at(app, 3)
+        assert (app.controls.panel.calls, app.tabs) == ([1], [2])
+        app.controls.debugger.stopped = None
+        app.controls.on_resumed()
+        await _stop_at(app, 4)  # a step: the user may have gone to the Console
+        assert (app.controls.panel.calls, app.tabs) == ([1, 1], [2])
+        await _resume(app)
+        assert app.controls.panel.calls[-1] == "clear"
+        await _stop_at(app, 3)
+        assert app.tabs == [2, 2]
+
+    asyncio.run(flow())
+
+
+def test_frame_click_goes_to_its_line(app):
+    async def flow():
+        _debugging(app)
+        await _stop_at(app, 3)
+        await app.controls.show_line(app.path, 9)
+        uri = app.path.as_uri()
+        assert app.editor.revealed[-1] == (uri, 9) and app.editor.line == (uri, 3)
 
     asyncio.run(flow())

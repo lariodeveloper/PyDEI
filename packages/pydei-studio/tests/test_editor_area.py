@@ -785,6 +785,21 @@ def test_edits_to_the_projects_python_are_told(tmp_path):
     asyncio.run(flow())
 
 
+def test_hover_always_answers(tmp_path):
+    async def flow():
+        area, _ = _area()
+        await area._on_hover(_event(id=1, expression="note"))  # nobody to ask
+
+        async def evaluate(expression):
+            return f"{expression}: int = 1"
+
+        area.on_evaluate = evaluate
+        await area._on_hover(_event(id=2, expression="note"))
+        assert area.editor.answers == [(1, None), (2, "note: int = 1")]
+
+    asyncio.run(flow())
+
+
 def test_breakpoints_return_when_the_file_is_reopened(tmp_path):
     path = _write(tmp_path / "a.py", HANDLER)
 

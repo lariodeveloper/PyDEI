@@ -20,6 +20,9 @@ REQUEST_TIMEOUT = 10.0
 EXIT_GRACE = 0.5  # a killed app drops the connection a little before its process ends
 CONNECT_TIMEOUT = 0.1  # short: a refused connection takes this long on Windows
 
+# Python's own names in an object only get in the way of the user's.
+_PRESENTATION = {"special": "hide", "function": "hide", "class": "hide", "protected": "inline"}
+
 
 class DebuggerError(Exception):
     """A request was refused or not answered, or there is no debugger to ask."""
@@ -208,7 +211,13 @@ class Debugger:
 
         ask("initialize", adapterID="debugpy", clientID="pydei", pathFormat="path").result()
         # answered only after configurationDone
-        attached = ask("attach", justMyCode=True, subProcess=False, rules=_library_rules())
+        attached = ask(
+            "attach",
+            justMyCode=True,
+            subProcess=False,
+            rules=_library_rules(),
+            variablePresentation=_PRESENTATION,
+        )
         attached.add_done_callback(lambda future: session.initialized.set())  # a refusal
         if not session.initialized.wait(START_TIMEOUT):
             raise DebuggerError("attach: no answer")

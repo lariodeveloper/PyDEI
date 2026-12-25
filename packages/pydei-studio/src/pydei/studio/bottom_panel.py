@@ -1,5 +1,5 @@
 """Bottom panel with tabs (spec 2026-12-08-run-console): Console, and Problems
-(spec 2026-12-13-diagnostics)."""
+(spec 2026-12-13-diagnostics) and Debug (spec 2026-12-25-debug-variables)."""
 
 import asyncio
 import queue
@@ -14,6 +14,7 @@ from .problems import ERROR, Problem
 from .strings import TEXT
 from .theme import CODE_FONT
 
+CONSOLE, _PROBLEMS, DEBUG = range(3)  # the tabs
 _HEIGHT = 200  # until the user drags the border
 _MIN_HEIGHT = 80
 _FLUSH_SECONDS = 0.1
@@ -46,7 +47,10 @@ class BottomPanel:
         console_tab = ft.SelectionArea(content=self._console, expand=True)
         self._problems = ft.ListView(spacing=0, expand=True)
         self._problems_tab = ft.Tab(label=TEXT["problems"])
-        self._view = ft.TabBarView(controls=[console_tab, self._problems], expand=True)
+        self.debug_view = ft.Container(expand=True)  # the main window fills it
+        self._view = ft.TabBarView(
+            controls=[console_tab, self._problems, self.debug_view], expand=True
+        )
         self._toggle = ft.IconButton(
             ft.Icons.EXPAND_MORE, on_click=lambda e: self._set_open(not self._open)
         )
@@ -56,7 +60,11 @@ class BottomPanel:
         header = ft.Row(
             [
                 ft.TabBar(
-                    tabs=[ft.Tab(label=TEXT["console"]), self._problems_tab],
+                    tabs=[
+                        ft.Tab(label=TEXT["console"]),
+                        self._problems_tab,
+                        ft.Tab(label=TEXT["debug_tab"]),
+                    ],
                     tab_alignment=ft.TabAlignment.START,
                     expand=True,
                 ),
@@ -77,20 +85,31 @@ class BottomPanel:
             on_vertical_drag_update=self._on_drag,
             on_vertical_drag_end=self._on_drag_end,
         )
+        self._tabs = ft.Tabs(
+            length=3,
+            content=ft.Column([self._border, header, self._view], spacing=0),
+            on_change=self._on_tab,
+        )
         self.control = ft.Container(
-            content=ft.Tabs(
-                length=2,
-                content=ft.Column([self._border, header, self._view], spacing=0),
-                on_change=self._on_tab,
-            ),
+            content=self._tabs,
             bgcolor=ft.Colors.SURFACE,
             border=ft.Border.only(top=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
         )
         self._show(False)
 
     def _on_tab(self, e: ft.Event) -> None:
-        self._clear.visible = e.control.selected_index == 0  # clearing is for the console
+        self._clear.visible = self.tab == CONSOLE  # clearing is for the console
         self._clear.update()
+
+    @property
+    def tab(self) -> int:
+        return self._tabs.selected_index
+
+    def show_tab(self, tab: int) -> None:
+        """Open the panel on this tab."""
+        self._tabs.selected_index = tab
+        self._clear.visible = tab == CONSOLE
+        self._set_open(True)
 
     def show_problems(
         self, problems: list[Problem], root: Path, on_open: Callable[[Problem], Awaitable[None]]

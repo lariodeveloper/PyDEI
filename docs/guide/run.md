@@ -26,6 +26,17 @@ When it stops, the Studio comes to the front and highlights the line that is abo
 
 An app that is waiting for the user has none of your code running, so **Pause** only takes effect when something happens in its window. It then stops at the `run(...)` line of `main.py`. To stop in an event method, use a breakpoint.
 
+### See the values
+
+While the app is paused, the **Debug** tab of the bottom panel shows:
+
+- **Call stack:** the function that is running and the ones that called it. Click one to go to its line and see its variables.
+- **Variables:** click an arrow to look inside an object. A component shows its name and properties. For a long value, click the button at the end of the row to read and copy all of it.
+
+You can also point at a variable or an attribute in the code, such as `self.note_field.value`, to see its value.
+
+### Change things while the app runs
+
 You can add and remove breakpoints while the app runs. You can also edit the code, but the app keeps running the old version until you restart it: the status bar shows "Code changed: restart to apply". **Restart** debugs again if you were debugging.
 
 ## Choose what to run

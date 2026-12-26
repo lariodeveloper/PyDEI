@@ -141,6 +141,14 @@ class FileOpError(Exception):
     pass
 
 
+class PartialDelete(FileOpError):
+    """Some files of a form are in the Recycle Bin, but not all of them."""
+
+    def __init__(self, message: str, deleted: list[Path]) -> None:
+        super().__init__(message)
+        self.deleted = deleted
+
+
 _INVALID_CHARS = set('<>:"|?*')
 _RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"{p}{n}" for p in ("COM", "LPT") for n in range(1, 10))}
 
@@ -195,7 +203,7 @@ def _check_change(project: Project, path: Path) -> None:
 def rename(project: Project, path: Path, new_name: str) -> Path:
     _check_change(project, path)
     if form_files(path):
-        raise FileOpError("Renaming forms comes in 0.4")
+        raise FileOpError("This file is renamed with its form")
     check_name(path.parent, new_name, current=path)
     return path.rename(path.with_name(new_name))
 
@@ -225,8 +233,15 @@ def count_files(folder: Path) -> int:
 
 
 def delete(project: Project, path: Path, trash: Callable[[str], None] = send2trash) -> list[Path]:
-    """Move `path` (or its whole form) to the Recycle Bin; returns what was removed."""
+    """Move `path` (or its whole form) to the Recycle Bin; returns what was removed.
+    Raises PartialDelete when only the first files of a form went."""
     targets = delete_targets(project, path)
-    for target in targets:
-        trash(str(target))
+    for i, target in enumerate(targets):
+        try:
+            trash(str(target))
+        except OSError as exc:
+            if i == 0:
+                raise
+            left = ", ".join(t.name for t in targets[i:])
+            raise PartialDelete(f"Could not delete {left}: {exc}", targets[:i]) from exc
     return targets

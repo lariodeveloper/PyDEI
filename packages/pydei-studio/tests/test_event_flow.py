@@ -259,6 +259,9 @@ RENAMED = CODE.replace("on_button1_click", "on_save_click").replace("self.button
 
 
 class Editor(FakeEditor):
+    async def rename_document(self, old_uri, new_uri, language):
+        self.docs[new_uri] = self.docs.pop(old_uri)
+
     async def edit_text(self, uri, edits):
         text = self.docs[uri]
         lines = text.split("\n")
@@ -427,3 +430,57 @@ def test_methods_are_unknown_when_the_code_cannot_be_read(studio):
     studio.py.write_bytes(b"\xff")
     asyncio.run(studio.sync.refresh())
     assert studio.sync.methods is None
+
+
+# Rename a form (spec 2026-12-26-rename-forms)
+
+
+@pytest.fixture
+def forms(studio):
+    studio.moved = []
+    studio.form_renamed = lambda old, new: studio.moved.append((old.name, new.name))
+    return studio
+
+
+def rename_form(studio, *answers, name="home"):
+    studio.answers += answers
+    asyncio.run(studio.sync.rename_form(None, studio.state.form_path, name))
+
+
+def test_rename_the_open_form_with_unsaved_changes(forms):
+    state, editor, py = forms.state, forms.editor, forms.py
+    main = state.project.root / "src" / "main.py"
+    asyncio.run(editor.open(py, preview=False))
+    asyncio.run(editor.open(main, preview=False))
+    editor.editor.docs[main.as_uri()] += "# mine\n"
+    editor.tabs.set_dirty(main, True)
+    state.apply(ops.set_prop, forms.btn.id, "text", "Go")
+    rename_form(forms, TEXT["rename"])
+
+    assert forms.errors == [] and forms.moved == [("main_window.pydeiform", "home.pydeiform")]
+    assert state.form_path.name == "home.pydeiform" and state.project.main_form == state.form_path
+    assert not state.dirty and not state.can_undo and state.selected == [state.doc.form.id]
+    assert node(forms).props["text"] == "Go"
+    text = main.read_text(encoding="utf-8")
+    assert "from forms.home import Home" in text and text.endswith("# mine\n")
+    assert [t.path.name for t in editor.tabs.tabs] == ["home.py", "main.py"]
+    assert editor.tabs.dirty_tabs() == [] and not py.exists()
+    assert editor.editor.docs[main.as_uri()] == text
+    assert "class Home(" in editor.editor.docs[py.with_name("home.py").as_uri()]
+    note = forms.asked[0][0].content.controls[-1].value
+    assert note == TEXT["saved_first"].format(names="main.py, main_window.pydeiform")
+
+
+def test_cancel_the_rename_of_a_form(forms):
+    asyncio.run(forms.editor.open(forms.py))
+    forms.editor.tabs.set_dirty(forms.py, True)
+    rename_form(forms, TEXT["cancel"])
+    assert forms.py.exists() and forms.editor.tabs.find(forms.py).dirty and forms.moved == []
+
+
+def test_a_form_that_cannot_be_renamed(forms):
+    rename_form(forms, name="main_window")
+    main = forms.state.project.root / "src" / "main.py"
+    rename_form(forms, lambda: main.write_text("\n" + main.read_text()))
+    assert "already exists" in forms.errors[0] and forms.errors[1] == TEXT["changed_meanwhile"]
+    assert forms.py.exists() and forms.moved == []

@@ -9,18 +9,23 @@ from pathlib import Path
 
 import flet as ft
 
-from pydei.core import is_valid_method_name
+from pydei.core import FormError, is_valid_method_name
 from pydei.designer import (
     CodeEditError,
     FormMethods,
+    FormRename,
     NameEdit,
     OperationError,
+    ProjectError,
     default_handler_name,
     form_methods,
     ops,
+    plan_form_rename,
     plan_rename,
     read_code,
+    rename_form,
     rename_in_file,
+    ui_path,
     user_class_name,
     user_path,
 )
@@ -34,7 +39,7 @@ def _utf16(text: str) -> int:
     return len(text.encode("utf-16-le")) // 2
 
 
-def _lines(text: str, edits: list[NameEdit]) -> ft.Control:
+def _lines(text: str, edits: list[NameEdit]) -> list[ft.Control]:
     """Each line that changes, before and after."""
     lines = text.split("\n")
     rows = []
@@ -46,6 +51,10 @@ def _lines(text: str, edits: list[NameEdit]) -> ft.Control:
             muted = ft.Colors.ON_SURFACE_VARIANT if sign == "-" else None
             shown = f"{number:>4} {sign} {line.strip()}"
             rows.append(ft.Text(shown, size=12, font_family=CODE_FONT, color=muted))
+    return rows
+
+
+def _box(rows: list[ft.Control]) -> ft.Control:
     return ft.Container(
         ft.Column(rows, spacing=2, tight=True, scroll=ft.ScrollMode.AUTO),
         width=640,
@@ -90,12 +99,12 @@ class CodeSync:
             self.methods = methods
             self.on_methods()
 
-    async def _run(self, action: Coroutine) -> None:
+    async def _run(self, action: Coroutine, page: ft.Page | None = None) -> None:
         async with self.studio.event_lock:
             try:
                 await action
-            except (CodeEditError, OperationError, OSError) as exc:
-                await show_error(self.studio.designer_page, TEXT["error"], str(exc))
+            except (CodeEditError, FormError, OperationError, ProjectError, OSError) as exc:
+                await show_error(page or self.studio.designer_page, TEXT["error"], str(exc))
             finally:
                 self.state.typing = False
         await self.refresh()
@@ -105,6 +114,13 @@ class CodeSync:
 
     async def rename_method(self, old: str) -> None:
         await self._run(self._rename_method(old))
+
+    async def rename_form(self, page: ft.Page, form_path: Path, new: str) -> None:
+        """`page`: the window that asks."""
+        if self.studio.editor is None:
+            show_message(page, TEXT["still_starting"])
+            return
+        await self._run(self._rename_form(page, form_path, new), page)
 
     async def undo(self) -> None:
         await self._run(self._step(back=True))
@@ -197,7 +213,7 @@ class CodeSync:
         else:
             if not edits:
                 return False
-            message = _lines(text, edits)
+            message = _box(_lines(text, edits))
             if not form_only:
                 options.remove(TEXT["only_form"])
         self.state.typing = True  # the keys are not for the form
@@ -227,3 +243,53 @@ class CodeSync:
         else:
             rename_in_file(path, edits)
         return True
+
+    async def _plan_form(self, form_path: Path, new: str) -> FormRename:
+        state, editor = self.state, self.studio.editor
+        dirty = [tab.path for tab in editor.tabs.dirty_tabs()]
+        texts = {path: await editor.text_of(path) for path in dirty}
+        doc = state.doc if state.form_path == form_path else None
+        return plan_form_rename(state.project, form_path, new, texts, doc)
+
+    async def _rename_form(self, page: ft.Page, form_path: Path, new: str) -> None:
+        state, editor = self.state, self.studio.editor
+        await editor.check_disk()
+        plan = await self._plan_form(form_path, new)
+        moved = [(way(plan.old), way(plan.new)) for way in (Path, user_path, ui_path)]
+        written = {f.path for f in plan.files} | {old for old, _ in moved}
+        if plan.config:
+            written.add(state.project.root / "pyproject.toml")
+        tabs = [tab for tab in editor.tabs.dirty_tabs() if tab.path in written]
+        saved = [tab.path.name for tab in tabs]
+        if state.form_path == form_path and state.dirty:
+            saved.append(form_path.name)
+
+        rows = []
+        for file in plan.files:
+            name = file.path.relative_to(state.project.root).as_posix()
+            rows.append(ft.Text(name, size=13, weight=ft.FontWeight.BOLD))
+            rows += _lines(file.text, file.edits)
+        notes = [TEXT["config_changes"]] if plan.config else []
+        if saved:
+            notes.append(TEXT["saved_first"].format(names=", ".join(saved)))
+        rows += [ft.Text(note, size=13) for note in notes]
+        state.typing = True
+        title = TEXT["rename_form"].format(old=plan.old.stem, new=new)
+        if await choose(page, title, _box(rows), [TEXT["rename"], TEXT["cancel"]]) != 0:
+            return
+
+        if state.form_path == form_path and state.dirty:
+            state.save()
+        for tab in tabs:
+            if not await editor.save(tab):
+                return
+        now = await self._plan_form(form_path, new)
+        if [(f.path, f.edits) for f in now.files] != [(f.path, f.edits) for f in plan.files]:
+            raise CodeEditError(TEXT["changed_meanwhile"])
+        state.project = rename_form(state.project, now)
+        for old_path, new_path in moved:
+            await editor.renamed(old_path, new_path)
+        await editor.check_disk()  # the tabs show the new names
+        if state.form_path == form_path:
+            state.form_moved(plan.new)
+        self.studio.form_renamed(plan.old, plan.new)

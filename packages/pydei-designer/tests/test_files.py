@@ -7,6 +7,7 @@ from pydei.designer import create_form, create_project
 from pydei.designer.files import (
     FileOpError,
     IgnoreRules,
+    PartialDelete,
     check_name,
     count_files,
     create_file,
@@ -239,7 +240,7 @@ def test_rename_refuses_form_members(project):
     for name in ("other.pydeiform", "other.py", "other_ui.py"):
         with pytest.raises(FileOpError) as err:
             rename(project, forms / name, "x.py")
-        assert str(err.value) == "Renaming forms comes in 0.4"
+        assert str(err.value) == "This file is renamed with its form"
 
 
 def test_rename_refuses_protected(project):
@@ -333,3 +334,20 @@ def test_count_files_skips_unreadable_folder(tmp_path, monkeypatch):
 
     monkeypatch.setattr(os, "scandir", scandir)
     assert count_files(tmp_path) == 1
+
+
+@pytest.mark.parametrize("good", [0, 1])
+def test_delete_that_stops_half_way(project, good):
+    form = create_form(project.main_form.parent, "login")
+    done = []
+
+    def trash(path):
+        if len(done) == good:
+            raise OSError("in use")
+        done.append(path)
+
+    with pytest.raises(PartialDelete if good else OSError) as error:
+        delete(project, form, trash)
+    if good:
+        assert error.value.deleted == [form]
+        assert str(error.value) == "Could not delete login.py, login_ui.py: in use"

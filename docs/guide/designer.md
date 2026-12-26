@@ -30,6 +30,16 @@ Undoing the change asks the same question the other way around.
 !!! warning
     Only the form's own class changes. If another file uses the component, such as `dialog.name` in the form that opened a dialog, change that file yourself.
 
+### Rename a form
+
+Select the form and change its **name** in the Object Inspector, or right-click one of its files in the Explorer and choose **Rename**. Use lowercase letters, digits and `_`, such as `customer_form`.
+
+The Studio shows every line that changes and, when you click **Rename**, changes all of it: the form's three files, its class, `pyproject.toml`, and the files of the project that import the form. If one of them cannot be written, everything goes back to what it was.
+
+- Files with unsaved changes are saved first. The question says which ones.
+- ++ctrl+z++ does not undo it, and you can no longer undo older changes of the form. To go back, rename it again.
+- The `title` of the window, comments and texts stay the same.
+
 ### Change the size
 
 Select one component and drag one of its small squares: the right one changes the width, the bottom one the height, and the corner both. The new size shows while you drag. Let go outside the **Design Area** to give up.

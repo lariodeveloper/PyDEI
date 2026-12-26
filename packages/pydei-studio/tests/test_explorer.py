@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from pydei.designer import create_project
+from pydei.designer import create_form, create_project
 from pydei.studio import explorer
 from pydei.studio.editor_area import EditorArea
 from pydei.studio.environment import find_runtime_dir
@@ -135,3 +135,49 @@ def test_scripts_to_run(tree):
 )
 def test_file_icon(name, icon):
     assert explorer.file_icon(name) == getattr(explorer.ft.Icons, icon)
+
+
+def test_rename_a_form_asks_for_its_name(tree, monkeypatch):
+    view, _, root = tree
+    asked, form = [], root / "src" / "forms" / "main_window.pydeiform"
+
+    async def ask_text(page, title, label, value, ok):
+        asked.append(value)
+        return "home"
+
+    async def rename_form(page, path, name):
+        asked.append((path, name))
+
+    monkeypatch.setattr(explorer, "ask_text", ask_text)
+    view.studio.sync = SimpleNamespace(rename_form=rename_form)
+    asyncio.run(view.rename(form.with_name("main_window_ui.py")))
+    assert asked == ["main_window", (form, "home")]
+    view.expanded.add(form)
+    view.form_renamed(form, form.with_name("home.pydeiform"))
+    assert view.selected == form.with_name("home.pydeiform") and view.selected in view.expanded
+
+
+def test_delete_that_stops_half_way(tree, monkeypatch):
+    view, _, root = tree
+    form = create_form(root / "src" / "forms", "login")
+    state = view.studio.state
+    state.open_form(form)
+    gone, messages, real = [], [], state.delete_path
+
+    async def ask(*args):
+        return True
+
+    async def on_deleted(paths):
+        gone.extend(paths)
+
+    def trash(path):
+        if not path.endswith(".pydeiform"):
+            raise OSError("in use")
+
+    monkeypatch.setattr(explorer, "ask", ask)
+    monkeypatch.setattr(explorer, "show_message", lambda page, text: messages.append(text))
+    monkeypatch.setattr(state, "delete_path", lambda path: real(path, trash))
+    view.on_deleted = on_deleted
+    asyncio.run(view.delete(form))
+    assert gone == [form] and state.form_path is None
+    assert "login.py, login_ui.py" in messages[0]

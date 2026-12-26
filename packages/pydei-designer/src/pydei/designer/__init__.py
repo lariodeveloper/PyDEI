@@ -28,6 +28,7 @@ from .environment import (
 from .files import (
     Entry,
     FileOpError,
+    PartialDelete,
     check_name,
     count_files,
     create_file,
@@ -39,6 +40,7 @@ from .files import (
     list_tree,
     rename,
 )
+from .form_rename import FileEdits, FormRename, plan_form_rename, rename_form
 from .images import IMAGE_TYPES, add_image, assets_dir, image_path, list_images
 from .names import (
     default_handler_name,
@@ -52,6 +54,7 @@ from .ops import OperationError
 from .project import (
     Project,
     ProjectError,
+    check_form_name,
     create_form,
     create_project,
     list_forms,
@@ -102,6 +105,12 @@ __all__ = [
     "write_text_file",
     "Entry",
     "FileOpError",
+    "PartialDelete",
+    "FileEdits",
+    "FormRename",
+    "check_form_name",
+    "plan_form_rename",
+    "rename_form",
     "check_name",
     "count_files",
     "create_file",

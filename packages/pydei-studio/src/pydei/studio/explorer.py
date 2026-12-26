@@ -317,7 +317,18 @@ class Explorer:
         self.selected = path
         self.refresh()
 
+    def form_renamed(self, old: Path, new: Path) -> None:
+        self.expanded = {new if p == old else p for p in self.expanded}
+        self.selected = new
+        self.refresh()
+
     async def rename(self, path: Path) -> None:
+        if form := form_files(path):
+            old = form[0].stem
+            name = await self._ask_name(TEXT["rename_form_title"], value=old, ok=TEXT["rename"])
+            if name and name != old:
+                await self.studio.sync.rename_form(self.page, form[0], name)
+            return
         name = await self._ask_name(TEXT["rename"], value=path.name, ok=TEXT["rename"])
         if not name or name == path.name:
             return
@@ -354,7 +365,7 @@ class Explorer:
             deleted = state.delete_path(path)
         except (FileOpError, OSError) as exc:
             show_message(self.page, str(exc))
-            self.refresh()
-            return
+            deleted = getattr(exc, "deleted", [])  # some files of a form can be gone
         self.refresh()
-        await self.on_deleted(deleted)
+        if deleted:
+            await self.on_deleted(deleted)

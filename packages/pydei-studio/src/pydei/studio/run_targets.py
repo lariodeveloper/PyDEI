@@ -48,6 +48,11 @@ class RunTargets:
     def choose(self, target: Target) -> None:
         self._remember(self._key(target))
 
+    def moved(self, old: Path, new: Path) -> None:
+        """Follow a renamed file."""
+        if self._chosen == self._key(old):
+            self.choose(new)
+
     def _remember(self, key: str) -> None:
         self._chosen = key
         self._prefs.set(f"run_target:{self.root}", key)

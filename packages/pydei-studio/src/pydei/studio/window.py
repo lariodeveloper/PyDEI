@@ -46,6 +46,7 @@ class Studio:
         # Set by the main window: redraws Run/Stop/Restart, reloads the explorer.
         self.refresh_run_controls: Callable[[], None] = lambda: None
         self.files_changed: Callable[[], None] = lambda: None
+        self.form_renamed: Callable[[Path, Path], None] = lambda old, new: None
         self.event_lock = asyncio.Lock()  # one event flow at a time: no double insert
         self.sync = CodeSync(self)
         self.theme_mode = ft.ThemeMode.SYSTEM  # read from the preferences by the main window

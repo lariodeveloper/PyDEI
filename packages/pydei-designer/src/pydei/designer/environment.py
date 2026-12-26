@@ -17,7 +17,6 @@ _STUDIO_LINE = re.compile(
     re.MULTILINE,
 )
 _PYDEI_HEADER = re.compile(r"^\[tool\.pydei\][^\n]*\n?", re.MULTILINE)
-_PYTHON_LINE = re.compile(r"^python[ \t]*=[^\n]*\n?", re.MULTILINE)
 _SOURCES_HEADER = re.compile(r"^\[tool\.uv\.sources\][ \t]*\r?$", re.MULTILINE)
 
 
@@ -63,22 +62,38 @@ def _read_config(file: Path) -> tuple[bytes, str, str, dict]:
 
 def set_project_python(root: Path, version: str) -> None:
     """Write `python` in [tool.pydei], touching nothing else."""
+    _set_text(root, "python", version)
+
+
+def set_main_form(root: Path, path: str) -> None:
+    """Write `main_form` in [tool.pydei], touching nothing else. `path` is from the project's
+    folder, with /."""
+    _set_text(root, "main_form", path)
+
+
+def _set_text(root: Path, key: str, value: str) -> None:
     file = root / "pyproject.toml"
     bom, text, nl, config = _read_config(file)
-    line = f'python = "{version}"'
+    line = f'{key} = "{value}"'
+    # what comes after a plain text, such as a comment, stays
+    found = rf"""^{key}[ \t]*=[ \t]*("[^"\n]*"|'[^'\n]*'|[^\r\n]*)"""
     header = _PYDEI_HEADER.search(text)
     if header is not None:
         head, body = text[: header.end()], text[header.end() :]
         table = re.search(r"^\[", body, re.MULTILINE)
         rest = body[table.start() :] if table else ""
         body = body[: len(body) - len(rest)]
-        body, replaced = _PYTHON_LINE.subn(line + nl, body, count=1)
+        body, replaced = re.subn(found, lambda m: line, body, count=1, flags=re.MULTILINE)
         if not replaced:
             body = ("" if head.endswith("\n") else nl) + line + nl + body
         text = head + body + rest
     # The regexes see text, not TOML: make sure the edit landed in the real table.
-    config.setdefault("tool", {}).setdefault("pydei", {})["python"] = version
-    if tomllib.loads(text) != config:
+    config.setdefault("tool", {}).setdefault("pydei", {})[key] = value
+    try:
+        safe = tomllib.loads(text) == config
+    except tomllib.TOMLDecodeError:
+        safe = False
+    if not safe:
         raise ProjectError(f"Cannot update pyproject.toml safely; set under [tool.pydei]: {line}")
     file.write_bytes(bom + text.encode("utf-8"))
 

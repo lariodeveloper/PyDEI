@@ -18,7 +18,6 @@ from . import strings
 def configure_client(
     env: MutableMapping[str, str],
     root: Path,
-    cwd: Path,
     monaco_dir: Path = MONACO_DIR,
     pin: MonacoPin | None = None,
 ) -> str | None:
@@ -33,7 +32,4 @@ def configure_client(
         installed = False
     if not installed:
         return strings.MONACO_MISSING
-    # flet_desktop prefers ./build/windows/*.exe over FLET_VIEW_PATH
-    if any((cwd / "build" / "windows").glob("*.exe")):
-        return strings.CLIENT_SHADOWED
     return None

@@ -39,6 +39,7 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Explorer não vê mudanças feitas fora do Studio | A árvore é recarregada depois das operações do Studio e pelo botão Refresh. Vigiar o disco fica para depois; a tarefa 6 detecta mudanças no arquivo aberto. | 0.4 |
 | Atualização do Studio | A área de novidades da tela inicial é o lugar para avisar de uma versão nova, baixar e instalar. Depende do instalador. | Depois do instalador (0.5) |
 | Recentes só mudam ao abrir o Studio | O menu File > Recent Projects é montado na abertura; um projeto aberto em outro Studio só aparece na próxima. | Quando incomodar |
+| Sem autocompletar no modo restrito | O language server começa na pasta do projeto e o Jedi roda o Python dele, então fica desligado. Um servidor em outra pasta, só com o Python do Studio, daria o autocompletar básico. | Quando fizer falta |
 | Só o `.gitignore` da raiz é lido | Arquivos `.gitignore` em subpastas e as regras globais do Git são ignorados. | Quando fizer falta |
 | Arrastar arquivos no Explorer para mover | Fora do escopo da tarefa 5. | 0.4 |
 | Memória acima da meta | O Studio com um projeto e uma aba usa cerca de 1,1 GB (dois `flet.exe`, WebView2, Python e pylsp), contra a meta de 500 MB do RNF-007. Medida em `desenvolvimento/aceitacao-0.2.md`. Rever a meta ou reduzir o uso. | 1.0 |
@@ -140,7 +141,6 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Jedi executa o Python do projeto | Com `jedi.environment` apontando para o `.venv`, o Jedi roda o Python do projeto para descobrir o `sys.path`, e isso executa os `.pth` do projeto. O modo restrito precisa desligar essa configuração ou o servidor. Os plugins do `pylsp` vêm só do ambiente do Studio. | 0.4 (modo restrito) |
 | `pylsp` num Studio empacotado | O cliente abre `sys.executable -m pylsp`, que supõe um Python comum. O instalador precisa de outra forma de abrir o servidor. | 0.5 |
 | Arquivos alterados fora das abas | Sem `workspace/didChangeWatchedFiles`: o Jedi lê esses arquivos do disco quando precisa. | Quando incomodar |
 | `black` instalado sem uso | O `pylsp` 1.15 exige o `black` como dependência, mesmo sem o plugin de formatação. | Quando o `pylsp` deixar de exigir |
@@ -269,7 +269,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 | Avisos de terceiros do editor na distribuição | O Monaco (MIT, com `ThirdPartyNotices.txt`) e o `webview_flutter_windows` (BSD-3) vão junto com o Studio. O instalador precisa levar as licenças e os avisos. | 0.5 |
 | Cliente do Studio baixado de uma release | Hoje quem desenvolve compila o cliente com `scripts/build_client.py` (cerca de 5 min na primeira vez). Publicar o cliente compilado numa release e baixá-lo. | 0.5 |
 | Monaco obsoleto no build AMD | A página usa `min/vs/loader.js`, que o Monaco marcou como obsoleto. Migrar para o build ESM quando o AMD sumir (ver `docs/operacao/monaco.md`). | Quando o Monaco remover o AMD |
-| Aviso de `build/windows` na pasta atual | O Studio só avisa (stderr) quando a pasta atual tem `build/windows/*.exe`, e o aviso não aparece quando o cliente ou o Monaco faltam. Avaliar `os.chdir` antes do `ft.run` ou checar isso primeiro. | 0.4 |
 | Erros de rede e de tar no script do cliente | `IncompleteRead` e `tarfile.TarError` saem como traceback em vez de `error: ...` (sem estrago: a pasta não é tocada). | Quando incomodar |
 | Compilar com o Studio aberto | Com `flet.exe` em uso, a cópia para `build/studio-client` falha no meio. Copiar para uma pasta temporária e trocar, ou avisar para fechar o Studio. | Quando incomodar |
 | Versão do `flet-cli` fora da impressão | Mudar as versões fixadas em `scripts/build_client.py` não força recompilar; usar `--force`. | Ao atualizar o Flet |

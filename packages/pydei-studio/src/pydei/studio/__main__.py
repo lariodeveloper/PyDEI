@@ -20,7 +20,10 @@ def options(args: list[str]) -> tuple[Path | None, bool]:
 
 def main() -> None:
     path, new_project = options(sys.argv[1:])
-    warning = configure_client(os.environ, workspace_root(), Path.cwd())
+    # Not the folder it was started from, which can be a project that is not trusted: Flet prefers
+    # ./build/windows/*.exe to our client, and Windows looks for uv.exe in the current folder.
+    os.chdir(Path(__file__).parent)
+    warning = configure_client(os.environ, workspace_root())
     if warning:
         print(warning, file=sys.stderr)
 

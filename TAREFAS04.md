@@ -37,7 +37,7 @@ Os passos da release estão na tarefa 20.
 | 11 | Preview | RF-010 | 7, 8 | Concluída |
 | 12 | Eventos e métodos em sincronia | RF-013, RF-014, §10.1 | 4 | Concluída |
 | 13 | Renomear formulários | §7.5 | — | Concluída |
-| 14 | Abrir projetos e modo de confiança | RF-001, RF-002, RF-003, §16.1 | — | Em andamento (falta o modo de confiança) |
+| 14 | Abrir projetos e modo de confiança | RF-001, RF-002, RF-003, §16.1 | — | Concluída |
 | 15 | Busca, abas e janelas | RF-015 | — | Pendente |
 | 16 | Desempenho do designer e testes de interface | RNF-002, RNF-003, §19.5 | 5, 8, 10 | Pendente |
 | 17 | Projeto padrão | RF-001, §5.1 | 14 | Pendente |
@@ -344,6 +344,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Resultado do primeiro PR:** o Studio abre sem pasta, cria e abre projetos, e a janela do designer só aparece com um projeto.
 
+**Resultado do segundo PR:** o Studio pergunta se a pessoa confia no projeto. No modo restrito, um projeto hostil com código no `.pth`, no `setup.py` de uma dependência e num `jedi.py` na raiz não executou nada; ao confiar nele, os três executaram. O Studio também deixou de usar a pasta de onde foi iniciado, que resolveu o aviso de `build/windows` da tarefa 15.
+
 ## 15. Busca, abas e janelas
 
 **Objetivo:** resolver as pendências do editor e do Explorer marcadas para a 0.4.
@@ -353,7 +355,6 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - **Sessão:** lembrar as abas abertas, e a posição e o tamanho das duas janelas; abrir maximizado sempre que for o caso.
 - **Explorer:** ver mudanças feitas fora do Studio e arrastar arquivos para mover.
 - **Abas:** a marca "(deleted)" que não sai quando o arquivo volta, e a prévia substituída antes de o editor avisar da digitação.
-- **Cliente:** aviso de `build/windows` na pasta atual.
 
 **Perguntas para o brainstorming:**
 - É muita coisa para uma PR. Dividir em duas: busca, e sessão com Explorer?

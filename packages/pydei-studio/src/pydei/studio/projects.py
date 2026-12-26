@@ -18,10 +18,11 @@ from pydei.designer import (
     project_name_from_folder,
 )
 
-from .dialogs import show_error, show_message
+from .dialogs import choose, show_error, show_message
 from .environment import find_runtime_dir, git_init
 from .preferences import Preferences
 from .strings import TEXT
+from .theme import CODE_FONT
 
 RECENT_LIMIT = 10
 
@@ -60,7 +61,33 @@ async def find(page: ft.Page, path: Path) -> Project | None:
     return project
 
 
-async def create(page: ft.Page, path: Path, git: bool) -> Project | None:
+def set_trust(studio, root: Path, trusted: bool) -> None:
+    """Remember whether the code of the project may run (RF-003): in the preferences, so that a
+    project can't say it by itself."""
+    studio.trusted = trusted
+    studio.prefs.set(f"trust:{root}", "yes" if trusted else "no")
+
+
+async def ask_trust(page: ft.Page, studio, project: Project) -> bool:
+    """Set `studio.trusted`, asking the first time a folder is opened. False: do not open it."""
+    saved = studio.prefs.get(f"trust:{project.root}")
+    if saved in ("yes", "no"):
+        studio.trusted = saved == "yes"
+        return True
+    message = ft.Column(
+        [ft.Text(str(project.root), font_family=CODE_FONT), ft.Text(TEXT["trust_text"])],
+        width=500,
+        tight=True,
+    )
+    options = [TEXT["cancel"], TEXT["open_restricted"], TEXT["trust_open"]]
+    answer = await choose(page, TEXT["trust_title"], message, options)
+    if not answer:
+        return False
+    set_trust(studio, project.root, answer == 2)
+    return True
+
+
+async def create(page: ft.Page, studio, path: Path, git: bool) -> Project | None:
     """A new blank project in `path`; None after showing why it was not created."""
     runtime_dir = find_runtime_dir()
     if runtime_dir is None:
@@ -72,6 +99,7 @@ async def create(page: ft.Page, path: Path, git: bool) -> Project | None:
     except (ProjectError, OSError) as exc:
         await show_error(page, TEXT["new_project"], str(exc))
         return None
+    set_trust(studio, project.root, True)
     if git:
         error = await asyncio.to_thread(git_init, project.root)
         if error is not None:
@@ -96,4 +124,5 @@ async def prepare(page: ft.Page, project: Project) -> bool:
 
 def open_in_new_studio(*args: str) -> None:
     """Another project gets its own Studio, and this one stays open."""
-    subprocess.Popen([sys.executable, "-m", "pydei.studio", *args])
+    # -P: no import from the current folder, where our modules have common names
+    subprocess.Popen([sys.executable, "-P", "-m", "pydei.studio", *args])

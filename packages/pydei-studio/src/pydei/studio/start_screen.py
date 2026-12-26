@@ -119,18 +119,24 @@ class StartScreen:
             self._busy = False
         if project is not None:
             self.chosen.set_result(project)
-        elif path is not None:
-            projects.forget(self.studio.prefs, path)
+
+    async def _find(self, page: ft.Page, folder: Path) -> Project | None:
+        project = await projects.find(page, folder)
+        if project is None:
+            projects.forget(self.studio.prefs, folder)
+        elif await projects.ask_trust(page, self.studio, project):
+            return project
+        return None
 
     async def existing(self, e: ft.Event | None = None) -> None:
-        await self._open(TEXT["choose_project"], projects.find)
+        await self._open(TEXT["choose_project"], self._find)
 
     async def recent(self, root: Path) -> None:
-        await self._open(None, projects.find, root)
+        await self._open(None, self._find, root)
 
     async def blank(self, e: ft.Event | None = None) -> None:
         async def create(page: ft.Page, folder: Path) -> Project | None:
-            return await projects.create(page, folder, bool(self.use_git.value))
+            return await projects.create(page, self.studio, folder, bool(self.use_git.value))
 
         await self._open(TEXT["choose_new_folder"], create)
 

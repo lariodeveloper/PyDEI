@@ -50,7 +50,7 @@ from .tracebacks import last_link
 from .window import Studio
 
 
-async def _open_from_terminal(page: ft.Page, path: Path) -> Project | None:
+async def _open_from_terminal(page: ft.Page, studio: Studio, path: Path) -> Project | None:
     """The project in the folder of the command line, created there if the person agrees."""
     try:
         project = load_project(path)
@@ -58,11 +58,11 @@ async def _open_from_terminal(page: ft.Page, path: Path) -> Project | None:
         await show_error(page, TEXT["error"], str(exc))
         return None
     if project is not None:
-        return project
+        return project if await projects.ask_trust(page, studio, project) else None
     message = TEXT["create_project_prompt"].format(path=path)
     if not await ask(page, TEXT["create_project_title"], message):
         return None
-    return await projects.create(page, path, git=False)
+    return await projects.create(page, studio, path, git=False)
 
 
 def _environment_stamp(root: Path) -> tuple:
@@ -176,8 +176,9 @@ async def main(page: ft.Page, studio: Studio) -> None:
         if studio.project_path is None:
             project = await StartScreen(page, studio).choose()
         else:
-            project = await _open_from_terminal(page, studio.project_path)
-        env_usable = project is not None and await projects.prepare(page, project)
+            project = await _open_from_terminal(page, studio, studio.project_path)
+        # False: nothing of the project runs (Run, Debug, uv and the language server)
+        env_usable = studio.trusted and await projects.prepare(page, project)
     except BaseException:
         await studio.close()
         raise
@@ -312,6 +313,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
         running_text.value = debug.status()
         debug.refresh()
         python_picker.disabled = preparing or not env_usable
+        restricted_bar.visible = not studio.trusted
+        stop_trusting.disabled = preparing or not studio.trusted
         show_python()
         page.update()
 
@@ -413,7 +416,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
         await prepare_env(recreate)
 
     async def find_pythons() -> None:
-        pythons.extend(await asyncio.to_thread(installed_pythons))
+        pythons[:] = await asyncio.to_thread(installed_pythons)
         show_python()
         page.update()
 
@@ -459,6 +462,56 @@ async def main(page: ft.Page, studio: Studio) -> None:
         preparing = False
         refresh_run_controls()
         return ready
+
+    async def trust(e: ft.Event) -> None:
+        nonlocal env_usable
+        if studio.trusted:  # a second click
+            return
+        projects.set_trust(studio, project.root, True)
+        refresh_run_controls()
+        page.run_task(find_pythons)
+        env_usable = await projects.prepare(page, project)
+        await editor.check_disk()  # pyproject.toml may be open, and have a new runtime path
+        await prepare_env()
+
+    async def distrust(e: ft.Event) -> None:
+        nonlocal env_usable
+        if preparing or not studio.trusted:
+            return
+        projects.set_trust(studio, project.root, False)
+        env_usable = False
+        refresh_run_controls()
+        await asyncio.to_thread(runner.stop)
+        await asyncio.to_thread(studio.lsp.stop)
+        refresh_run_controls()
+
+    restricted_bar = ft.Container(
+        ft.Row(
+            [
+                ft.Text(
+                    spans=[
+                        ft.TextSpan(TEXT["restricted"], ft.TextStyle(weight=ft.FontWeight.W_600)),
+                        ft.TextSpan(" " + TEXT["restricted_text"]),
+                    ],
+                    color=ft.Colors.ON_SECONDARY,
+                    expand=True,
+                ),
+                ft.OutlinedButton(
+                    TEXT["trust_project"],
+                    on_click=trust,
+                    style=ft.ButtonStyle(
+                        color=ft.Colors.ON_SECONDARY,
+                        side=ft.BorderSide(1, ft.Colors.ON_SECONDARY),
+                        shape=ft.RoundedRectangleBorder(radius=4),
+                    ),
+                ),
+            ]
+        ),
+        data="restricted",
+        bgcolor=ft.Colors.SECONDARY,
+        padding=ft.Padding.symmetric(horizontal=12, vertical=6),
+    )
+    stop_trusting = ft.MenuItemButton(content=ft.Text(TEXT["stop_trusting"]), on_click=distrust)
 
     async def run(debugging: bool) -> None:
         studio.save()
@@ -666,6 +719,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
         (TEXT["new_project"], new_project),
         (TEXT["existing_project"], existing_project),
         recent_menu(others, recent_project),
+        stop_trusting,
         (TEXT["new_form"], on_new_form),
         (TEXT["new_dialog"], on_new_dialog),
         (TEXT["new_file"], lambda e: explorer.new_item(folder=False)),
@@ -755,6 +809,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
         ft.Column(
             [
                 title_bar(page, studio, menus),
+                restricted_bar,
                 toolbar,
                 ft.Row(
                     [activity_bar, side_panel, ft.VerticalDivider(width=1), center],
@@ -790,11 +845,12 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     page.on_keyboard_event = on_keyboard
 
-    page.update()
+    refresh_run_controls()
 
     bottom.limit = lambda: (page.height or 800) * 0.7
     _restore_panel(studio)
     page.run_task(bottom.flush_loop)
-    page.run_task(find_pythons)
+    if studio.trusted:  # uv runs the Pythons it finds
+        page.run_task(find_pythons)
     await studio.open_form(page, project.main_form)
     await prepare_env()

@@ -409,6 +409,8 @@ O usuário deverá informar:
 - Versão mínima do Python.
 - Dependências iniciais.
 
+Na 0.4, o assistente é a tela New Project (§23.1): a pessoa escolhe entre o projeto padrão, o em branco e o customizado, marca se quer usar o Git e indica a pasta, que dá o nome ao projeto. A versão do Python é trocada depois, na barra de ferramentas.
+
 ## 5.2. Estrutura dos projetos
 
 A estrutura deverá ser organizada, legível e editável fora da IDE.
@@ -1445,7 +1447,7 @@ Os requisitos da versão 1.0 recebem identificadores para rastreabilidade. Teste
 
 | ID | Requisito | Seção |
 |---|---|---|
-| RF-001 | Criar projeto pelo assistente, com o template "Desktop App". | 5.1, 21.3 |
+| RF-001 | Criar projeto pela tela New Project: padrão (o template "Desktop App"), em branco ou customizado. | 5.1, 21.3 |
 | RF-002 | Abrir e salvar projetos. | 5 |
 | RF-003 | Modo de confiança do projeto. | 16.1 |
 | RF-004 | Adicionar componentes arrastando da paleta para containers, com indicador de inserção. | 7.2 |
@@ -1583,6 +1585,7 @@ Os principais resultados esperados são:
 | Segurança ao abrir projetos | Modo de confiança do projeto |
 | Documentação do projeto | Site MkDocs + Material (`mkdocs.yml` na raiz, fontes em `docs/`); documentos de desenvolvimento em português em `docs/desenvolvimento/`; site em inglês, com o guia do usuário em `docs/guide/` a partir da versão 0.2, publicado no GitHub Pages a cada release (`main`) |
 | Nomes de componentes | Identificador Python único, sem palavras reservadas, sem prefixos `_` e `on_`, e sem os nomes usados pela classe `Form` (`components`, `controls`, `handler`, `load_event`, `page`). Num Dialog, também não valem `show`, `show_async` e `close` |
+| Tela inicial e criação de projetos (0.4) | Sem pasta na linha de comando, o Studio mostra New Project, Existing Project e as novidades da versão; o designer só abre com um projeto. New Project oferece projeto padrão (tarefa 17), em branco (só o mínimo para rodar) e customizado (tarefa 18), e a caixa Use Git, que roda `git init` e cria o `.gitignore`. Com um projeto aberto, outro projeto abre em outro Studio. |
 
 ## 23.2. Pontos que precisam de validação
 

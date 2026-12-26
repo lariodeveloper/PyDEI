@@ -234,6 +234,7 @@ def test_text_area_in_the_canvas(state):
 
 def test_image_in_the_canvas(state):
     logo = state.project.root / "src/assets/logo.png"
+    logo.parent.mkdir()
     logo.touch()
     assert draw(state, "Image", ft.Image, src="logo.png").src == str(logo)
     for src in ("", "gone.png", "https://example.com/a.png", str(logo)):

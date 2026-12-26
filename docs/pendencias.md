@@ -37,10 +37,11 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 |---|---|---|
 | Posição e tamanho das janelas não são lembrados | A principal abre maximizada e o designer com o tamanho padrão, a cada sessão. | 0.4 |
 | Explorer não vê mudanças feitas fora do Studio | A árvore é recarregada depois das operações do Studio e pelo botão Refresh. Vigiar o disco fica para depois; a tarefa 6 detecta mudanças no arquivo aberto. | 0.4 |
+| Atualização do Studio | A área de novidades da tela inicial é o lugar para avisar de uma versão nova, baixar e instalar. Depende do instalador. | Depois do instalador (0.5) |
+| Recentes só mudam ao abrir o Studio | O menu File > Recent Projects é montado na abertura; um projeto aberto em outro Studio só aparece na próxima. | Quando incomodar |
 | Só o `.gitignore` da raiz é lido | Arquivos `.gitignore` em subpastas e as regras globais do Git são ignorados. | Quando fizer falta |
 | Arrastar arquivos no Explorer para mover | Fora do escopo da tarefa 5. | 0.4 |
 | Memória acima da meta | O Studio com um projeto e uma aba usa cerca de 1,1 GB (dois `flet.exe`, WebView2, Python e pylsp), contra a meta de 500 MB do RNF-007. Medida em `desenvolvimento/aceitacao-0.2.md`. Rever a meta ou reduzir o uso. | 1.0 |
-| Designer aparece vazio durante a abertura | Enquanto a janela principal carrega o projeto (e mostra diálogos como "Create project?"), a janela do designer fica aberta e vazia. Escondê-la no começo não funcionou: o cliente Flet ignorou o `visible = True` depois, para uma janela escondida antes de aparecer pela primeira vez. Esconder e mostrar depois de aberta funciona. | 0.4 |
 | Explorer relê o projeto inteiro a cada clique | `refresh()` chama `list_tree` em todo clique de pasta ou arquivo, inclusive nas pastas fechadas. Rápido em projetos pequenos; cachear a árvore ou listar só pastas abertas quando pesar. | Quando pesar |
 | Renomear uma pasta não atualiza os imports | Só renomear um formulário muda os arquivos que o usam. | Quando incomodar |
 | Nome do formulário em textos | Renomear não muda nem lista usos como `importlib.import_module("forms.main_window")`, nem os que estão em comentários e anotações entre aspas. | Quando incomodar |

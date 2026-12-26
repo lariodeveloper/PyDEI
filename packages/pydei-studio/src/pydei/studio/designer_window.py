@@ -2,9 +2,10 @@
 
 import flet as ft
 
-from pydei.designer import OperationError, user_path
+from pydei.designer import user_path
 
 from .assets import LOGO_ICO
+from .component_menu import press_key
 from .design_area import build_design_area
 from .dialogs import show_message
 from .inspector import Inspector
@@ -137,11 +138,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
         elif e.key == "Escape":
             palette.clear_search()
             inspector.clear_search()
-        elif e.key == "Delete":
-            try:
-                state.delete_selected()
-            except OperationError as exc:
-                show_message(page, str(exc))
+        elif e.key == "Delete" or e.ctrl:
+            press_key(state, e.key, e.ctrl)
 
     page.on_keyboard_event = on_keyboard
 

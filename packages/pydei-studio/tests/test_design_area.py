@@ -146,7 +146,7 @@ def test_background_of_the_form(state):
     ops.set_prop(state.doc, state.doc.form.id, "bgcolor", "primary_container")
     area = build_design_area(state, None)
     state.select(None)
-    assert area.controls[0].content.bgcolor == ft.Colors.PRIMARY_CONTAINER
+    assert area.content.controls[0].content.bgcolor == ft.Colors.PRIMARY_CONTAINER
 
 
 def test_click_selects_at_once_and_a_second_one_opens_the_event(state):

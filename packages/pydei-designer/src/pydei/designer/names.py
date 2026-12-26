@@ -24,8 +24,11 @@ def ui_class_name(form_name: str) -> str:
 
 
 def next_component_name(doc: FormDocument, type_name: str) -> str:
-    used = {n.name for n in doc.iter_nodes()}
-    base = type_name.lower()
+    return next_name({n.name for n in doc.iter_nodes()}, type_name.lower())
+
+
+def next_name(used: set[str], base: str) -> str:
+    """`base` with the first number that makes it free."""
     i = 1
     while f"{base}{i}" in used:
         i += 1

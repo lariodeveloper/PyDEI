@@ -287,7 +287,7 @@ def test_font_picker(state, inspector, monkeypatch):
 def test_form_closed_while_a_picker_is_open(state, inspector, monkeypatch):
     async def pick(page, current):
         assert state.typing  # Delete must not reach the form
-        ops.remove_component(state.doc, label.id)
+        ops.remove_components(state.doc, [label.id])
         return "primary"
 
     monkeypatch.setattr("pydei.studio.inspector.pick_color", pick)
@@ -348,3 +348,88 @@ def test_editing_text(state, inspector):
     inspector.search.on_blur(None)
     state.typing = True  # a dialog
     assert inspector.editing_text()
+
+
+# Several components (spec 2026-12-25-copy-paste)
+
+
+def add_two(state, first, second):
+    nodes = [add(state, first), add(state, second)]
+    state.toggle(nodes[0].id)
+    return nodes
+
+
+def test_common_properties(state, inspector):
+    add_two(state, "Label", "Button")
+    label, button = ({p.name for p in get_spec(t).props} for t in ("Label", "Button"))
+    shown = {name for name in inspector.editors if "." not in name}
+    assert shown == label & button and "width" in shown and "name" not in shown
+    assert inspector.event_buttons == {}
+    state.select(state.selected_id)
+    assert "name" in inspector.editors
+
+
+def test_different_values_are_mixed(state, inspector):
+    label, button = add_two(state, "Label", "Button")
+    state.apply(ops.set_prop, label.id, "width", 100)
+    width = inspector.editors["width"]
+    assert width.value == "" and width.hint_text == "mixed" and bold(inspector, "width")
+    write(width, "80")
+    assert label.props["width"] == button.props["width"] == 80
+    assert width.value == "80" and width.hint_text == "auto"
+    state.undo()
+    assert "width" not in ops.find_node(state.doc, button.id).props
+    assert ops.find_node(state.doc, label.id).props["width"] == 100
+
+
+def test_pending_text_is_not_lost_when_it_is_mixed(state, inspector):
+    label, _ = add_two(state, "Label", "Label")
+    state.apply(ops.set_prop, label.id, "value", "a")
+    write(inspector.editors["value"], "")  # untouched: both keep their texts
+    assert label.props["value"] == "a"
+
+
+def test_each_one_starts_from_its_own_value(state, inspector):
+    label, button = add_two(state, "Label", "Button")
+    state.apply(ops.set_prop, label.id, "size", 20)
+    more, less = inspector.steps["size"][1], inspector.steps["size"][0]
+    less.on_click(None)
+    assert label.props["size"] == 19 and "size" not in button.props  # nothing below automatic
+    more.on_click(None)
+    assert label.props["size"] == 20 and button.props["size"] == 1
+    state.apply(ops.set_prop, label.id, "margin", 4)
+    left = inspector.editors["margin.left"]
+    assert left.value == "" and left.hint_text == "mixed"
+    write(left, "9")
+    assert label.props["margin"] == {"left": 9, "top": 4, "right": 4, "bottom": 4}
+    assert button.props["margin"] == {"left": 9}
+    inspector.restore["margin"].on_click(None)
+    assert "margin" not in label.props and "margin" not in button.props
+
+
+def test_mixed_switch_and_list(state, inspector):
+    label, other = add_two(state, "Label", "Label")
+    state.apply(ops.set_prop, label.id, "bold", True)
+    state.apply(ops.set_prop, label.id, "text_align", "end")
+    switch, align = inspector.editors["bold"], inspector.editors["text_align"]
+    assert switch.value is False and inspector.titles["bold"].value == "bold (mixed)"
+    assert align.value is None and align.hint_text == "mixed"
+    switch.value = True
+    switch.on_change(None)
+    assert other.props["bold"] is True and inspector.titles["bold"].value == "bold"
+
+
+def test_invalid_for_one_changes_none(state, inspector):
+    label, button = add_two(state, "Label", "Button")
+    write(inspector.editors["size"], "0")  # a Button's size is at least 1
+    assert inspector.editors["size"].error
+    assert label.props == {} and button.props == {}
+
+
+def test_mixed_color_picker(state, inspector, monkeypatch):
+    asked = picked(monkeypatch, "pick_color", "error")
+    label, button = add_two(state, "Label", "Button")
+    state.apply(ops.set_prop, label.id, "color", "primary")
+    press(inspector.pickers["color"])
+    assert asked == [None]
+    assert label.props["color"] == button.props["color"] == "error"

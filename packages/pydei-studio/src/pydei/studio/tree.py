@@ -4,20 +4,32 @@ import flet as ft
 
 from pydei.core import Node
 
+from .component_menu import ComponentMenu
+from .keys import held_keys
 from .state import StudioState
 
 
 def build_tree(state: StudioState) -> ft.Control:
-    """One line per component, indented by level; clicking selects."""
+    """One line per component, indented by level; clicking selects, with Ctrl or Shift several."""
     host = ft.Column(spacing=0, scroll=ft.ScrollMode.AUTO, expand=True)
+    menu = ComponentMenu(state, host)
+
+    def click(node_id: str) -> None:
+        ctrl, shift = held_keys()
+        action = state.select_to if shift else state.toggle if ctrl else state.select
+        action(node_id)
 
     def line(node: Node, level: int) -> list[ft.Control]:
-        selected = node.id == state.selected_id
+        selected = node.id in state.selected
         row = ft.Container(
             content=ft.Text(f"{node.name} : {node.type}"),
             padding=ft.Padding.only(left=4 + 16 * level, top=2, bottom=2),
             bgcolor=ft.Colors.SECONDARY_CONTAINER if selected else None,
-            on_click=lambda e, node_id=node.id: state.select(node_id),
+        )
+        row = ft.GestureDetector(
+            row,
+            on_tap=lambda e, node_id=node.id: click(node_id),
+            on_secondary_tap_up=lambda e, node_id=node.id: menu.open(e, node_id),
         )
         return [row] + [c for child in node.children for c in line(child, level + 1)]
 
@@ -30,4 +42,4 @@ def build_tree(state: StudioState) -> ft.Control:
 
     state.listeners.append(rebuild)
     rebuild()
-    return host
+    return menu.control

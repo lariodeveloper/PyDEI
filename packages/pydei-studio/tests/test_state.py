@@ -23,7 +23,7 @@ def test_apply_marks_dirty_and_notifies(state):
 
 def test_failed_operation_keeps_state(state):
     with pytest.raises(ops.OperationError):
-        state.apply(ops.remove_component, state.doc.form.id)
+        state.apply(ops.remove_components, [state.doc.form.id])
     assert not state.dirty
 
 
@@ -64,16 +64,6 @@ def test_delete_selected_removes_component(state):
     state.select(btn.id)
     state.delete_selected()
     assert col.children == [] and state.selected_id is None
-
-
-def test_delete_selected_is_ignored_while_typing(state):
-    # Delete pressed inside a text field edits the text; it must not remove the component.
-    col = state.doc.form.children[0]
-    btn = state.apply(ops.add_component, "Button", col.id, 0)
-    state.select(btn.id)
-    state.typing = True
-    state.delete_selected()
-    assert col.children == [btn] and state.selected_id == btn.id
 
 
 def test_delete_selected_ignores_form_and_empty_selection(state):
@@ -157,7 +147,7 @@ def test_undo_every_operation(state):
     original = state.form_path.read_bytes()
     row = state.apply(ops.add_component, "Row", column(state).id, 0)
     button = state.apply(ops.add_component, "Button", column(state).id, 1)
-    state.apply(ops.move_component, button.id, row.id, 0)
+    state.apply(ops.move_components, [button.id], row.id, 0)
     state.apply(ops.rename_component, button.id, "ok_button")
     state.apply(ops.set_prop, button.id, "margin", {"left": 8})
     state.bind_event(button.id, "on_click", "on_ok")
@@ -225,10 +215,10 @@ def test_quick_number_steps_are_one(state, monkeypatch):
     label = state.apply(ops.add_component, "Label", column(state).id, 0)
     for size in (15, 16, 17):
         now[0] += 0.5
-        state.apply(ops.set_prop, label.id, "size", size)
+        state.apply(ops.set_props, "size", {label.id: size})
     now[0] += 2
-    state.apply(ops.set_prop, label.id, "size", 18)
-    state.apply(ops.set_prop, label.id, "width", 9)
+    state.apply(ops.set_props, "size", {label.id: 18})
+    state.apply(ops.set_props, "width", {label.id: 9})
     sizes = []
     for _ in range(3):
         state.undo()
@@ -239,10 +229,10 @@ def test_quick_number_steps_are_one(state, monkeypatch):
 def test_quick_number_after_reopening_is_undone(state, monkeypatch):
     monkeypatch.setattr("pydei.studio.state.monotonic", lambda: 0.0)
     label = state.apply(ops.add_component, "Label", column(state).id, 0)
-    state.apply(ops.set_prop, label.id, "size", 15)
+    state.apply(ops.set_props, "size", {label.id: 15})
     state.save()
     state.open_form(state.form_path)
-    state.apply(ops.set_prop, label.id, "size", 16)
+    state.apply(ops.set_props, "size", {label.id: 16})
     assert state.can_undo
 
 
@@ -283,3 +273,185 @@ def test_history_is_of_one_form_and_limited(state):
     state.close_form()
     assert not state.can_undo
     state.undo()
+
+
+# Several components (spec 2026-12-25-copy-paste)
+
+
+@pytest.fixture
+def nodes(state):
+    """column1 > button1, row1 > (button2, button3), label1; by name."""
+    parent = column(state)
+    state.apply(ops.add_component, "Button", parent.id, 0)
+    row = state.apply(ops.add_component, "Row", parent.id, 1)
+    state.apply(ops.add_component, "Button", row.id, 0)
+    state.apply(ops.add_component, "Button", row.id, 1)
+    state.apply(ops.add_component, "Label", parent.id, 2)
+    state.save()
+    return {n.name: n for n in state.doc.iter_nodes()}
+
+
+def pick(state, nodes, *names):
+    state.select(None)
+    for name in names:
+        state.toggle(nodes[name].id)
+
+
+def outline(node):
+    """The names of the form as nested lists."""
+    return [node.name, *(outline(c) if c.children else c.name for c in node.children)]
+
+
+def chosen(state):
+    return [ops.find_node(state.doc, i).name for i in state.selected]
+
+
+BEFORE = ["column1", "button1", ["row1", "button2", "button3"], "label1"]
+
+
+def test_toggle(state, nodes):
+    pick(state, nodes, "button1", "label1")
+    assert chosen(state) == ["button1", "label1"] and state.selected_id == nodes["label1"].id
+    state.toggle(nodes["button1"].id)
+    assert chosen(state) == ["label1"]
+
+
+def test_the_form_is_selected_alone(state, nodes):
+    pick(state, nodes, "button1", "main_window")
+    assert chosen(state) == ["main_window"]
+    state.toggle(nodes["label1"].id)
+    assert chosen(state) == ["label1"]
+
+
+def test_select_a_range(state, nodes):
+    state.select(nodes["button3"].id)
+    state.select_to(nodes["button1"].id)
+    assert chosen(state) == ["button1", "row1", "button2", "button3"]
+    state.select_to(nodes["label1"].id)  # from the same start
+    assert chosen(state) == ["button3", "label1"]
+    state.select_to(nodes["main_window"].id)
+    assert "main_window" not in chosen(state)
+    state.select(None)
+    state.select_to(nodes["button1"].id)
+    assert chosen(state) == ["button1"]
+
+
+def test_delete_the_selection(state, nodes):
+    pick(state, nodes, "label1", "button2", "row1")
+    state.delete_selected()
+    assert outline(column(state)) == ["column1", "button1"] and state.selected == []
+    state.undo()
+    assert outline(column(state)) == BEFORE and chosen(state) == ["label1", "button2", "row1"]
+
+
+def test_paste_twice_is_side_by_side(state, nodes):
+    pick(state, nodes, "row1")
+    state.copy()
+    state.paste()
+    assert chosen(state) == ["row2"]
+    state.paste()
+    assert [c.name for c in column(state).children] == ["button1", "row1", "row2", "row3", "label1"]
+    state.undo()
+    state.undo()
+    assert outline(column(state)) == BEFORE and not state.dirty
+
+
+@pytest.mark.parametrize(
+    ("target", "after"),
+    [
+        ("row1", ["column1", "button1", ["row1", "button2", "button3", "label2"], "label1"]),
+        ("button2", ["column1", "button1", ["row1", "button2", "label2", "button3"], "label1"]),
+        ("column1", [*BEFORE, "label2"]),
+    ],
+)
+def test_where_it_pastes(state, nodes, target, after):
+    pick(state, nodes, "label1")
+    state.copy()
+    pick(state, nodes, target)
+    state.paste()
+    assert outline(column(state)) == after
+
+
+@pytest.mark.parametrize("target", [(), ("main_window",)])
+def test_paste_at_the_end_of_the_form(state, nodes, target):
+    pick(state, nodes, "label1")
+    state.copy()
+    pick(state, nodes, *target)
+    state.paste()
+    assert [c.name for c in state.doc.form.children] == ["column1", "label2"]
+
+
+def test_cut_and_paste_keeps_name_and_event(state, nodes):
+    state.bind_event(nodes["button1"].id, "on_click", "on_ok")
+    pick(state, nodes, "button1")
+    state.cut()
+    assert "button1" not in str(outline(column(state)))
+    pick(state, nodes, "row1")
+    state.paste()
+    (pasted,) = [n for n in state.doc.iter_nodes() if n.name == "button1"]
+    assert pasted.events == {"on_click": "on_ok"}
+    state.undo()
+    state.undo()
+    assert outline(column(state)) == BEFORE
+
+
+def test_row_of_buttons_into_another_form(state, nodes):
+    state.bind_event(nodes["button2"].id, "on_click", "on_ok")
+    pick(state, nodes, "row1")
+    state.copy()
+    state.new_form("about")
+    before = state.form_path.read_bytes()
+    state.apply(ops.add_component, "Button", column(state).id, 0)
+    state.apply(ops.rename_component, column(state).children[0].id, "button2")
+    state.select(column(state).id)
+    state.paste()
+    assert outline(column(state)) == ["column1", "button2", ["row1", "button1", "button3"]]
+    assert all(n.events == {} for n in state.doc.iter_nodes())
+    state.save()
+    while state.can_undo:
+        state.undo()
+    state.save()
+    assert state.form_path.read_bytes() == before
+
+
+def test_duplicate_keeps_what_was_copied(state, nodes):
+    pick(state, nodes, "label1")
+    state.copy()
+    pick(state, nodes, "button3", "button2")
+    state.duplicate()
+    row = column(state).children[1]
+    assert outline(row) == ["row1", "button2", "button3", "button4", "button5"]
+    assert chosen(state) == ["button4", "button5"]
+    state.paste()
+    assert outline(row)[-1] == "label2"
+    state.undo()
+    state.undo()
+    assert outline(column(state)) == BEFORE
+
+
+def test_wrap_the_selection(state, nodes):
+    pick(state, nodes, "label1", "button1")
+    assert state.can_wrap
+    state.wrap("Column")
+    assert outline(column(state)) == [
+        "column1",
+        ["column2", "button1", "label1"],
+        ["row1", "button2", "button3"],
+    ]
+    assert chosen(state) == ["column2"]
+    state.undo()
+    assert outline(column(state)) == BEFORE and chosen(state) == ["label1", "button1"]
+    pick(state, nodes, "label1", "button2")
+    assert not state.can_wrap
+
+
+def test_nothing_to_copy_or_paste(state, nodes):
+    state.paste()
+    pick(state, nodes, "main_window")
+    for action in (state.copy, state.cut, state.duplicate, state.paste, state.delete_selected):
+        action()
+    assert not state.can_paste and not state.dirty
+    state.close_form()
+    for action in (state.copy, state.cut, state.duplicate, state.paste, state.delete_selected):
+        action()
+    assert not state.can_wrap

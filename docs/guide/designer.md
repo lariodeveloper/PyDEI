@@ -10,11 +10,26 @@ The **PyDEI Designer** window is where you draw a form. To open a form, click it
 - **Move:** drag a component that is already on the form to another place, even into another container.
 - **Select:** click it on the form or in the **Component Tree**.
 - **Delete:** select it and press ++delete++.
+- **Copy and paste:** ++ctrl+c++ copies, ++ctrl+x++ cuts, ++ctrl+v++ pastes and ++ctrl+d++ duplicates, with everything inside a container. The right-click menu has the same commands.
 - **Save:** press ++ctrl+s++. A `*` in the window title means there are changes to save.
 - **Undo:** press ++ctrl+z++ to undo the last change, and ++ctrl+y++ or ++ctrl+shift+z++ to redo it. The buttons above the form do the same.
 
 !!! note
     Undoing a new event only unbinds it. Its method stays in your code, and the Designer tells you so.
+
+### Where a copy goes
+
+A copy is pasted at the end of the selected container, or after the selected component. With nothing selected, it goes to the end of the form. You can also open another form of the project and paste there.
+
+A name already used in the form gets another number, such as `button3`. In the same form, the copy calls the same event methods. In another form its events are empty, because the methods are not in that form's code.
+
+### Several components at once
+
+Hold ++ctrl++ and click to add a component to the selection or take it out. In the **Component Tree**, hold ++shift++ and click to select everything in between. Then you can:
+
+- Delete, copy or drag them together.
+- Right-click and choose **Wrap in Row** or **Wrap in Column** to put them in a new container. They must be in the same container.
+- Change a property of all of them in the Object Inspector. It shows the properties they have in common, and *mixed* where the values differ.
 
 ## Layout
 
@@ -30,7 +45,7 @@ Turn on `expand` to make a component fill the free space of its container. It ne
 
 The **Properties** tab groups the properties of the selected component. A property in **bold** has been changed, and the button next to it restores the default. The **Events** tab is described in [Events](events.md).
 
-Property names are the same ones you use in the code. To find one, type part of its name in **Search properties**, such as `max`; ++esc++ clears it. The search stays while you select other components, which helps to set the same property in several of them.
+Property names are the same ones you use in the code. To find one, type part of its name in **Search properties**, such as `max`; ++esc++ clears it. The search stays while you select other components.
 
 In the Inspector, a property that reads *auto* has no value: the component decides. Clear the field to go back to *auto*.
 

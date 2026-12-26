@@ -5,13 +5,17 @@ from pydei.designer.ops import (
     add_component,
     find_node,
     find_parent,
-    move_component,
+    move_components,
+    paste_components,
     prop_text,
-    remove_component,
+    remove_components,
     rename_component,
     set_event,
     set_prop,
+    set_props,
     set_side,
+    top_nodes,
+    wrap_components,
 )
 
 
@@ -53,7 +57,7 @@ def test_add_rejects_bad_type_or_index(make_doc, type_name, index):
 def test_reorder_uses_slot_of_current_list(make_doc, src, slot, expected):
     doc = make_doc(["a", "b", "c"])
     col = doc.form.children[0]
-    move_component(doc, col.children[src].id, col.id, slot)
+    move_components(doc, [col.children[src].id], col.id, slot)
     assert names(col) == expected
 
 
@@ -61,7 +65,7 @@ def test_move_between_containers(make_doc):
     doc = make_doc(["a"])
     col = doc.form.children[0]
     row = add_component(doc, "Row", col.id, 1)
-    move_component(doc, col.children[0].id, row.id, 0)
+    move_components(doc, [col.children[0].id], row.id, 0)
     assert names(col) == ["row1"] and names(row) == ["a"]
 
 
@@ -70,33 +74,33 @@ def test_move_into_own_descendant_fails(make_doc):
     col = doc.form.children[0]
     row = add_component(doc, "Row", col.id, 0)
     with pytest.raises(OperationError):
-        move_component(doc, col.id, row.id, 0)
+        move_components(doc, [col.id], row.id, 0)
     with pytest.raises(OperationError):
-        move_component(doc, row.id, row.id, 0)
+        move_components(doc, [row.id], row.id, 0)
 
 
 def test_move_rejects_bad_target(make_doc):
     doc = make_doc(["a", "b"])
     col = doc.form.children[0]
     with pytest.raises(OperationError):
-        move_component(doc, col.children[0].id, col.children[1].id, 0)
+        move_components(doc, [col.children[0].id], col.children[1].id, 0)
     with pytest.raises(OperationError):
-        move_component(doc, col.children[0].id, col.id, 9)
+        move_components(doc, [col.children[0].id], col.id, 9)
     assert names(col) == ["a", "b"]
 
 
 def test_form_cannot_be_moved_or_removed(make_doc):
     doc = make_doc([])
     with pytest.raises(OperationError):
-        remove_component(doc, doc.form.id)
+        remove_components(doc, [doc.form.id])
     with pytest.raises(OperationError):
-        move_component(doc, doc.form.id, doc.form.children[0].id, 0)
+        move_components(doc, [doc.form.id], doc.form.children[0].id, 0)
 
 
 def test_remove_component(make_doc):
     doc = make_doc(["a", "b"])
     col = doc.form.children[0]
-    remove_component(doc, col.children[0].id)
+    remove_components(doc, [col.children[0].id])
     assert names(col) == ["b"]
 
 
@@ -260,4 +264,153 @@ def test_unknown_id(make_doc):
     doc = make_doc([])
     assert find_node(doc, "missing") is None
     with pytest.raises(OperationError):
-        remove_component(doc, "missing")
+        remove_components(doc, ["missing"])
+
+
+# Several components (spec 2026-12-25-copy-paste)
+
+
+def ids(doc, *wanted):
+    by_name = {n.name: n.id for n in doc.iter_nodes()}
+    return [by_name[name] for name in wanted]
+
+
+@pytest.fixture
+def nested(make_doc):
+    """column1 > button1, row1 > (button2, button3), button4"""
+    doc = make_doc(["button1", "button2", "button3", "button4"])
+    column = doc.form.children[0]
+    row = add_component(doc, "Row", column.id, 1)
+    move_components(doc, ids(doc, "button2", "button3"), row.id, 0)
+    assert names(column) == ["button1", "row1", "button4"]
+    return doc
+
+
+def test_top_nodes(nested):
+    wanted = ids(nested, "button4", "button3", "row1", "main_window")
+    assert [n.name for n in top_nodes(nested, wanted)] == ["row1", "button4"]
+
+
+def test_remove_several(nested):
+    remove_components(nested, ids(nested, "row1", "button3", "button4"))
+    assert names(nested.form.children[0]) == ["button1"]
+
+
+def test_remove_nothing_fails(nested):
+    assert find_parent(nested, nested.form.id) is None
+    with pytest.raises(OperationError):
+        remove_components(nested, [])
+    with pytest.raises(OperationError):
+        remove_components(nested, ["missing"])
+
+
+@pytest.mark.parametrize(
+    ("index", "order"),
+    [
+        (0, ["c", "e", "a", "b", "d"]),
+        (3, ["a", "b", "c", "e", "d"]),  # between the two
+        (5, ["a", "b", "d", "c", "e"]),
+    ],
+)
+def test_move_several_keeps_the_order_of_the_tree(make_doc, index, order):
+    doc = make_doc(["a", "b", "c", "d", "e"])
+    column = doc.form.children[0]
+    move_components(doc, ids(doc, "e", "c"), column.id, index)
+    assert names(column) == order
+
+
+def test_move_several_from_two_containers(nested):
+    column = nested.form.children[0]
+    move_components(nested, ids(nested, "button4", "button2"), column.id, 0)
+    assert names(column) == ["button2", "button4", "button1", "row1"]
+
+
+def test_move_several_into_one_of_them_fails(nested):
+    before = nested.model_copy(deep=True)
+    with pytest.raises(OperationError):
+        move_components(nested, ids(nested, "button1", "row1"), ids(nested, "row1")[0], 0)
+    assert nested == before
+
+
+def test_paste_renames_what_is_taken(nested):
+    column = nested.form.children[0]
+    row = column.children[1]
+    row.children[0].events["on_click"] = "on_ok"
+    row.children[0].props["text"] = "OK"
+    (copy,) = paste_components(nested, [row], column.id, 3, keep_events=True)
+    assert column.children[3] is copy
+    assert copy.name == "row2" and names(copy) == ["button5", "button6"]
+    assert copy.children[0].props == {"text": "OK"}
+    assert copy.children[0].events == {"on_click": "on_ok"}
+    copy.children[0].props["text"] = "Other"
+    assert row.children[0].props == {"text": "OK"}
+    every = [n.id for n in nested.iter_nodes()]
+    assert len(set(every)) == len(every)
+
+
+def test_paste_in_another_form(nested, make_doc):
+    row = nested.form.children[0].children[1]
+    row.name = "actions"
+    row.children[0].events["on_click"] = "on_ok"
+    other = make_doc(["button3"])
+    (copy,) = paste_components(other, [row], other.form.id, 0, keep_events=False)
+    assert copy.name == "actions" and names(copy) == ["button2", "button1"]
+    assert copy.children[0].events == {}
+    assert row.children[0].events == {"on_click": "on_ok"}
+
+
+def test_paste_does_not_take_the_name_of_the_next_one(make_doc):
+    doc = make_doc(["button1"])
+    source = make_doc(["button1", "button2"]).form.children[0].children
+    copies = paste_components(doc, source, doc.form.children[0].id, 1, keep_events=True)
+    assert [c.name for c in copies] == ["button3", "button2"]
+
+
+def test_paste_into_a_button_fails(make_doc):
+    doc = make_doc(["button1"])
+    button = doc.form.children[0].children[0]
+    with pytest.raises(OperationError):
+        paste_components(doc, [button], button.id, 0, keep_events=True)
+
+
+def test_wrap(nested):
+    column = nested.form.children[0]
+    new = wrap_components(nested, ids(nested, "button4", "button1"), "Row")
+    assert names(column) == ["row2", "row1"] and column.children[0] is new
+    assert names(new) == ["button1", "button4"]
+    wrap_components(nested, [column.id], "Column")
+    assert names(nested.form) == ["column2"]
+
+
+@pytest.mark.parametrize(
+    ("wanted", "kind"),
+    [
+        (["button1", "button2"], "Row"),  # in two containers
+        (["button1"], "Button"),
+        (["main_window"], "Row"),
+        ([], "Row"),
+    ],
+)
+def test_wrap_rejects(nested, wanted, kind):
+    before = nested.model_copy(deep=True)
+    with pytest.raises(OperationError):
+        wrap_components(nested, ids(nested, *wanted), kind)
+    assert nested == before
+
+
+def test_set_props_is_all_or_nothing(make_doc):
+    doc = make_doc(["button1"])
+    button = doc.form.children[0].children[0]
+    label = add_component(doc, "Label", doc.form.children[0].id, 0)
+    set_props(doc, "size", {button.id: "20", label.id: 30})
+    assert button.props == {"size": 20} and label.props == {"size": 30}
+    with pytest.raises(OperationError):
+        set_props(doc, "size", {button.id: 40, label.id: "big"})
+    assert button.props == {"size": 20}
+
+
+def test_a_missing_component_fails(nested):
+    with pytest.raises(OperationError):
+        set_props(nested, "text", {"missing": "OK"})
+    with pytest.raises(OperationError):
+        move_components(nested, ids(nested, "button1"), "missing", 0)

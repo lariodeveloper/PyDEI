@@ -28,7 +28,7 @@ Os passos da release estão na tarefa 18.
 | 2 | Tipos de propriedade e propriedades comuns | RF-007, RF-011, RF-024 | 1 | Concluída |
 | 3 | Editores do Object Inspector | RF-007, §7.6 | 2 | Concluída |
 | 4 | Undo/redo | RF-008 | — | Concluída |
-| 5 | Copy/paste e seleção múltipla | RF-009, §7.2 | 4 | Pendente |
+| 5 | Copy/paste e seleção múltipla | RF-009, §7.2 | 4 | Concluída |
 | 6 | Designer pelo teclado | RNF-011, §19.7 | 5 | Pendente |
 | 7 | Componentes simples | RF-011 | 2, 3 | Pendente |
 | 8 | Componentes de layout | RF-011, §9 | 1, 2, 3 | Pendente |
@@ -150,6 +150,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - Com vários componentes selecionados, o Inspector edita as propriedades em comum ou só mostra quantos são?
 
 **Pronto quando:** uma Row com botões é copiada para outro formulário, com nomes válidos, e cada operação é desfeita com um Ctrl+Z.
+
+**Resultado:** ver `docs/desenvolvimento/specs/2026-12-25-copy-paste-design.md`. Os eventos continuam ligados no mesmo formulário e ficam vazios em outro. Com vários selecionados, o Inspector edita as propriedades em comum.
 
 ## 6. Designer pelo teclado
 

@@ -45,10 +45,12 @@ def test_component_section(name):
     expected = {p.name: shown(p.default) for p in REGISTRY[name].props}
     if name == "Form":
         expected["title"] = "file name"  # what a new form gets
-    shared = {} if name == "Form" else common(name)
+    shared = {} if name in ("Form", "Tab") else common(name)
     documented = {prop: default for prop, default, _ in rows}
-    assert not documented.keys() & shared.keys()
-    assert documented | shared == expected
+    assert not documented.items() & shared.items()  # a repeated one has another default
+    assert shared | documented == expected
+    for prop in REGISTRY[name].child_props:
+        assert f"`{prop.name}`" in own
     texts = {prop: text for prop, _, text in rows}
     for prop in REGISTRY[name].props:
         for choice in prop.choices or ():

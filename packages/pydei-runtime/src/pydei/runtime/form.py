@@ -36,25 +36,33 @@ class Form:
         self.controls = [self._build(self._doc.form)]
 
     def _build(self, node: Node, parent: Node | None = None) -> ft.Control:
-        in_column = parent is not None and parent.type != "Row"
+        parent_type = parent.type if parent else None
+        in_column = parent_type in ("Form", "Column", "Tab")
         fill_height = in_column and node.props.get("expand", False)
         control, box = build_control(
-            node, [self._build(child, node) for child in node.children], fill_height
+            node, [self._build(child, node) for child in node.children], fill_height, parent_type
         )
         if node is self._doc.form:
             return control
-        component = COMPONENT_CLASSES.get(node.type, Component)(node, control, box)
+        component = COMPONENT_CLASSES.get(node.type, Component)(node, control, box, parent_type)
         setattr(self, node.name, component)
         self.components[node.name] = component
         for event, method_name in node.events.items():
             attr = EVENT_ATTRS.get((node.type, event))
             method = self.handler(method_name) if attr else None
             if method is not None:
-                setattr(control, attr, self._flet_handler(method, event, component))
+                first = getattr(control, attr)
+                setattr(control, attr, self._flet_handler(method, event, component, first))
         return box
 
-    def _flet_handler(self, method: Callable, event: str, component: Component) -> Callable:
+    def _flet_handler(
+        self, method: Callable, event: str, component: Component, first: Callable | None
+    ) -> Callable:
+        """`first` is the handler of the component itself. It returns False if nothing happened."""
+
         async def on_event(e: object) -> None:
+            if first is not None and not first(e):
+                return
             data = getattr(e, "data", None)
             await dispatch(method, Event(event, component, data), report_error(self.page))
 

@@ -79,8 +79,14 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Seletor de cor completo | O diálogo tem as cores do tema e uma paleta de 72 cores fixas; outra cor precisa ser digitada. Faltam matiz e saturação. | Quando incomodar |
 | Aba Favorites no Inspector | As propriedades mais usadas numa aba, como no Lazarus. A busca de propriedades entrou no lugar. | Se a busca não bastar |
 | Fontes no pacote do app | `font_family` só usa fontes instaladas; não há como levar uma fonte junto com o app. | 0.5 (empacotamento) |
-| Componentes novos na biblioteca | Faltam Grid, Stack, TabView e ScrollView (0.4). Radio, Switch, Slider, Panel e DataGrid ficam fora da 1.0 (decidido em 2026-12-26). | Depois da 1.0 |
-| Canvas: aparência | Grid pontilhado (só como referência visual), moldura de janela em volta do form, limites de Rows e Columns, indicador de inserção mais claro e etiqueta com o nome do componente selecionado. | 0.4 |
+| Componentes novos na biblioteca | Radio, Switch, Slider, Panel e DataGrid ficam fora da 1.0 (decidido em 2026-12-26). | Depois da 1.0 |
+| Grid: largura por tamanho de janela | Cada filho ocupa um número fixo de colunas. O Flet aceita um número por largura (`xs`, `md`), para reorganizar a grade numa janela estreita. | Depois da 1.0, ou se fizer falta |
+| TabView: abas pelo código | O código do usuário não cria, esconde nem reordena abas com o app aberto, e uma aba não tem ícone. | Quando fizer falta |
+| Tab: largura da página | A página tem a largura do conteúdo, como uma Column dentro de outra, então `bgcolor` e `horizontal_alignment` só valem nessa largura. | Quando incomodar |
+| Stack: mover pelo teclado | As setas não movem o componente; a posição é digitada no Inspector. Duplicar põe a cópia exatamente em cima do original. | 1.0 (acessibilidade) |
+| Canvas: foco na barra de abas | O Tab do teclado pode parar na barra de abas do canvas. O Flet não tem como tirá-la do foco; F6 leva ao painel seguinte. | Com o grupo de foco no cliente |
+| Canvas: seta do Select | A seta de um Select com valor aparece alguns pixels mais à direita que no app, porque ele é desenhado como um TextField. | Quando incomodar |
+| Canvas: aparência | Grid pontilhado (só como referência visual), moldura de janela em volta do form, limites de Rows e Columns e etiqueta com o nome do componente selecionado. | 0.4 |
 | Canvas: foco dos componentes novos | O canvas não pode receber foco, senão o Tab do inspetor cai num controle que será refeito. O Flet não tem como excluir uma área do foco, então `_take_no_focus` trata cada tipo de controle à parte. Cada componente novo que aceite foco precisa entrar ali. | 0.4, com os componentes novos |
 | Select: valor separado do texto | As opções são só texto, então dois registros com o mesmo nome não se distinguem. Um formato com valor e texto pode entrar sem quebrar os projetos. | Quando fizer falta |
 | CheckBox: rótulo longo | O Flet não quebra a linha do rótulo, e ele passa da borda. O guia ensina a pôr um Label ao lado. | Quando fizer falta |

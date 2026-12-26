@@ -1,6 +1,6 @@
 """Component registry: data-only descriptions of the components PyDEI knows."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 MAIN_AXIS = ("start", "center", "end", "space_between", "space_around", "space_evenly")
 CROSS_AXIS = ("start", "center", "end", "stretch")
@@ -76,6 +76,7 @@ class ComponentSpec:
     is_container: bool
     props: tuple[PropSpec, ...]
     events: tuple[str, ...]
+    child_props: tuple[PropSpec, ...] = ()  # what each component in it has besides its own
 
     def prop(self, name: str) -> PropSpec | None:
         return next((p for p in self.props if p.name == name), None)
@@ -111,6 +112,9 @@ def _box(inner: int | None) -> tuple[PropSpec, ...]:
     )
 
 
+_SPACING = PropSpec("spacing", int, 10, category="Layout")
+
+
 def _text(size: PropSpec) -> tuple[PropSpec, ...]:
     """What every component with a text has."""
     return (
@@ -123,6 +127,8 @@ def _text(size: PropSpec) -> tuple[PropSpec, ...]:
     )
 
 
+_SCROLL = PropSpec("scroll", bool, False, category="Behavior")
+_STACK_SIZE = {"width": 300, "height": 200}
 _LABEL = PropSpec("label", str, "")
 _HINT = PropSpec("hint", str, "")
 _READ_ONLY = PropSpec("read_only", bool, False, category="Behavior")
@@ -151,12 +157,12 @@ _SPECS = (
         True,
         (
             _TOOLTIP,
-            PropSpec("spacing", int, 10, category="Layout"),
+            _SPACING,
             PropSpec("alignment", str, "start", MAIN_AXIS, category="Layout"),
             PropSpec("horizontal_alignment", str, "start", CROSS_AXIS, category="Layout"),
             *_box(0),
             _DISABLED,
-            PropSpec("scroll", bool, False, category="Behavior"),
+            _SCROLL,
         ),
         (),
     ),
@@ -166,12 +172,69 @@ _SPECS = (
         True,
         (
             _TOOLTIP,
-            PropSpec("spacing", int, 10, category="Layout"),
+            _SPACING,
             PropSpec("alignment", str, "start", MAIN_AXIS, category="Layout"),
             PropSpec("vertical_alignment", str, "center", CROSS_AXIS, category="Layout"),
             PropSpec("wrap", bool, False, category="Layout"),
             *_box(0),
             _DISABLED,
+            _SCROLL,
+        ),
+        (),
+    ),
+    ComponentSpec(
+        "Grid",
+        "Layouts",
+        True,
+        (
+            _TOOLTIP,
+            PropSpec("columns", int, 2, category="Layout", minimum=1),
+            _SPACING,
+            PropSpec("run_spacing", int, 10, category="Layout"),
+            *_box(0),
+            _DISABLED,
+        ),
+        (),
+        (PropSpec("column_span", int, 1, category="Layout", minimum=1),),
+    ),
+    ComponentSpec(
+        "Stack",
+        "Layouts",
+        True,
+        (
+            _TOOLTIP,
+            # With no size, Flutter makes it infinite when all its children have a position.
+            *(replace(p, default=_STACK_SIZE.get(p.name, p.default)) for p in _box(0)),
+            _DISABLED,
+        ),
+        (),
+        tuple(PropSpec(side, int, None, category="Layout", minimum=0) for side in SIDES),
+    ),
+    ComponentSpec(
+        "TabView",
+        "Layouts",
+        True,
+        (
+            PropSpec("selected_index", int, 0, minimum=0),
+            _TOOLTIP,
+            *_box(0),
+            _DISABLED,
+        ),
+        ("on_change",),
+    ),
+    ComponentSpec(
+        "Tab",
+        "Layouts",
+        True,
+        (
+            PropSpec("label", str, "Tab"),
+            _SPACING,
+            PropSpec("alignment", str, "start", MAIN_AXIS, category="Layout"),
+            PropSpec("horizontal_alignment", str, "start", CROSS_AXIS, category="Layout"),
+            PropSpec("padding", Spacing, 10, category="Layout"),
+            _BGCOLOR,
+            _DISABLED,
+            _SCROLL,
         ),
         (),
     ),
@@ -293,5 +356,18 @@ _SPECS = (
 REGISTRY: dict[str, ComponentSpec] = {s.type: s for s in _SPECS}
 
 
-def get_spec(type_name: str) -> ComponentSpec | None:
+def get_spec(type_name: str | None) -> ComponentSpec | None:
     return REGISTRY.get(type_name)
+
+
+def node_props(type_name: str, parent_type: str | None = None) -> tuple[PropSpec, ...]:
+    """The properties of a component, with the ones its container gives it."""
+    spec, parent = get_spec(type_name), get_spec(parent_type)
+    if spec is None:
+        return ()
+    return spec.props + (parent.child_props if parent else ())
+
+
+def can_contain(parent_type: str, child_type: str) -> bool:
+    """Whether a container takes the component: a TabView has only tabs, and only it has them."""
+    return (parent_type == "TabView") == (child_type == "Tab")

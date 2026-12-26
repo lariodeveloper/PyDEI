@@ -257,3 +257,23 @@ def test_a_select_value_must_be_an_option():
     assert validate(doc_with(select)) == []
     select.props = {"options": 3, "value": "SP"}  # only the wrong type is reported
     assert [i.severity for i in validate(doc_with(select))] == ["error"]
+
+
+def test_properties_that_depend_on_the_container():
+    label = node("Label", "label1", props={"left": 8})
+    assert validate(doc_with(node("Stack", "stack1", children=[label]))) == []
+    [issue] = validate(doc_with(label))
+    assert (issue.severity, issue.message) == ("warning", "Unknown property 'left' for Label")
+    label.props = {"column_span": 0}
+    grid = doc_with(node("Grid", "grid1", children=[label]))
+    path = "form.children[0].children[0].children[0].props.column_span"
+    assert errors(grid) == [(path, "must be 1 or more")]
+
+
+def test_tabs_only_in_a_tab_view():
+    tabs = node("TabView", "tabs", children=[node("Tab", "tab1")])
+    assert validate(doc_with(tabs)) == []
+    tabs.children.append(node("Label", "label1"))
+    path = "form.children[0].children[0].children[1]"
+    assert errors(doc_with(tabs)) == [(path, "Label cannot be in a TabView")]
+    assert errors(doc_with(node("Tab", "tab2")))[0][1] == "Tab cannot be in a Column"

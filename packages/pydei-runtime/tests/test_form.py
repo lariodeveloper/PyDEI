@@ -71,3 +71,62 @@ def test_a_text_area_fills_the_height_only_in_a_column(tmp_path, monkeypatch):
     monkeypatch.setattr("inspect.getfile", lambda cls: str(tmp_path / "notes.py"))
     form = type("Notes", (Form,), {"__pydeiform__": "notes.pydeiform"})()
     assert form.tall.control.fit_parent_size and not form.wide.control.fit_parent_size
+
+
+@pytest.fixture
+def tabs_form(tmp_path, monkeypatch):
+    from pydei.core import FormDocument, Node, save_form
+    from pydei.runtime import Form
+
+    def node(kind, name, *children, **extra):
+        return Node(id=str(uuid.uuid4()), type=kind, name=name, children=list(children), **extra)
+
+    events = {"on_change": "on_tabs"}
+    button = node("Button", "ok", props={"left": 4})
+    page = node("Tab", "first", node("Stack", "stack", button), node("Label", "title"))
+    tabs = node("TabView", "tabs", page, node("Tab", "second"), events=events)
+    root = node("Form", "tabbed", tabs)
+    save_form(FormDocument(schema_version=1, form=root), tmp_path / "tabbed.pydeiform")
+    monkeypatch.setattr("inspect.getfile", lambda cls: str(tmp_path / "tabbed.py"))
+
+    class Tabbed(Form):
+        __pydeiform__ = "tabbed.pydeiform"
+        seen = ()
+
+        async def on_tabs(self, event):
+            self.seen += (event.data, event.sender.selected_index)
+
+    return Tabbed()
+
+
+def test_change_of_tab(tabs_form):
+    from types import SimpleNamespace
+
+    form = tabs_form
+    pages = [form.first._box, form.second._box]
+
+    def flet_changes(index):
+        asyncio.run(form.tabs.control.on_change(SimpleNamespace(data=index)))
+
+    flet_changes(1)
+    assert form.seen == (1, 1) and [p.visible for p in pages] == [False, True]
+    form.tabs.selected_index = 0
+    assert [p.visible for p in pages] == [True, False]
+    flet_changes(0)  # Flet tells about the change made by the code too
+    assert form.seen == (1, 1)
+    form.tabs.selected_index = 5
+    assert form.tabs.selected_index == 1
+    assert repr(form.tabs) == "TabView(name='tabs', selected_index=1)"
+
+
+def test_properties_from_the_container(tabs_form):
+    ok = tabs_form.ok
+    ok.left, ok.top = None, 12
+    assert (ok._box.left, ok._box.top, ok.top) == (None, 12, 12)
+    assert "top" in dir(ok) and "top=12" in repr(ok)
+    with pytest.raises(AttributeError, match="title has no property 'top' in a Tab"):
+        tabs_form.title.top = 1
+    with pytest.raises(AttributeError):
+        _ = tabs_form.title.top
+    with pytest.raises(AttributeError, match="ok has no property 'column_span' in a Stack"):
+        ok.column_span = 2

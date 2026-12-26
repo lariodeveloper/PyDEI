@@ -75,6 +75,9 @@ def test_every_property_is_typed():
     for name, cls in COMPONENT_CLASSES.items():
         typed = {k for c in cls.__mro__ for k in getattr(c, "__annotations__", {})}
         assert {p.name for p in REGISTRY[name].props} <= typed
+        if name != "Tab":
+            given = {p.name for spec in REGISTRY.values() for p in spec.child_props}
+            assert given <= typed
 
 
 def test_invalid_choice_is_value_error():

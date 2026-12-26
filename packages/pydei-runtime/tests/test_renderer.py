@@ -85,7 +85,7 @@ def test_expand_false_is_left_unset():
 
 @pytest.mark.parametrize(
     "kind",
-    [kind for kind in REGISTRY if kind != "Form"],
+    [kind for kind in REGISTRY if kind not in ("Form", "Tab")],
 )
 def test_the_box_has_the_size_and_the_place(kind):
     props = {"width": 50, "min_height": 9, "margin": {"left": 3}, "visible": False}
@@ -200,3 +200,67 @@ def test_fields_are_alike(kind):
     control, around = renderer.build_control(node, [])
     assert control.content_padding.left == 5 and control.border.border_radius == 9
     assert control.text_style.italic and around.content.content.label == "Notes"
+
+
+def test_row_scroll():
+    assert build_control(n("Row", scroll=True), []).scroll == ft.ScrollMode.AUTO
+    row, outer = renderer.build_control(n("Row", scroll=True, wrap=True), [])
+    assert row.scroll is None  # a row that scrolls has no width to wrap at
+    apply_prop(row, outer, "Row", "wrap", {"scroll": True, "wrap": False})
+    assert row.scroll == ft.ScrollMode.AUTO and not row.wrap
+
+
+def test_grid():
+    child = ft.Text("a")
+    grid = build_control(n("Grid", columns=3, run_spacing=4), [child])
+    assert isinstance(grid, ft.ResponsiveRow) and grid.controls == [child]
+    assert (grid.columns, grid.spacing, grid.run_spacing) == (3, 10, 4)
+
+
+def in_container(parent, **props):
+    return renderer.build_control(n("Label", **props), [], parent_type=parent)[1]
+
+
+def test_what_a_container_gives_to_a_child():
+    assert in_container("Grid").col == 1 and in_container("Grid", column_span=2).col == 2
+    c = in_container("Stack", left=0, bottom=5)
+    assert (c.left, c.top, c.right, c.bottom) == (0, None, None, 5)
+    assert in_container("Column", left=3).left is None  # Flet shows an error there
+
+
+def test_stack():
+    control, outer = renderer.build_control(n("Stack"), [ft.Text("a")])
+    assert isinstance(control, ft.Stack) and (outer.width, outer.height) == (300, 200)
+
+
+def tab_view(labels, fill_height=False, **props):
+    pages = [box(n("Tab", label=label)) for label in labels]
+    return *renderer.build_control(n("TabView", **props), pages, fill_height), pages
+
+
+def test_tab_view():
+    tabs, outer, pages = tab_view(["One", "Two"], selected_index=1)
+    bar = tabs.content.controls[0]
+    assert [t.label for t in bar.tabs] == ["One", "Two"] and tabs.length == 2
+    assert tabs.selected_index == 1 and [p.visible for p in pages] == [False, True]
+    assert tabs.content.controls[1:] == pages
+    assert isinstance(pages[0].content, ft.Column) and pages[0].padding == ft.Padding.all(10)
+    apply_prop(pages[0].content, pages[0], "Tab", "label", {"label": "First"})
+    assert bar.tabs[0].label == "First"
+
+
+def test_tab_view_selection_out_of_range():
+    tabs, _, pages = tab_view(["One", "Two"], selected_index=9)
+    assert tabs.selected_index == 1 and pages[1].visible
+    tabs, _, _ = tab_view([])
+    assert (tabs.length, len(tabs.content.controls[0].tabs)) == (1, 1)  # Flutter needs one
+
+
+def test_tab_view_height():
+    tabs, outer, pages = tab_view(["One"])
+    assert tabs.content.tight and not pages[0].expand
+    apply_prop(tabs, outer, "TabView", "height", {"height": 90})
+    assert not tabs.content.tight and pages[0].expand and outer.height == 90
+    for given in ({"fill_height": True}, {"height": 90}):
+        tabs, _, pages = tab_view(["One"], **given)
+        assert not tabs.content.tight and pages[0].expand

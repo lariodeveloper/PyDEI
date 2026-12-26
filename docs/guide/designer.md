@@ -8,6 +8,7 @@ The **PyDEI Designer** window is where you draw a form. To open a form, click it
 
 - **Add:** drag a component from **Components** to the form, or double-click it to add it next to the selected component. To find one quickly, type in the search field; ++esc++ clears it.
 - **Move:** drag a component that is already on the form to another place, even into another container.
+- **Where it goes:** while you drag, a blue line shows the place. Over a component, the half under the mouse decides between before and after it. To put something beside a container, point at its border. A blue frame means *into this container*.
 - **Select:** click it on the form or in the **Component Tree**.
 - **Delete:** select it and press ++delete++.
 - **Copy and paste:** ++ctrl+c++ copies, ++ctrl+x++ cuts, ++ctrl+v++ pastes and ++ctrl+d++ duplicates, with everything inside a container. The right-click menu has the same commands.
@@ -54,13 +55,16 @@ To add a component, select the container, press ++shift+f6++, type part of the n
 
 ## Layout
 
-Forms have no coordinates. You place components inside containers, and the containers arrange them, so the form adapts to the size of the window.
+You place components inside containers, and the containers arrange them, so the form adapts to the size of the window. The form in the designer has the same sizes as in the app. Only an empty container is different: it shows *drop here*.
 
 - A **Column** puts its components one below the other.
 - A **Row** puts them side by side.
+- A **Grid** lines them up in columns of the same width and continues on the next line.
+- A **Stack** puts them one over the other, each where you drop it.
+- A **TabView** shows one page at a time, and you choose it by its tab.
 - Containers go inside other containers. A Row inside a Column is the usual way to line up buttons under a field.
 
-Turn on `expand` to make a component fill the free space of its container. It needs a container with a limited size: inside a Column with `scroll`, or a Row with `wrap`, leave it off. A Column inside another Column also needs its own `expand` on before its components can use it.
+Turn on `expand` to make a component fill the free space of its container. It needs a container with a limited size: inside a Column with `scroll`, or a Row with `wrap` or `scroll`, leave it off. A Column inside another Column also needs its own `expand` on before its components can use it.
 
 ## Object Inspector
 
@@ -114,7 +118,7 @@ Every component except the Form has the ones marked *all*.
 | `bgcolor` | auto | all | Background color |
 | `border_radius` | `0`, auto in `Button`, `TextField`, `TextArea` and `Select` | all | How round the corners are |
 | `visible` | on | all | Off hides the component, and the others take its place. The designer shows it faded |
-| `disabled` | off | `Column`, `Row`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | It cannot be used. In a Column or a Row, neither can what is inside |
+| `disabled` | off | `Column`, `Row`, `Grid`, `Stack`, `TabView`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | It cannot be used. In a container, neither can what is inside |
 | `color` | auto | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | Color of the text |
 | `font_family` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | Name of a font installed in Windows, such as `Consolas` |
 | `bold` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | Bold text |
@@ -158,6 +162,71 @@ Event: `on_load`.
 | `alignment` | `start` | Horizontal position: `start`, `center`, `end`, `space_between`, `space_around` or `space_evenly` |
 | `vertical_alignment` | `center` | Vertical position: `start`, `center`, `end` or `stretch` |
 | `wrap` | off | Continue on the next line when the content does not fit |
+| `scroll` | off | Show a scroll bar when the content does not fit. With `wrap` on, it has no effect |
+
+### Grid
+
+Columns of the same width. They follow the width of the Grid, and each line is as tall as its tallest component.
+
+| Property | Default | What it does |
+|---|---|---|
+| `columns` | `2` | How many columns |
+| `spacing` | `10` | Space between the columns |
+| `run_spacing` | `10` | Space between the lines |
+
+Each component in a Grid also has `column_span` (`1`): how many columns it takes.
+
+A Grid needs a limited width. Inside a Row, turn on its `expand` or set its `width`.
+
+### Stack
+
+Components one over the other: the last one in the tree is on top. Drop a component where you want it, and drag it to move it.
+
+| Property | Default | What it does |
+|---|---|---|
+| `width` | `300` | Fixed width |
+| `height` | `200` | Fixed height. What passes the edge is cut |
+
+Each component in a Stack also has `left`, `top`, `right` and `bottom` (auto): the distance to each edge. With `right` and `bottom` it follows that corner when the Stack grows. With `left` and `right` together, it takes the width between them.
+
+Use a Stack for things that overlap, such as a badge over an image. For the rest of the form, the other containers adapt better to the size of the window.
+
+### TabView
+
+A new one has two tabs. In the designer:
+
+- **Show a tab:** click it. This does not change the form.
+- **Add:** right-click the TabView or a tab and choose **Add tab**.
+- **Rename:** change its `label`.
+- **Reorder:** select the tab and press ++alt+up++ or ++alt+down++.
+- **Delete:** select the tab and press ++delete++. A TabView always keeps one.
+
+| Property | Default | What it does |
+|---|---|---|
+| `selected_index` | `0` | The tab the app opens with. The first is 0. In your code it is the tab on screen |
+
+The page is as tall as its content. With a `height`, or with `expand` in a Column, it takes that height.
+
+```python
+self.tabview1.selected_index = 1
+```
+
+Event: `on_change` (the user chose another tab; a change made by your code does not call it).
+
+### Tab
+
+One page of a TabView. It arranges its components as a Column does. It has only these properties.
+
+| Property | Default | What it does |
+|---|---|---|
+| `label` | `Tab` | Text of the tab |
+| `spacing` | `10` | Space between the components |
+| `alignment` | `start` | Vertical position: `start`, `center`, `end`, `space_between`, `space_around` or `space_evenly` |
+| `horizontal_alignment` | `start` | Horizontal position: `start`, `center`, `end` or `stretch` |
+| `padding` | `10` | Space between the edge of the page and its content |
+| `bgcolor` | auto | Background color |
+| `disabled` | off | What is in the page cannot be used |
+| `scroll` | off | Show a scroll bar when the content does not fit |
 
 ### Label
 

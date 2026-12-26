@@ -86,6 +86,8 @@ TEXT: dict[str, str] = {
     "cannot_open_form": "Cannot open {name}",
     "form_warnings": "Opened with warnings: {warnings}",
     "drop_here": "drop here",
+    "add_tab": "Add tab",
+    "grid_needs_width": "{name}: set its width, or turn on expand",
     "preparing_env": "Preparing Python environment…",
     "env_error_title": "Python environment",
     "uv_not_found": (

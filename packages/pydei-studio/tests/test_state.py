@@ -557,3 +557,70 @@ def test_add_next_to_the_selection(state, nodes):
     state.select(None)
     state.add("Row")
     assert [c.name for c in state.doc.form.children] == ["column1", "row2"]
+
+
+# Tabs (spec 2026-12-26-layout-components)
+
+
+@pytest.fixture
+def view(state):
+    state.add("TabView")
+    return ops.find_node(state.doc, state.selected_id)
+
+
+def test_what_is_added_to_a_tab_view_goes_to_the_open_tab(state, view):
+    first, second = view.children
+    state.select(second.id)
+    state.select(view.id)
+    state.add("Label")
+    assert outline(second) == ["tab2", "label1"]
+    state.select(view.id)
+    state.add("Tab")
+    assert [t.name for t in view.children] == ["tab1", "tab2", "tab3"]
+
+
+def test_paste_a_tab(state, view):
+    errors = []
+    state.on_error = errors.append
+    state.select(view.children[0].id)
+    state.copy()
+    state.paste()
+    assert [t.name for t in view.children] == ["tab1", "tab3", "tab2"]
+    state.select(state.doc.form.id)
+    state.paste()
+    assert errors == ["Tab cannot be in a Form"]
+
+
+def test_the_last_tab_cannot_be_deleted(state, view):
+    errors = []
+    state.on_error = errors.append
+    state.select(view.children[0].id)
+    state.delete_selected()
+    last = view.children[0]
+    state.select(last.id)
+    state.delete_selected()
+    state.cut()
+    assert view.children == [last] and state.selected == [last.id]
+    assert errors == ["tabview1 must have a tab"] * 2
+
+
+def test_undo_shows_the_tab_of_what_changed(state, view):
+    first, second = view.children
+    state.select(second.id)
+    state.add("Label")
+    state.select(first.id)
+    assert state.shown_tabs == {view.id: first.id}
+    state.undo()
+    assert state.shown_tabs == {view.id: second.id}
+
+
+def test_move_into_the_open_tab(state, view):
+    state.select(view.children[1].id)
+    state.select(view.id)
+    state.select(state.doc.form.id)
+    state.add("Label")
+    label = state.selected_id
+    state.move("right")
+    assert outline(view.children[1]) == ["tab2", "label1"]
+    state.move("left")
+    assert ops.find_parent(state.doc, label)[0] is state.doc.form

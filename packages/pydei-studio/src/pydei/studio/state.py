@@ -5,7 +5,17 @@ from pathlib import Path
 from time import monotonic
 from typing import NamedTuple
 
-from pydei.core import FormDocument, Issue, Node, dumps, get_spec, load_form, loads, save_form
+from pydei.core import (
+    FormDocument,
+    Issue,
+    Node,
+    can_contain,
+    dumps,
+    get_spec,
+    load_form,
+    loads,
+    save_form,
+)
 from pydei.designer import (
     FileOpError,
     Project,
@@ -38,6 +48,7 @@ class StudioState:
         self._range_start: str | None = None  # where a Shift+click begins
         self.cursor: str | None = None  # the arrows go on from here
         self.collapsed: set[str] = set()  # containers closed in the tree
+        self.shown_tabs: dict[str, str] = {}  # the tab on screen of each TabView
         self._copied: list[Node] = []
         self._copied_from: Path | None = None
         self._copies: set[str] = set()  # what was copied, and what it was pasted as
@@ -49,6 +60,7 @@ class StudioState:
         self._last_number: tuple[object, float] = (None, 0.0)  # which property, and when
         self.typing = False  # a text field has focus: keys edit text, not the form
         self.on_saved: Callable[[Path], None] = lambda path: None  # a form that changed on disk
+        self.on_error: Callable[[str], None] = lambda text: None  # a change that cannot be made
         self.listeners: list[Callable[[], None]] = []
 
     def _notify(self) -> None:
@@ -129,6 +141,14 @@ class StudioState:
             self.dirty = text != self._saved
         self._notify()
         return result
+
+    def attempt(self, op: Callable[..., object], *args: object) -> object:
+        """`apply`, but a change that cannot be made is shown to the user. Returns None then."""
+        try:
+            return self.apply(op, *args)
+        except ops.OperationError as exc:
+            self.on_error(str(exc))
+            return None
 
     def _continues(self, op: Callable[..., object], args: tuple[object, ...]) -> bool:
         """Whether a change of a number goes on with the last step."""
@@ -224,9 +244,11 @@ class StudioState:
         self._notify()
 
     def _reveal(self) -> None:
-        """Open the containers around the selected components."""
-        for node_id in self.selected if self.collapsed else ():
+        """Open the containers and show the tabs around the selected components."""
+        for node_id in self.selected if self.doc else ():
             while parent := ops.find_parent(self.doc, node_id):
+                if parent[0].type == "TabView":
+                    self.shown_tabs[parent[0].id] = node_id
                 node_id = parent[0].id
                 self.collapsed.discard(node_id)
 
@@ -262,8 +284,10 @@ class StudioState:
     def move(self, direction: str) -> None:
         """Move the selection "up", "down", "left" (out of its container) or "right" (into the
         one next to it)."""
-        if self.doc and (place := ops.slot_towards(self.doc, self.selected, direction)):
-            self.apply(ops.move_components, self.selected, *place)
+        if self.doc is None:
+            return
+        if place := ops.slot_towards(self.doc, self.selected, direction, self.shown_tabs):
+            self.attempt(ops.move_components, self.selected, *place)
 
     def _chosen(self) -> list[Node]:
         return ops.top_nodes(self.doc, self.selected) if self.doc else []
@@ -273,7 +297,10 @@ class StudioState:
         if nodes := self._chosen():
             parent, index = ops.find_parent(self.doc, nodes[-1].id)
             after = parent.children[index + 1 : index + 2] or [parent]
-            self.apply(ops.remove_components, self.selected)
+            before = len(parent.children)
+            self.attempt(ops.remove_components, self.selected)
+            if len(parent.children) == before:  # the last tab
+                return
             self.select(None)
             self.cursor = after[0].id  # the arrows go on from there
 
@@ -295,9 +322,9 @@ class StudioState:
         """Paste into the selected container, or after the selected component."""
         if not self.can_paste:
             return
-        place = self._place(self._copies)
-        self._paste(self._copied, place, self._copied_from == self.form_path)
-        self._copies.update(self.selected)
+        place = self._place(self._copied[0].type, self._copies)
+        if self._paste(self._copied, place, self._copied_from == self.form_path):
+            self._copies.update(self.selected)
 
     def duplicate(self) -> None:
         if nodes := self._chosen():
@@ -305,31 +332,48 @@ class StudioState:
 
     def add(self, type_name: str) -> None:
         """Add a component from the palette, where a paste would put it."""
-        if self.doc is not None:
-            self.select(self.apply(ops.add_component, type_name, *self._place()).id)
+        if self.doc is None:
+            return
+        if node := self.attempt(ops.add_component, type_name, *self._place(type_name)):
+            self.select(node.id)
 
-    def _place(self, closed: Collection[str] = ()) -> tuple[str, int]:
+    @property
+    def can_add_tab(self) -> bool:
+        return [n.type for n in self._chosen()] in (["TabView"], ["Tab"])
+
+    def _place(self, type_name: str, closed: Collection[str] = ()) -> tuple[str, int]:
         """The end of the selected container, unless it is one of `closed`, or after the
-        selected component."""
+        selected component. A TabView has only tabs, so the rest goes to the one on screen."""
         chosen = self._chosen()
         target = chosen[-1] if chosen else self.doc.form
+        if target.type == "TabView" and type_name != "Tab" and target.id not in closed:
+            target = ops.open_tab(target, self.shown_tabs) or target
         spec = get_spec(target.type)
-        if spec is not None and spec.is_container and target.id not in closed:
+        takes = spec is not None and spec.is_container and can_contain(target.type, type_name)
+        if takes and target.id not in closed:
             return target.id, len(target.children)
-        return self._after(target)
+        while found := ops.find_parent(self.doc, target.id):
+            target, index = found
+            if can_contain(target.type, type_name):
+                return target.id, index + 1
+        return target.id, len(target.children)  # nowhere: the operation says why
 
     def _after(self, node: Node) -> tuple[str, int]:
         parent, index = ops.find_parent(self.doc, node.id)
         return parent.id, index + 1
 
-    def _paste(self, nodes: list[Node], place: tuple[str, int], keep_events: bool) -> None:
-        copies = self.apply(ops.paste_components, nodes, *place, keep_events)
+    def _paste(self, nodes: list[Node], place: tuple[str, int], keep_events: bool) -> bool:
+        copies = self.attempt(ops.paste_components, nodes, *place, keep_events)
+        if copies is None:
+            return False
         self._range_start = self.cursor = copies[-1].id
         self._select([n.id for n in copies])
+        return True
 
     @property
     def can_wrap(self) -> bool:
-        return self.doc is not None and ops.common_parent(self.doc, self.selected) is not None
+        parent = ops.common_parent(self.doc, self.selected) if self.doc else None
+        return parent is not None and parent.type != "TabView"
 
     def wrap(self, type_name: str) -> None:
         """Put the selected components in a new container."""

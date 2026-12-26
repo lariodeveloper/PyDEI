@@ -264,3 +264,12 @@ def test_tab_view_height():
     for given in ({"fill_height": True}, {"height": 90}):
         tabs, _, pages = tab_view(["One"], **given)
         assert not tabs.content.tight and pages[0].expand
+
+
+def test_the_menu_of_a_select_is_not_a_focus_change():
+    select = build_control(Node(id="1", type="Select", name="s"), [])
+    assert select.on_focus(None)
+    select.on_click(None)
+    assert not select.on_blur(None)  # the menu opened
+    assert not select.on_focus(None)  # and closed
+    assert select.on_blur(None)

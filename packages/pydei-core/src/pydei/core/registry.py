@@ -156,7 +156,7 @@ _SPECS = (
             PropSpec("resizable", bool, True, category="Behavior"),
             PropSpec("maximized", bool, False, category="Behavior"),
         ),
-        ("on_load",),
+        ("on_load", "on_close"),
     ),
     ComponentSpec(
         "Dialog",
@@ -306,7 +306,7 @@ _SPECS = (
             _DISABLED,
             _AUTOFOCUS,
         ),
-        ("on_change", "on_submit"),
+        ("on_change", "on_submit", "on_focus", "on_blur"),
     ),
     ComponentSpec(
         "TextArea",
@@ -326,7 +326,7 @@ _SPECS = (
             _DISABLED,
             _AUTOFOCUS,
         ),
-        ("on_change",),
+        ("on_change", "on_focus", "on_blur"),
     ),
     ComponentSpec(
         "CheckBox",
@@ -341,7 +341,7 @@ _SPECS = (
             _DISABLED,
             _AUTOFOCUS,
         ),
-        ("on_change",),
+        ("on_change", "on_focus", "on_blur"),
     ),
     ComponentSpec(
         "Select",
@@ -358,7 +358,7 @@ _SPECS = (
             _DISABLED,
             _AUTOFOCUS,
         ),
-        ("on_change",),
+        ("on_change", "on_focus", "on_blur"),
     ),
     ComponentSpec(
         "Image",

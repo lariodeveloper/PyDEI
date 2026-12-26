@@ -33,6 +33,7 @@ _JOIN_SECONDS = 1.0  # quick changes of a number (the - and + buttons) are one s
 class _Step(NamedTuple):
     text: str  # the form, as in the file
     selected: list[str]
+    names: dict[str, str] = {}  # old and new, when the change renamed something in the code
 
 
 def _methods(doc: FormDocument) -> set[str]:
@@ -165,6 +166,23 @@ class StudioState:
     def can_redo(self) -> bool:
         return bool(self._redo)
 
+    def methods(self) -> set[str]:
+        """The methods the events of the form use."""
+        return _methods(self.doc)
+
+    def note_rename(self, names: dict[str, str]) -> None:
+        """The last change was this rename: undoing it takes the code back too."""
+        self._undo[-1] = self._undo[-1]._replace(names=names)
+
+    @property
+    def undo_names(self) -> dict[str, str]:
+        """What undo renames, from the name of now."""
+        return {new: old for old, new in self._undo[-1].names.items()} if self._undo else {}
+
+    @property
+    def redo_names(self) -> dict[str, str]:
+        return self._redo[-1].names if self._redo else {}
+
     def undo(self) -> list[str]:
         """Undo the last change. Returns the methods that stay in the code without an event."""
         if not self._undo:
@@ -178,8 +196,8 @@ class StudioState:
             self._go(self._redo, self._undo)
 
     def _go(self, source: list[_Step], other: list[_Step]) -> None:
-        other.append(_Step(dumps(self.doc), self.selected))
         step = source.pop()
+        other.append(_Step(dumps(self.doc), self.selected, step.names))
         self.doc, self.selected = loads(step.text), step.selected
         self._range_start = self.cursor = self.selected_id
         self.dirty = step.text != self._saved

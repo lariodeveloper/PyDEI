@@ -18,6 +18,8 @@ if __name__ == "__main__":
     save_notes()  # runs when the window closes
 ```
 
+To ask something before the window closes, use the form's [`on_close`](events.md#ask-before-the-window-closes).
+
 An app that doesn't close in 5 seconds is ended without finishing. Stop it a second time to end it right away. An app paused in the debugger is always ended right away.
 
 ## Debug the app

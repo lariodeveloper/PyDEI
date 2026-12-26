@@ -40,7 +40,9 @@ async def ask(
     return await future
 
 
-async def choose(page: ft.Page, title: str, message: str, options: list[str]) -> int | None:
+async def choose(
+    page: ft.Page, title: str, message: str | ft.Control, options: list[str]
+) -> int | None:
     """One button per option, in order; returns the index chosen (None if dismissed)."""
     future: asyncio.Future[int | None] = asyncio.get_running_loop().create_future()
 
@@ -56,7 +58,7 @@ async def choose(page: ft.Page, title: str, message: str, options: list[str]) ->
         ft.AlertDialog(
             modal=True,
             title=ft.Text(title),
-            content=ft.Text(message),
+            content=ft.Text(message) if isinstance(message, str) else message,
             actions=[ft.TextButton(text, on_click=answer(i)) for i, text in enumerate(options)],
         )
     )

@@ -9,7 +9,18 @@ An event calls a method of your form when something happens, such as a click.
 
 The Studio adds the method to your file and shows it in the editor. When the method already exists, the button says **Open** and takes you to it.
 
-The Studio only *adds* methods to your file. It never changes or removes code you wrote.
+The Studio only *adds* methods to your file and, when you confirm it, replaces names. It never changes or removes anything else.
+
+## Change the method of an event
+
+In the **Events** tab, click the name of the method to open a menu:
+
+- **A method from the list** calls that method from now on. The list has the methods of your form that can receive an event, so several components can share one.
+- **New method…** creates another one.
+- **Rename…** changes the name in your code and in every event of the form that uses it. You see the lines before anything changes.
+- **Unbind** makes the event call nothing. The method stays in your code: delete it there if you don't need it.
+
+A red name with a warning sign means that your code has no method with this name. Click **Create** to add it, or choose another one.
 
 ## Sync or async
 
@@ -44,6 +55,20 @@ def on_save_button_click(self, event):
         self.save_button.disabled = False
 ```
 
+## Ask before the window closes
+
+The form's `on_close` runs when the user closes the window. Return `False` to keep it open; anything else lets it close:
+
+```python
+def on_main_window_close(self, event):
+    if self.changed and not AskToLeave().show():
+        return False
+```
+
+`AskToLeave` is a [dialog](designer.md#dialogs) of yours. If the method fails, the window stays open and shows the error, so nothing is lost. If it fails again the next time, the window closes.
+
+When you stop the app from the Studio, it has 5 seconds to close, even if `on_close` returns `False`.
+
 ## Use the components
 
 Each component is an attribute of the form, with the name you gave it:
@@ -58,7 +83,7 @@ A wrong type or an invalid option raises an error that says what was expected.
 The `event` argument has three fields:
 
 - `event.name`: the event, such as `"on_click"`.
-- `event.sender`: the component. Use it when several buttons share one method. It is `None` in the form's `on_load`.
+- `event.sender`: the component. Use it when several buttons share one method. It is `None` in the form's `on_load` and `on_close`.
 - `event.data`: extra data of the event, when there is any.
 
 ## Errors

@@ -13,6 +13,7 @@ from pydei.designer.ops import (
     prop_text,
     remove_components,
     rename_component,
+    rename_method,
     resize,
     set_event,
     set_prop,
@@ -235,6 +236,17 @@ def test_rename_validates(make_doc):
     for bad in ["b", "class", "page"]:
         with pytest.raises(OperationError):
             rename_component(doc, col.children[0].id, bad)
+
+
+def test_rename_a_method_in_every_event(make_doc):
+    doc = make_doc(["a", "b"])
+    a, b = doc.form.children[0].children
+    a.events, b.events = {"on_click": "save"}, {"on_click": "save", "on_change": "other"}
+    rename_component(doc, a.id, "c", {"save": "keep"})
+    assert (a.name, a.events) == ("c", {"on_click": "keep"})
+    assert b.events == {"on_click": "keep", "on_change": "other"}
+    with pytest.raises(OperationError):
+        rename_method(doc, "keep", "not valid")
 
 
 def test_form_cannot_be_renamed(make_doc):

@@ -19,7 +19,7 @@ from pydei.core import (
     node_props,
     spacing_sides,
 )
-from pydei.designer import OperationError, default_handler_name, ops
+from pydei.designer import FormMethods, OperationError, default_handler_name, ops
 
 from .palette import SearchBox, component_icon, section_header
 from .pickers import color_square, pick_color, pick_columns, pick_font, pick_image, pick_options
@@ -96,6 +96,12 @@ class Inspector:
         self.state = state
         self.on_event_method = on_event_method
         self.on_renamed: Callable[[], None] = lambda: None  # Enter in the name
+        self.on_rename: Callable[[str, str], None] = lambda node_id, name: self.state.apply(
+            ops.rename_component, node_id, name
+        )
+        self.on_rename_method: Callable[[str], None] = lambda name: None
+        self.on_unbind: Callable[[str, str], None] = lambda node_id, event: None
+        self.methods: FormMethods | None = None  # in the code; None: not known
         self.on_file_added: Callable[[], None] = lambda: None  # an image, maybe
         self.editors: dict[str, ft.Control] = {}  # by property; "name" is the component's name
         self.titles: dict[str, ft.Text] = {}
@@ -103,6 +109,7 @@ class Inspector:
         self.steps: dict[str, tuple[ft.IconButton, ft.IconButton]] = {}  # - and + of the numbers
         self.pickers: dict[str, ft.IconButton] = {}  # opens a dialog, or the four sides
         self.event_buttons: dict[str, ft.Button] = {}
+        self.event_menus: dict[str, ft.PopupMenuButton] = {}
         self._box = SearchBox(state, TEXT["search_properties"], self._search)
         self.search = self._box.field
         self._unapplied: Callable[[], bool] | None = None  # asks the field with the focus
@@ -280,9 +287,7 @@ class Inspector:
         def current() -> str:
             return self._nodes([node_id])[0].name
 
-        field = self._text(
-            (node_id,), current, lambda v: self.state.apply(ops.rename_component, node_id, v)
-        )
+        field = self._text((node_id,), current, lambda v: self.on_rename(node_id, v))
         field.disabled = node is self.state.doc.form  # the form is named after its file
         self.editors["name"] = field
         commit = field.on_submit
@@ -570,26 +575,63 @@ class Inspector:
         self._events.controls = [self._event(node, name) for name in (spec.events if spec else ())]
 
     def _event(self, node: Node, event: str) -> ft.Control:
+        method = node.events.get(event)
+        known = self.methods
+        missing = bool(method and known and known.complete and method not in known.names)
+
         async def create(e: ft.Event) -> None:
+            suggested = method or default_handler_name(node.name, event)
             self.state.typing = True
             try:
-                answer = await ask_event_method(e.page, default_handler_name(node.name, event))
+                answer = await ask_event_method(e.page, suggested)
             finally:
                 self.state.typing = False
             if answer and answer[0]:
                 await self.on_event_method(node.id, event, answer[0], answer[1])
 
         async def open_method(e: ft.Event) -> None:
-            await self.on_event_method(node.id, event, node.events[event], False)
+            await self.on_event_method(node.id, event, method, False)
 
-        method = node.events.get(event)
+        opens = method and not missing
         button = self.event_buttons[event] = ft.Button(
-            TEXT["open"] if method else TEXT["create"],
+            TEXT["open"] if opens else TEXT["create"],
             height=28,
-            on_click=open_method if method else create,
+            on_click=open_method if opens else create,
         )
         texts = [
             ft.Text(event, size=13, weight=ft.FontWeight.BOLD if method else None),
-            ft.Text(method or "—", size=12, selectable=True, color=ft.Colors.ON_SURFACE_VARIANT),
+            self._method_menu(node, event, missing, create),
         ]
         return ft.Row([ft.Column(texts, spacing=0, expand=True), button])
+
+    def _method_menu(self, node: Node, event: str, missing: bool, create) -> ft.Control:
+        """The name of the event's method, which opens a menu."""
+        method = node.events.get(event)
+
+        def item(text: str, action, **kwargs) -> ft.PopupMenuItem:
+            return ft.PopupMenuItem(text, height=32, on_click=action, **kwargs)
+
+        def bind(name: str) -> ft.PopupMenuItem:
+            action = lambda e: self.state.bind_event(node.id, event, name)  # noqa: E731
+            return item(name, action, icon=ft.Icons.CHECK if name == method else None)
+
+        handlers = [bind(name) for name in (self.methods.handlers if self.methods else ())]
+        color = ft.Colors.ERROR if missing else ft.Colors.ON_SURFACE_VARIANT
+        name = ft.Text(method or "—", size=12, color=color, no_wrap=True, expand=True)
+        warning = [ft.Icon(ft.Icons.WARNING_AMBER, size=14, color=color)] if missing else []
+        menu = self.event_menus[event] = ft.PopupMenuButton(
+            content=ft.Row([*warning, name, ft.Icon(ft.Icons.ARROW_DROP_DOWN, size=16)], spacing=4),
+            tooltip=TEXT["method_missing"] if missing else TEXT["choose_method"],
+            items=[
+                *handlers,
+                *([ft.PopupMenuItem()] if handlers else []),
+                item(TEXT["new_method"], create),
+                item(
+                    TEXT["rename_method"],
+                    lambda e: self.on_rename_method(method),
+                    disabled=not method,
+                ),
+                item(TEXT["unbind"], lambda e: self.on_unbind(node.id, event), disabled=not method),
+            ],
+        )
+        return menu

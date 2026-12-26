@@ -105,6 +105,11 @@ class CodeEditor(ft.LayoutControl):
         edit: it can be undone and leaves the document changed."""
         await self._post({"type": "insert", "uri": uri, "line": line, "text": text})
 
+    async def edit_text(self, uri: str, edits: list[dict]) -> None:
+        """Replace ranges of the document, all in one undo step. Each edit has the 1-based `line`
+        and `column` (in UTF-16 units), the `length` to replace and the new `text`."""
+        await self._post({"type": "edits", "uri": uri, "edits": edits})
+
     async def set_markers(self, uri: str, markers: list[dict]) -> None:
         """Show LSP diagnostics (0-based ranges) as the document's markers; [] removes them."""
         await self._post({"type": "markers", "uri": uri, "markers": markers})

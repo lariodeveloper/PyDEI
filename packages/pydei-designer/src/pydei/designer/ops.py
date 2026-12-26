@@ -321,7 +321,8 @@ def resize(doc: FormDocument, node_id: str, size: dict[str, int]) -> None:
         set_prop(doc, node_id, name, value)
 
 
-def rename_component(doc: FormDocument, node_id: str, new_name: str) -> None:
+def check_component_name(doc: FormDocument, node_id: str, new_name: str) -> None:
+    """OperationError if the component cannot have this name."""
     node = _node(doc, node_id)
     if node is doc.form:
         raise OperationError("The form is named after its file and cannot be renamed here")
@@ -329,7 +330,23 @@ def rename_component(doc: FormDocument, node_id: str, new_name: str) -> None:
         raise OperationError(f"Invalid name {new_name!r}")
     if any(n.name == new_name and n is not node for n in doc.iter_nodes()):
         raise OperationError(f"Name {new_name!r} is already used")
-    node.name = new_name
+
+
+def rename_component(
+    doc: FormDocument, node_id: str, new_name: str, methods: Mapping[str, str] | None = None
+) -> None:
+    """`methods`: the ones renamed with it, in all the events that use them."""
+    check_component_name(doc, node_id, new_name)
+    _node(doc, node_id).name = new_name
+    for old, new in (methods or {}).items():
+        rename_method(doc, old, new)
+
+
+def rename_method(doc: FormDocument, old: str, new: str) -> None:
+    if not is_valid_method_name(new):
+        raise OperationError(f"Invalid method name {new!r}")
+    for node in doc.iter_nodes():
+        node.events = {e: new if m == old else m for e, m in node.events.items()}
 
 
 def set_event(doc: FormDocument, node_id: str, event: str, method_name: str) -> None:

@@ -202,3 +202,9 @@ def test_on_definition_and_on_goto_are_declared():
     editor = CodeEditor(on_definition=handler, on_goto=handler)
     assert editor.on_definition is handler and editor.on_goto is handler
     assert "on_definition" in CodeEditor.__doc__ and "on_goto" in CodeEditor.__doc__
+
+
+def test_edit_text_posts(monkeypatch):
+    edits = [{"line": 1, "column": 2, "length": 3, "text": "x"}]
+    sent = _posted(monkeypatch, lambda ed: ed.edit_text("file:///a.py", edits))
+    assert sent == {"type": "edits", "uri": "file:///a.py", "edits": edits}

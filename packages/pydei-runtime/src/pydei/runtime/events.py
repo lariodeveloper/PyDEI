@@ -21,15 +21,18 @@ class Event:
     data: object | None
 
 
+async def invoke(method: Callable, event: Event) -> object:
+    if inspect.iscoroutinefunction(method):
+        return await method(event)
+    return await asyncio.to_thread(method, event)
+
+
 async def dispatch(
     method: Callable, event: Event, on_error: Callable[[str, BaseException], None]
 ) -> bool:
     """`async def` runs on the Flet loop; plain `def` runs in a worker thread. False: it failed."""
     try:
-        if inspect.iscoroutinefunction(method):
-            await method(event)
-        else:
-            await asyncio.to_thread(method, event)
+        await invoke(method, event)
     except Exception as exc:
         on_error(method.__name__, exc)
         return False

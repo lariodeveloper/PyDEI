@@ -1,7 +1,15 @@
 import asyncio
 from types import SimpleNamespace
 
-from pydei.runtime.app import bring_to_front, report_display_errors, set_up_window
+import flet as ft
+import pytest
+
+from pydei.runtime.app import (
+    ask_before_closing,
+    bring_to_front,
+    report_display_errors,
+    set_up_window,
+)
 
 
 class FakeWindow:
@@ -53,3 +61,79 @@ def test_window_properties():
     assert window.resizable is True and window.maximized is None  # False would restore it
     set_up_window(page, {"maximized": True, "resizable": False})
     assert window.maximized is True and window.resizable is False
+
+
+class ClosingPage:
+    """A window whose X can be clicked."""
+
+    def __init__(self, method) -> None:
+        self.window = SimpleNamespace(destroy=self.destroy)
+        self.destroyed, self.dialogs = 0, []
+        self.show_dialog = self.dialogs.append
+        ask_before_closing(self, method)
+
+    async def destroy(self) -> None:
+        self.destroyed += 1
+
+    async def click(self, kind=ft.WindowEventType.CLOSE) -> None:
+        await self.window.on_event(SimpleNamespace(type=kind))
+
+
+@pytest.mark.parametrize("is_async", [True, False])
+def test_on_close_keeps_the_window_only_with_false(is_async):
+    answers = [False, None]
+
+    def method(event):
+        assert event.name == "on_close"
+        return answers.pop(0)
+
+    async def async_method(event):
+        return method(event)
+
+    async def main():
+        page = ClosingPage(async_method if is_async else method)
+        assert page.window.prevent_close
+        await page.click(ft.WindowEventType.FOCUS)
+        await page.click()
+        assert (page.destroyed, len(answers)) == (0, 1)
+        await page.click()
+        assert (page.destroyed, answers) == (1, [])
+
+    asyncio.run(main())
+
+
+def test_an_error_in_on_close_keeps_the_window_once(capsys):
+    def method(event):
+        raise ValueError("no disk")
+
+    async def main():
+        page = ClosingPage(method)
+        await page.click()
+        assert (page.destroyed, len(page.dialogs)) == (0, 1)
+        await page.click()
+        assert page.destroyed == 1
+
+    asyncio.run(main())
+    assert "no disk" in capsys.readouterr().err
+
+
+def test_on_close_is_not_asked_twice_at_once():
+    calls = []
+
+    async def main():
+        answer = asyncio.Event()
+
+        async def method(event):
+            calls.append(event)
+            await answer.wait()
+
+        page = ClosingPage(method)
+        first = asyncio.create_task(page.click())
+        await asyncio.sleep(0)
+        await page.click()
+        assert (len(calls), page.destroyed) == (1, 0)
+        answer.set()
+        await first
+        assert page.destroyed == 1
+
+    asyncio.run(main())

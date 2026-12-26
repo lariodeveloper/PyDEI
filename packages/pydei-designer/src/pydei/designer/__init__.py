@@ -27,6 +27,7 @@ from .files import (
     list_tree,
     rename,
 )
+from .images import IMAGE_TYPES, add_image, assets_dir, image_path, list_images
 from .names import (
     default_handler_name,
     is_valid_form_name,
@@ -65,6 +66,11 @@ from .textfile import (
 )
 
 __all__ = [
+    "IMAGE_TYPES",
+    "add_image",
+    "assets_dir",
+    "image_path",
+    "list_images",
     "RunConfig",
     "check_run_configs",
     "load_run_configs",

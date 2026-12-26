@@ -78,9 +78,13 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Seletor de cor completo | O diálogo tem as cores do tema e uma paleta de 72 cores fixas; outra cor precisa ser digitada. Faltam matiz e saturação. | Quando incomodar |
 | Aba Favorites no Inspector | As propriedades mais usadas numa aba, como no Lazarus. A busca de propriedades entrou no lugar. | Se a busca não bastar |
 | Fontes no pacote do app | `font_family` só usa fontes instaladas; não há como levar uma fonte junto com o app. | 0.5 (empacotamento) |
-| Componentes novos na biblioteca | Grid, Stack, CheckBox, ComboBox (`Select`), TabView e ScrollArea já estão no escopo da 1.0. Radio, Switch, Slider, Panel e DataGrid aparecem na proposta e estão fora dele: decidir. | 0.4 |
+| Componentes novos na biblioteca | Faltam Grid, Stack, TabView e ScrollView (0.4). Radio, Switch, Slider, Panel e DataGrid ficam fora da 1.0 (decidido em 2026-12-26). | Depois da 1.0 |
 | Canvas: aparência | Grid pontilhado (só como referência visual), moldura de janela em volta do form, limites de Rows e Columns, indicador de inserção mais claro e etiqueta com o nome do componente selecionado. | 0.4 |
-| Canvas: foco dos componentes novos | O canvas não pode receber foco, senão o Tab do inspetor cai num controle que será refeito. O Flet não tem como excluir uma área do foco, então `_take_no_focus` trata TextField e Button um a um. Cada componente novo que aceite foco precisa entrar ali. | 0.4, com os componentes novos |
+| Canvas: foco dos componentes novos | O canvas não pode receber foco, senão o Tab do inspetor cai num controle que será refeito. O Flet não tem como excluir uma área do foco, então `_take_no_focus` trata cada tipo de controle à parte. Cada componente novo que aceite foco precisa entrar ali. | 0.4, com os componentes novos |
+| Select: valor separado do texto | As opções são só texto, então dois registros com o mesmo nome não se distinguem. Um formato com valor e texto pode entrar sem quebrar os projetos. | Quando fizer falta |
+| CheckBox: rótulo longo | O Flet não quebra a linha do rótulo, e ele passa da borda. O guia ensina a pôr um Label ao lado. | Quando fizer falta |
+| CheckBox: rótulo desabilitado | Com `disabled`, a caixa fica cinza, mas o rótulo mantém a cor. | Quando fizer falta |
+| Image: arquivo trocado no disco | Uma imagem substituída por outra com o mesmo nome só aparece no designer depois de reabrir o Studio, porque o Flutter guarda a anterior. | Quando incomodar |
 | Grupo de foco emprestado | O Flet não tem grupo de foco, e o Tab misturaria os painéis do designer. Um `RadioGroup` sem opções faz esse papel. Na próxima mudança do cliente, um controle próprio com `FocusTraversalGroup` e `ExcludeFocus` substitui isso e o `_take_no_focus`. | Próxima mudança do cliente |
 | Canvas: navegação | Zoom de 25% a 400% e pan. | 0.4 |
 | Canvas: tema do app em desenho | O canvas não segue o tema da IDE, mas segue o do Windows. Falta escolher claro ou escuro para o app. | 0.4 |

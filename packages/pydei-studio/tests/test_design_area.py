@@ -179,3 +179,48 @@ def test_saving_a_changed_form_tells_who_runs_it(state):
     ops.add_component(state.doc, "Label", state.doc.form.children[0].id, 0)
     state.save()
     assert saved == [state.form_path]
+
+
+def draw(state, kind, control, **props):
+    """The control of a component in the canvas, as the only one in the first column."""
+    column = state.doc.form.children[0]
+    column.children.clear()
+    node = ops.add_component(state.doc, kind, column.id, 0)
+    node.props.update(props)
+    area = build_design_area(state, None)
+    return drawn(area, control)
+
+
+def test_check_box_in_the_canvas(state):
+    disabled = ft.ControlState.DISABLED
+    check = draw(state, "CheckBox", ft.Checkbox, value=True, autofocus=True)
+    assert check.disabled and not check.autofocus  # no focus, but it looks enabled
+    assert check.fill_color == {disabled: ft.Colors.PRIMARY}
+    check = draw(state, "CheckBox", ft.Checkbox)
+    assert check.border_side[disabled].color == ft.Colors.ON_SURFACE_VARIANT
+    assert draw(state, "CheckBox", ft.Checkbox, disabled=True).fill_color is None
+
+
+def test_select_in_the_canvas(state):
+    props = {"options": ["SP", "RJ"], "hint": "State", "color": "error", "size": 20}
+    select = draw(state, "Select", ft.DropdownM2, **props)
+    assert select.options == [] and select.hint_text == "State"
+    field = draw(state, "Select", ft.TextField, value="RJ", **props)
+    assert (field.value, field.color, field.text_size) == ("RJ", ft.Colors.ERROR, 20)
+    assert not field.can_request_focus
+
+
+def test_text_area_in_the_canvas(state):
+    assert not draw(state, "TextArea", ft.TextField).fit_parent_size
+    assert draw(state, "TextArea", ft.TextField, expand=True).fit_parent_size
+    state.doc.form.children[0].props["scroll"] = True  # no height to share
+    assert not draw(state, "TextArea", ft.TextField, expand=True).fit_parent_size
+
+
+def test_image_in_the_canvas(state):
+    logo = state.project.root / "src/assets/logo.png"
+    logo.touch()
+    assert draw(state, "Image", ft.Image, src="logo.png").src == str(logo)
+    for src in ("", "gone.png", "https://example.com/a.png", str(logo)):
+        assert draw(state, "Image", ft.Image, src=src) is None
+        assert draw(state, "Image", ft.Icon, src=src).icon == ft.Icons.IMAGE_OUTLINED

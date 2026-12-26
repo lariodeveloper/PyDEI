@@ -1,17 +1,18 @@
 """PyDEI components: typed wrappers over Flet controls used by the user's code."""
 
+from collections.abc import Sequence
 from typing import NoReturn
 
 import flet as ft
 
-from pydei.core import ComponentSpec, Node, check_value, get_spec
+from pydei.core import ComponentSpec, Node, check_props, check_value, get_spec
 
 from .renderer import apply_prop
 from .updates import request_update
 
 _OWN = frozenset({"name", "type", "control"})
 # Properties the user changes on screen: read back from the Flet control.
-_EDITED_BY_USER = frozenset({("TextField", "value")})
+_EDITED_BY_USER = ("TextField", "TextArea", "CheckBox", "Select")  # its value
 
 
 class _Sides(dict):
@@ -24,7 +25,9 @@ class _Sides(dict):
 
 
 def _frozen(value: object) -> object:
-    return _Sides(value) if isinstance(value, dict) else value
+    if isinstance(value, dict):
+        return _Sides(value)
+    return tuple(value) if isinstance(value, list) else value
 
 
 class Component:
@@ -50,8 +53,9 @@ class Component:
 
     def __getattr__(self, name: str) -> object:
         values = object.__getattribute__(self, "_values")
-        if (self.type, name) in _EDITED_BY_USER:
-            return getattr(self.control, name) or ""
+        if name == "value" and self.type in _EDITED_BY_USER:
+            value = self.control.value
+            return self._spec.prop("value").default if value is None else value
         if name in values:
             return values[name]
         raise AttributeError(f"{type(self).__name__} has no attribute {name!r}")
@@ -81,6 +85,8 @@ class Component:
         if message := check_value(prop, value):
             wrong_type = message.startswith("expected")
             raise (TypeError if wrong_type else ValueError)(f"{self.name}.{name}: {message}")
+        if name == "value" and (message := check_props(self.type, self._values | {name: value})):
+            raise ValueError(f"{self.name}.{name}: {message}")
         self._values[name] = _frozen(value)
         apply_prop(self.control, self._box, self.type, name, self._values)
         request_update(self._box)
@@ -154,6 +160,41 @@ class TextField(_WithText):
     autofocus: bool
 
 
+class TextArea(_WithText):
+    value: str
+    label: str
+    hint: str
+    text_align: str
+    lines: int
+    read_only: bool
+    max_length: int | None
+    disabled: bool
+    autofocus: bool
+
+
+class CheckBox(_WithText):
+    value: bool
+    label: str
+    disabled: bool
+    autofocus: bool
+
+
+class Select(_WithText):
+    options: Sequence[str]
+    value: str | None
+    label: str
+    hint: str
+    disabled: bool
+    autofocus: bool
+
+
+class Image(_Visual):
+    src: str
+    fit: str
+    semantics_label: str
+
+
 COMPONENT_CLASSES: dict[str, type[Component]] = {
-    c.__name__: c for c in (Column, Row, Label, Button, TextField)
+    c.__name__: c
+    for c in (Column, Row, Label, Button, TextField, TextArea, CheckBox, Select, Image)
 }

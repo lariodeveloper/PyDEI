@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 MAIN_AXIS = ("start", "center", "end", "space_between", "space_around", "space_evenly")
 CROSS_AXIS = ("start", "center", "end", "stretch")
+IMAGE_FIT = ("contain", "cover", "fill", "none")
 TEXT_ALIGN = ("start", "center", "end")
 SIDES = ("left", "top", "right", "bottom")
 # Theme colors: unlike a fixed one, they follow the light and the dark theme.
@@ -50,6 +51,10 @@ class Color:
 
 class Spacing:
     """Property type: an int for the four sides, or a dict with some of SIDES."""
+
+
+class Options:
+    """Property type: a list of different texts, one line each."""
 
 
 @dataclass(frozen=True)
@@ -116,6 +121,12 @@ def _text(size: PropSpec) -> tuple[PropSpec, ...]:
         PropSpec("italic", bool, False, category="Typography"),
         PropSpec("semantics_label", str, "", category="Accessibility"),
     )
+
+
+_LABEL = PropSpec("label", str, "")
+_HINT = PropSpec("hint", str, "")
+_READ_ONLY = PropSpec("read_only", bool, False, category="Behavior")
+_MAX_LENGTH = PropSpec("max_length", int, None, category="Behavior", minimum=1)
 
 
 _SPECS = (
@@ -198,19 +209,84 @@ _SPECS = (
         False,
         (
             PropSpec("value", str, ""),
-            PropSpec("label", str, ""),
-            PropSpec("hint", str, ""),
+            _LABEL,
+            _HINT,
             _TOOLTIP,
             *_text(_AUTO_SIZE),
             _TEXT_ALIGN,
             *_box(None),
             PropSpec("password", bool, False, category="Behavior"),
-            PropSpec("read_only", bool, False, category="Behavior"),
-            PropSpec("max_length", int, None, category="Behavior", minimum=1),
+            _READ_ONLY,
+            _MAX_LENGTH,
             _DISABLED,
             _AUTOFOCUS,
         ),
         ("on_change", "on_submit"),
+    ),
+    ComponentSpec(
+        "TextArea",
+        "Basic Controls",
+        False,
+        (
+            PropSpec("value", str, ""),
+            _LABEL,
+            _HINT,
+            _TOOLTIP,
+            *_text(_AUTO_SIZE),
+            _TEXT_ALIGN,
+            PropSpec("lines", int, 3, category="Layout", minimum=1),
+            *_box(None),
+            _READ_ONLY,
+            _MAX_LENGTH,
+            _DISABLED,
+            _AUTOFOCUS,
+        ),
+        ("on_change",),
+    ),
+    ComponentSpec(
+        "CheckBox",
+        "Basic Controls",
+        False,
+        (
+            PropSpec("value", bool, False),
+            PropSpec("label", str, "CheckBox"),
+            _TOOLTIP,
+            *_text(_AUTO_SIZE),
+            *_box(0),
+            _DISABLED,
+            _AUTOFOCUS,
+        ),
+        ("on_change",),
+    ),
+    ComponentSpec(
+        "Select",
+        "Basic Controls",
+        False,
+        (
+            PropSpec("options", Options, ()),
+            PropSpec("value", str, None),
+            _LABEL,
+            _HINT,
+            _TOOLTIP,
+            *_text(_AUTO_SIZE),
+            *_box(None),
+            _DISABLED,
+            _AUTOFOCUS,
+        ),
+        ("on_change",),
+    ),
+    ComponentSpec(
+        "Image",
+        "Basic Controls",
+        False,
+        (
+            PropSpec("src", str, ""),
+            _TOOLTIP,
+            PropSpec("semantics_label", str, "", category="Accessibility"),
+            PropSpec("fit", str, "contain", IMAGE_FIT, category="Appearance"),
+            *_box(0),
+        ),
+        (),
     ),
 )
 

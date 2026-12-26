@@ -35,8 +35,12 @@ class Form:
         self.components = {}
         self.controls = [self._build(self._doc.form)]
 
-    def _build(self, node: Node) -> ft.Control:
-        control, box = build_control(node, [self._build(child) for child in node.children])
+    def _build(self, node: Node, parent: Node | None = None) -> ft.Control:
+        in_column = parent is not None and parent.type != "Row"
+        fill_height = in_column and node.props.get("expand", False)
+        control, box = build_control(
+            node, [self._build(child, node) for child in node.children], fill_height
+        )
         if node is self._doc.form:
             return control
         component = COMPONENT_CLASSES.get(node.type, Component)(node, control, box)

@@ -27,6 +27,8 @@ class FormError(Exception):
 def _is_default(type_name: str, name: str, value: Any) -> bool:
     spec = get_spec(type_name)
     prop = spec.prop(name) if spec else None
+    if isinstance(value, list):
+        value = tuple(value)
     return prop is not None and type(value) is type(prop.default) and value == prop.default
 
 

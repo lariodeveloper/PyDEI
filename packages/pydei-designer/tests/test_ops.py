@@ -6,6 +6,7 @@ from pydei.designer.ops import (
     find_node,
     find_parent,
     move_components,
+    parse_options,
     paste_components,
     prop_text,
     remove_components,
@@ -443,3 +444,37 @@ def test_slot_towards(nested, wanted, direction, place):
     assert (found and (by_id[found[0]], found[1])) == place
     if found:
         move_components(nested, ids(nested, *wanted), *found)
+
+
+def test_parse_options():
+    assert parse_options(" SP \n\n  RJ\n") == ["SP", "RJ"]
+    assert parse_options(" \n") == []
+
+
+def test_options_of_a_select(make_doc):
+    doc = make_doc([])
+    select = add_component(doc, "Select", doc.form.children[0].id, 0)
+    set_prop(doc, select.id, "options", ("SP", "RJ"))
+    assert select.props == {"options": ["SP", "RJ"]}
+    set_prop(doc, select.id, "value", "RJ")
+    with pytest.raises(OperationError, match="value: 'MG' is not one of the options"):
+        set_prop(doc, select.id, "value", "MG")
+    assert select.props["value"] == "RJ"
+    set_prop(doc, select.id, "options", ["RJ", "MG"])
+    assert select.props == {"options": ["RJ", "MG"], "value": "RJ"}
+    set_prop(doc, select.id, "options", ["SP"])
+    assert select.props == {"options": ["SP"]}
+    set_prop(doc, select.id, "value", "SP")
+    set_prop(doc, select.id, "value", "")  # an empty field
+    set_prop(doc, select.id, "options", [])
+    assert select.props == {}
+    with pytest.raises(OperationError, match="options: 'SP' is repeated"):
+        set_prop(doc, select.id, "options", ["SP", "SP"])
+
+
+def test_a_file_with_a_wrong_value_can_still_be_edited(make_doc):
+    doc = make_doc([])
+    select = add_component(doc, "Select", doc.form.children[0].id, 0)
+    select.props = {"options": ["SP"], "value": "RJ"}
+    set_prop(doc, select.id, "label", "State")
+    assert select.props["label"] == "State"

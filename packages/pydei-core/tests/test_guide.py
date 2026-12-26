@@ -16,7 +16,7 @@ def shown(value):
         return "auto"
     if isinstance(value, bool):
         return "on" if value else "off"
-    return f"`{value}`" if value != "" else "empty"
+    return f"`{value}`" if value not in ("", ()) else "empty"
 
 
 def section(title):

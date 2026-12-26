@@ -30,7 +30,7 @@ Os passos da release estão na tarefa 18.
 | 4 | Undo/redo | RF-008 | — | Concluída |
 | 5 | Copy/paste e seleção múltipla | RF-009, §7.2 | 4 | Concluída |
 | 6 | Designer pelo teclado | RNF-011, §19.7 | 5 | Concluída |
-| 7 | Componentes simples | RF-011 | 2, 3 | Pendente |
+| 7 | Componentes simples | RF-011 | 2, 3 | Concluída |
 | 8 | Componentes de layout | RF-011, §9 | 1, 2, 3 | Pendente |
 | 9 | Table e Dialog | RF-011 | 1, 2, 3 | Pendente |
 | 10 | Canvas: aparência e navegação | RF-004, §7.2 | 1, 8 | Pendente |
@@ -191,6 +191,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - Radio, Switch e Slider aparecem na proposta de redesenho e estão fora da 1.0 (§21.4). Continuam fora?
 
 **Pronto quando:** um formulário de cadastro com os quatro componentes funciona, e o código lê e muda os valores.
+
+**Resultado:** TextArea, CheckBox, Select e Image na paleta, no Inspector e no runtime. O TextArea é um componente próprio, e as opções do Select são só texto. O Select usa o `DropdownM2` do Flet, melhor com o teclado que o `Dropdown`. O Inspector ganhou uma caixa para as opções e outra para escolher ou adicionar imagens, e o designer só abre imagens de `src/assets`. Um cadastro com os quatro foi montado no Studio real, com o código lendo e mudando os valores. Detalhes em `docs/desenvolvimento/specs/2026-12-26-simple-components-design.md`.
 
 ## 8. Componentes de layout
 

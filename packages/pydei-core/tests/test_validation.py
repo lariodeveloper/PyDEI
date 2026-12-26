@@ -7,6 +7,8 @@ from pydei.core import (
     FormDocument,
     FormError,
     Node,
+    Options,
+    PropSpec,
     check_value,
     get_spec,
     is_valid_name,
@@ -227,3 +229,31 @@ def test_load_form_replaces_invalid_name_from_file(tmp_path: Path):
 
 def test_valid_props_have_no_issues():
     assert validate(doc_with(node("Label", "label1", props={"value": "Hi", "size": 20}))) == []
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ([], None),
+        (["SP", "RJ"], None),
+        (("SP",), None),
+        ("SP", "expected a list of texts, got str"),
+        (["SP", 1], "each option must be a text"),
+        (["SP", " "], "each option must be a text"),
+        (["a\nb"], "each option must be a text"),
+        (["SP", "RJ", "SP"], "'SP' is repeated"),
+    ],
+)
+def test_options(value, message):
+    assert check_value(PropSpec("options", Options, ()), value) == message
+
+
+def test_a_select_value_must_be_an_option():
+    select = node("Select", "s", props={"options": ["SP"], "value": "RJ"})
+    [issue] = validate(doc_with(select))
+    assert (issue.severity, issue.path) == ("warning", "form.children[0].children[0].props.value")
+    assert issue.message == "'RJ' is not one of the options"
+    select.props["value"] = "SP"
+    assert validate(doc_with(select)) == []
+    select.props = {"options": 3, "value": "SP"}  # only the wrong type is reported
+    assert [i.severity for i in validate(doc_with(select))] == ["error"]

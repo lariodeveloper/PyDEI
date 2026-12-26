@@ -110,16 +110,16 @@ Every component except the Form has the ones marked *all*.
 | `max_width` | auto | all | Never wider than this |
 | `max_height` | auto | all | Never taller than this |
 | `margin` | `0` | all | Space outside the component |
-| `padding` | `0`, auto in `Button` and `TextField` | all | Space between the edge of the component and its content |
+| `padding` | `0`, auto in `Button`, `TextField`, `TextArea` and `Select` | all | Space between the edge of the component and its content |
 | `bgcolor` | auto | all | Background color |
-| `border_radius` | `0`, auto in `Button` and `TextField` | all | How round the corners are |
+| `border_radius` | `0`, auto in `Button`, `TextField`, `TextArea` and `Select` | all | How round the corners are |
 | `visible` | on | all | Off hides the component, and the others take its place. The designer shows it faded |
-| `disabled` | off | `Column`, `Row`, `Button`, `TextField` | It cannot be used. In a Column or a Row, neither can what is inside |
-| `color` | auto | `Label`, `Button`, `TextField` | Color of the text |
-| `font_family` | empty | `Label`, `Button`, `TextField` | Name of a font installed in Windows, such as `Consolas` |
-| `bold` | off | `Label`, `Button`, `TextField` | Bold text |
-| `italic` | off | `Label`, `Button`, `TextField` | Italic text |
-| `semantics_label` | empty | `Label`, `Button`, `TextField` | What a screen reader says instead of the text, such as `Close` for a button that shows `X` |
+| `disabled` | off | `Column`, `Row`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | It cannot be used. In a Column or a Row, neither can what is inside |
+| `color` | auto | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | Color of the text |
+| `font_family` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | Name of a font installed in Windows, such as `Consolas` |
+| `bold` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | Bold text |
+| `italic` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | Italic text |
+| `semantics_label` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `Image` | What a screen reader says instead of the text, such as `Close` for a button that shows `X`. For an Image, what it shows |
 
 !!! note
     In a Column with `horizontal_alignment` set to `stretch`, `width` and `max_width` have no effect.
@@ -193,6 +193,74 @@ Event: `on_click`.
 | `autofocus` | off | The field has the keyboard focus when the form opens |
 
 Events: `on_change` and `on_submit` (the user pressed ++enter++).
+
+### TextArea
+
+A text with several lines: ++enter++ starts a new one.
+
+| Property | Default | What it does |
+|---|---|---|
+| `value` | empty | The text, including what the user typed |
+| `label` | empty | Title of the field |
+| `hint` | empty | Hint shown while the field is empty |
+| `lines` | `3` | How many lines it has at first. It grows with the text |
+| `read_only` | off | The user can select and copy the text, but not change it |
+| `max_length` | auto | How many characters fit. A counter shows below the field |
+| `size` | auto | Size of the text |
+| `text_align` | `start` | Position of the text in the field: `start`, `center` or `end` |
+| `autofocus` | off | The field has the keyboard focus when the form opens |
+
+With a `height`, or with `expand` in a Column, it takes that height instead of `lines`, and a long text scrolls.
+
+Event: `on_change`.
+
+### CheckBox
+
+| Property | Default | What it does |
+|---|---|---|
+| `value` | off | Checked or not: `True` or `False` in your code |
+| `label` | `CheckBox` | Text next to the box. A click on it also checks the box |
+| `size` | auto | Size of the text |
+| `autofocus` | off | It has the keyboard focus when the form opens |
+
+A long label stays on one line and can pass the edge. For a longer text, leave `label` empty and put a Label next to the CheckBox, in a Row.
+
+Event: `on_change`.
+
+### Select
+
+The user chooses one text from a list.
+
+| Property | Default | What it does |
+|---|---|---|
+| `options` | empty | The texts of the list, all different. The button opens a box where you write one on each line |
+| `value` | auto | The chosen option. While nothing is chosen, it is `None` in your code |
+| `label` | empty | Title of the field |
+| `hint` | empty | Hint shown while nothing is chosen |
+| `size` | auto | Size of the text |
+| `autofocus` | off | It has the keyboard focus when the form opens |
+
+Your code can change the list while the app runs. If the chosen option is not in the new list, nothing stays chosen:
+
+```python
+self.state.options = ["SP", "RJ"]
+self.state.value = "SP"
+```
+
+Event: `on_change`.
+
+### Image
+
+| Property | Default | What it does |
+|---|---|---|
+| `src` | empty | A file inside `src/assets`, such as `logo.png` or `icons/save.svg` |
+| `fit` | `contain` | How it fills its `width` and `height`: `contain` shows all of it, `cover` fills the space and cuts what is left over, `fill` stretches it and `none` keeps its size |
+
+The button next to `src` shows the images of `src/assets`. **Add image…** copies one from your computer to that folder.
+
+Write in `semantics_label` what the image shows. A screen reader skips an image without it, which is right for a decoration.
+
+Your code can also use a full path or a web address. The designer does not open those: it shows an icon with the name.
 
 ## New forms
 

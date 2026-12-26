@@ -98,6 +98,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
     palette = Palette(state)
     inspector = Inspector(state, studio.open_event_method)
     inspector.on_renamed = tree.focus
+    inspector.on_file_added = lambda: studio.files_changed()
     page.add(
         ft.Row(
             [

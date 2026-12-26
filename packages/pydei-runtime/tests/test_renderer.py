@@ -3,7 +3,7 @@ import uuid
 import flet as ft
 import pytest
 
-from pydei.core import Node
+from pydei.core import REGISTRY, Node
 from pydei.runtime import renderer
 from pydei.runtime.renderer import apply_prop
 
@@ -83,7 +83,10 @@ def test_expand_false_is_left_unset():
     assert outer.expand is None
 
 
-@pytest.mark.parametrize("kind", ["Column", "Row", "Label", "Button", "TextField"])
+@pytest.mark.parametrize(
+    "kind",
+    [kind for kind in REGISTRY if kind != "Form"],
+)
 def test_the_box_has_the_size_and_the_place(kind):
     props = {"width": 50, "min_height": 9, "margin": {"left": 3}, "visible": False}
     c = box(n(kind, tooltip="Tip", **props))
@@ -98,6 +101,10 @@ def test_the_box_has_the_size_and_the_place(kind):
 def test_the_box_draws_what_the_control_cannot(kind):
     c = box(n(kind, bgcolor="#253142", padding=4, border_radius=6))
     assert (c.bgcolor, c.border_radius, c.padding) == ("#253142", 6, ft.Padding.all(4))
+
+
+def test_a_box_without_round_corners_cuts_nothing():
+    assert box(n("Row")).border_radius is None  # with 0, Flet cuts the label of a field inside
 
 
 def test_theme_color():
@@ -145,3 +152,51 @@ def test_textfield_label_for_screen_readers():
     assert isinstance(merged, ft.MergeSemantics)  # Semantics alone does not reach the reader
     assert merged.content.label == "Customer"
     assert isinstance(merged.content.content, ft.TextField)
+
+
+def test_text_area():
+    area = build_control(n("TextArea", value="a\nb", hint="h", lines=4), [])
+    assert area.multiline and area.min_lines == 4 and area.max_lines is None
+    assert (area.value, area.hint_text, area.fit_parent_size) == ("a\nb", "h", False)
+    assert build_control(n("TextArea", height=200), []).fit_parent_size
+    assert area.text_vertical_align == ft.VerticalAlignment.START and area.align_label_with_hint
+    control, _ = renderer.build_control(n("TextArea"), [], fill_height=True)
+    assert control.fit_parent_size
+    control, _ = renderer.build_control(n("TextField"), [], fill_height=True)
+    assert not control.fit_parent_size
+
+
+def test_check_box():
+    check = build_control(n("CheckBox", value=True, label="News", bold=True, color="error"), [])
+    assert check.value is True and check.label.value == "News"
+    assert check.label.weight == ft.FontWeight.BOLD and check.label.color == ft.Colors.ERROR
+    check = build_control(n("CheckBox", semantics_label="Get news"), [])
+    assert check.label.value == "CheckBox" and check.label.semantics_label == "Get news"
+    check = build_control(n("CheckBox", label="", semantics_label="Get news"), [])
+    assert check.label is None and check.semantics_label == "Get news"
+
+
+def test_select():
+    select = build_control(n("Select", options=["SP", "RJ"], value="RJ", hint="h", size=20), [])
+    assert [o.key for o in select.options] == ["SP", "RJ"]
+    assert (select.value, select.hint_text, select.text_size) == ("RJ", "h", 20)
+    assert build_control(n("Select"), []).text_size == 16  # as in a TextField
+    assert build_control(n("Select", options=["SP"], value="RJ"), []).value is None
+    assert box(n("Select")).content.content.content.width == 300  # and so has a TextField
+
+
+def test_image():
+    image = build_control(n("Image", src="logo.png", fit="cover", border_radius=8), [])
+    assert (image.src, image.fit, image.border_radius) == ("logo.png", ft.BoxFit.COVER, 8)
+    assert image.visible and image.exclude_from_semantics
+    image = build_control(n("Image", semantics_label="Our logo"), [])
+    assert image.semantics_label == "Our logo" and not image.exclude_from_semantics
+    assert not image.visible  # Flet shows an error for an empty address
+
+
+@pytest.mark.parametrize("kind", ["TextArea", "Select"])
+def test_fields_are_alike(kind):
+    node = n(kind, padding=5, border_radius=9, italic=True, semantics_label="Notes")
+    control, around = renderer.build_control(node, [])
+    assert control.content_padding.left == 5 and control.border.border_radius == 9
+    assert control.text_style.italic and around.content.content.label == "Notes"

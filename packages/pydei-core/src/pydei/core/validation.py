@@ -3,11 +3,12 @@
 import keyword
 import re
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
 from .model import SCHEMA_VERSION, FormDocument, Node
-from .registry import COLOR_ROLES, SIDES, Color, PropSpec, Spacing, get_spec
+from .registry import COLOR_ROLES, SIDES, Color, Options, PropSpec, Spacing, get_spec
 
 # Attributes and methods of pydei.runtime.Form that a component must not shadow.
 RESERVED_NAMES = frozenset({"components", "controls", "handler", "load_event", "page"})
@@ -50,6 +51,17 @@ def _check_spacing(value: object) -> str | None:
     return None
 
 
+def _check_options(value: object) -> str | None:
+    if not isinstance(value, list | tuple):
+        return f"expected a list of texts, got {type(value).__name__}"
+    for i, option in enumerate(value):
+        if not isinstance(option, str) or not option.strip() or len(option.splitlines()) > 1:
+            return "each option must be a text"
+        if option in value[:i]:
+            return f"{option!r} is repeated"
+    return None
+
+
 def spacing_sides(value: int | dict[str, int]) -> tuple[int, int, int, int]:
     """A spacing as left, top, right and bottom."""
     if isinstance(value, int):
@@ -63,6 +75,8 @@ def check_value(prop: PropSpec, value: object) -> str | None:
         return None
     if prop.type is Spacing:
         return _check_spacing(value)
+    if prop.type is Options:
+        return _check_options(value)
     if prop.type is Color:
         if not isinstance(value, str):
             return f"expected a color, got {type(value).__name__}"
@@ -82,6 +96,14 @@ def check_value(prop: PropSpec, value: object) -> str | None:
     if prop.minimum is not None and value < prop.minimum:
         return f"must be {prop.minimum} or more"
     return None
+
+
+def check_props(type_name: str, props: Mapping[str, object]) -> str | None:
+    """The rule between two properties: the value of a Select is one of its options."""
+    value = props.get("value")
+    if type_name != "Select" or value is None or value in (props.get("options") or ()):
+        return None
+    return f"{value!r} is not one of the options"
 
 
 def validate(doc: FormDocument, *, form_name: str | None = None) -> list[Issue]:
@@ -126,12 +148,16 @@ def validate(doc: FormDocument, *, form_name: str | None = None) -> list[Issue]:
         else:
             if node.children and not spec.is_container:
                 error(f"{path}.children", f"{node.type} cannot have children")
+            invalid = False
             for name, value in node.props.items():
                 prop = spec.prop(name)
                 if prop is None:
                     warning(f"{path}.props.{name}", f"Unknown property {name!r} for {node.type}")
                 elif message := check_value(prop, value):
+                    invalid = True
                     error(f"{path}.props.{name}", message)
+            if not invalid and (message := check_props(node.type, node.props)):
+                warning(f"{path}.props.value", message)
             for event in node.events:
                 if event not in spec.events:
                     warning(f"{path}.events.{event}", f"Unknown event {event!r} for {node.type}")

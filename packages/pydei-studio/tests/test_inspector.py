@@ -491,3 +491,12 @@ def test_properties_from_the_container(state, inspector):
     assert "column_span" not in inspector.editors
     write(inspector.editors["left"], "0")
     assert label.props == {"left": 0} and inspector.editors["top"].hint_text == "auto"
+
+
+def test_columns_of_a_table(state, inspector, monkeypatch):
+    picked(monkeypatch, "pick_columns", [{"title": "Name"}])
+    table = add(state, "Table")
+    button = inspector.editors["columns"]
+    assert button.content == "0 columns"
+    press(button)
+    assert table.props["columns"] == [{"title": "Name"}] and button.content == "1 columns"

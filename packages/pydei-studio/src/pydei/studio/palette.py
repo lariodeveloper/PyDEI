@@ -5,7 +5,7 @@ from time import monotonic
 
 import flet as ft
 
-from pydei.core import REGISTRY
+from pydei.core import REGISTRY, ROOTS
 
 from .clicks import DoubleClick
 from .design_area import draggable, feedback
@@ -18,6 +18,7 @@ _KEY_SECONDS = 0.3  # from Enter in a card to its click event
 
 _ICONS = {
     "Form": ft.Icons.WEB_ASSET,
+    "Dialog": ft.Icons.PICTURE_IN_PICTURE_OUTLINED,
     "Column": ft.Icons.TABLE_ROWS_OUTLINED,  # its children are stacked
     "Row": ft.Icons.VIEW_COLUMN_OUTLINED,
     "Grid": ft.Icons.GRID_VIEW,
@@ -31,6 +32,7 @@ _ICONS = {
     "CheckBox": ft.Icons.CHECK_BOX_OUTLINED,
     "Select": ft.Icons.ARROW_DROP_DOWN_CIRCLE_OUTLINED,
     "Image": ft.Icons.IMAGE_OUTLINED,
+    "Table": ft.Icons.TABLE_CHART_OUTLINED,
 }
 
 
@@ -171,7 +173,7 @@ class Palette:
         text = self._box.text
         categories: dict[str, list[str]] = {}
         for spec in REGISTRY.values():
-            if spec.type in ("Form", "Tab"):  # a Tab is added from the menu of its TabView
+            if spec.type in (*ROOTS, "Tab"):  # a Tab is added from the menu of its TabView
                 continue
             if text in spec.type.lower() or text in spec.category.lower():
                 categories.setdefault(spec.category, []).append(spec.type)

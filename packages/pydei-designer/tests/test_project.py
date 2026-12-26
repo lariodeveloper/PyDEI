@@ -130,3 +130,16 @@ def test_new_project_passes_ruff(tmp_path, runtime, command):
     ruff = [sys.executable, "-m", "ruff", *command, "--isolated", "--no-cache", "."]
     result = subprocess.run(ruff, cwd=root, capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_a_new_dialog_has_ok_and_cancel(tmp_path):
+    doc, warnings = load_form(create_form(tmp_path, "edit_customer", "Dialog"))
+    assert warnings == [] and doc.form.type == "Dialog"
+    assert doc.form.props == {"title": "Edit Customer"}
+    column, row = doc.form.children
+    assert column.props == {"horizontal_alignment": "stretch"} and row.props == {"alignment": "end"}
+    assert {b.name: b.props for b in row.children} == {
+        "ok_button": {"text": "OK", "default": True, "result": "ok"},
+        "cancel_button": {"text": "Cancel", "cancel": True},
+    }
+    assert "(Dialog)" in (tmp_path / "edit_customer_ui.py").read_text(encoding="utf-8")

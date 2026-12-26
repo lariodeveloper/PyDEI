@@ -2,8 +2,9 @@
 
 import flet as ft
 
-from pydei.core import COLOR_ROLES, SIDES, Node, check_props, node_props, spacing_sides
+from pydei.core import COLOR_ROLES, ROOTS, SIDES, Node, check_props, node_props, spacing_sides
 
+from .table import TableView
 from .updates import request_update
 
 EVENT_ATTRS: dict[tuple[str, str], str] = {
@@ -14,7 +15,10 @@ EVENT_ATTRS: dict[tuple[str, str], str] = {
     ("CheckBox", "on_change"): "on_change",
     ("Select", "on_change"): "on_change",
     ("TabView", "on_change"): "on_change",
+    ("Table", "on_select"): "on_select",
+    ("Table", "on_open"): "on_open",
 }
+open_menu: ft.Control | None = None  # the Select with its menu open: the Esc is for it
 
 
 def show_tab(tabs: ft.Tabs, index: int) -> bool:
@@ -49,8 +53,47 @@ def _fill_page(tabs: ft.Tabs, fill: bool) -> None:
         page.expand = fill or None
 
 
+def _select() -> ft.DropdownM2:
+    """Not ft.Dropdown: that one shows no focus and only fills the width with `expand`. Flutter
+    takes the focus out of it after a click, and gives it back when the menu closes."""
+    select = ft.DropdownM2()
+    clicked = False
+
+    def on_click(e: object) -> None:
+        nonlocal clicked
+        clicked = True
+
+    def on_blur(e: object) -> None:
+        nonlocal clicked
+        global open_menu
+        if clicked:
+            open_menu, clicked = select, False
+
+    def on_focus(e: object) -> None:
+        global open_menu
+        open_menu = None
+
+    select.on_click, select.on_blur, select.on_focus = on_click, on_blur, on_focus
+    return select
+
+
+def dialog_box(title: str, content: list[ft.Control]) -> ft.Container:
+    """What a dialog shows, with its title."""
+    heading = [ft.Text(title, size=24)] if title else []
+    return ft.Container(ft.Column([*heading, *content], spacing=16, tight=True), padding=24)
+
+
+def _dialog(node: Node, body: ft.Column) -> ft.Container:
+    box = dialog_box(node.props.get("title", ""), [body])
+    box.width, box.height = node.props.get("width", 400), node.props.get("height")
+    body.tight = box.height is None
+    body.expand = box.height is not None or None
+    return box
+
+
 _FACTORIES = {
     "Form": lambda children: ft.Column(controls=children, expand=True),
+    "Dialog": lambda children: ft.Column(controls=children),
     "Column": lambda children: ft.Column(controls=children),
     "Row": lambda children: ft.Row(controls=children),
     "Grid": lambda children: ft.ResponsiveRow(controls=children),
@@ -66,9 +109,9 @@ _FACTORIES = {
         align_label_with_hint=True,  # the label starts at the top too
     ),
     "CheckBox": lambda children: ft.Checkbox(),
-    # Not ft.Dropdown: that one shows no focus and only fills the width with `expand`.
-    "Select": lambda children: ft.DropdownM2(),
+    "Select": lambda children: _select(),
     "Image": lambda children: ft.Image(src=""),
+    "Table": lambda children: TableView(),
 }
 _FIELDS = ("TextField", "TextArea", "Select")  # a box with a label, drawn alike
 
@@ -88,7 +131,8 @@ _BOX = frozenset(
 )
 # ...and, where Material has no equivalent, these too.
 _BOX_LOOK = frozenset({"bgcolor", "padding", "border_radius"})
-_LOOK_IN_BOX = ("Column", "Row", "Grid", "Stack", "TabView", "Tab", "Label", "CheckBox", "Image")
+_LAYOUTS = ("Column", "Row", "Grid", "Stack", "TabView", "Tab")
+_LOOK_IN_BOX = (*_LAYOUTS, "Label", "CheckBox", "Image", "Table")
 _TEXT_STYLE = frozenset({"font_family", "bold", "italic"})
 _BUTTON_STYLE = _TEXT_STYLE | {"size", "padding", "border_radius"}
 _CHECK_LABEL = _TEXT_STYLE | {"label", "size", "color", "semantics_label"}
@@ -152,8 +196,8 @@ def apply_prop(
 ) -> None:
     """Set PyDEI property `name` on the Flet control or on its box, translating names and
     values. `values` has every property: some of them share one Flet property."""
-    if type_name == "Form":
-        return  # its props go to the window (run())
+    if type_name in ROOTS:
+        return  # its props go to the window (run()) or to the box of the dialog
     value = values[name]
     if type_name == "Button" and name in _BUTTON_STYLE:
         control.style = _button_style(values)
@@ -173,6 +217,14 @@ def apply_prop(
         return
     if type_name in _FIELDS and name == "semantics_label":
         box.content.content.label = value or None
+        return
+    if type_name == "Button" and name in ("default", "cancel", "result"):
+        return  # read when a key or a click needs them
+    if type_name == "Table" and name == "columns":
+        control.set_columns(value)
+        return
+    if type_name == "Table" and name == "autofocus":
+        control.keys.autofocus = value
         return
     if name == "selected_index":
         show_tab(control, value)
@@ -203,7 +255,9 @@ def apply_prop(
         name = "min_lines"
     elif type_name == "Image" and name == "src":
         control.visible = bool(value)  # Flet shows an error for an empty address
-    elif type_name == "Image" and name == "border_radius":
+    elif type_name == "Table" and name == "disabled":
+        control.opacity = 0.38 if value else 1
+    elif type_name in ("Image", "Table") and name == "border_radius":
         control.border_radius = value  # and the box has the one of the background
     elif type_name == "Image" and name == "semantics_label":
         control.exclude_from_semantics = not value
@@ -255,6 +309,8 @@ def build_control(
     control = factory(children)
     if node.type == "Form":
         return control, control
+    if node.type == "Dialog":
+        return control, _dialog(node, control)
     content = control
     if node.type == "Select":  # the width of a TextField, unless the box has one
         content = ft.Container(control, width=300)

@@ -8,6 +8,7 @@ import flet as ft
 from pydei.core import SIDES, Node, get_spec, spacing_sides
 from pydei.designer import image_path, ops
 from pydei.runtime.renderer import build_control, flet_color, show_tab
+from pydei.runtime.table import TableView
 
 from .clicks import DoubleClick
 from .component_menu import ComponentMenu
@@ -21,6 +22,8 @@ _SELECTED = ft.Colors.PRIMARY
 _LINE = 3  # thickness of the line that shows where a component goes
 _EDGE = 6  # the border of a container where a component goes beside it, not into it
 _PAGE_PADDING = 10  # what Flet leaves around the form in the app
+_DIALOG_RADIUS = 28  # of Material
+_SAMPLE_ROWS = 3  # in a Table
 _OPPOSITE = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}
 # Where the mouse is in each thing that can be dragged, by its data. Flutter gives a DragTarget
 # the corner of what is dragged, not the mouse.
@@ -60,6 +63,8 @@ def _take_no_focus(control: ft.Control) -> None:
     """Keep the keyboard focus out of the canvas: each change redraws it, and Tab in the Inspector
     would land on a control about to be destroyed."""
     disabled = ft.ControlState.DISABLED
+    if isinstance(control, TableView):
+        control = control.keys
     if isinstance(control, ft.TextField | ft.Button | ft.Checkbox | ft.DropdownM2):
         control.autofocus = False
     if isinstance(control, ft.TextField):
@@ -105,6 +110,14 @@ def _no_image(src: str) -> ft.Control:
         spacing=2,
         tight=True,
     )
+
+
+def _sample_rows(table: TableView) -> None:
+    """The rows come from the code: these show what the columns are like."""
+    titles = [column["title"] for column in table.columns]
+    rows = range(1, _SAMPLE_ROWS + 1)
+    table.set_rows(tuple(tuple(f"{title} {i}".strip() for title in titles) for i in rows))
+    table.list.opacity = 0.5
 
 
 def _overlay(**place: object) -> ft.Container:
@@ -217,6 +230,9 @@ def build_design_area(
     def inset(container: Node) -> tuple[int, int]:
         """Left and top of its content, from its own corner."""
         if container is state.doc.form:
+            if container.type == "Dialog":
+                title = sizes.get("title", (0, 0))[1]
+                return 24, 24 + (title + 16 if container.props.get("title") else 0)
             return _PAGE_PADDING, _PAGE_PADDING
         padding = container.props.get("padding", 10 if container.type == "Tab" else 0)
         sides = zip(
@@ -311,6 +327,8 @@ def build_design_area(
             width, height = (not placed or left and right), (not placed or top and bottom)
         width = width or props.get("width") is not None or node.type == "Stack"
         height = height or props.get("height") is not None or node.type == "Stack"
+        if node.type == "Dialog":  # without one, it has the height of its content
+            height = props.get("height") is not None
         fills = fills_height or props.get("height") is not None
         children: list[ft.Control] = []
         wrap, scroll = props.get("wrap", False), props.get("scroll", False)
@@ -320,7 +338,7 @@ def build_design_area(
             if node.type == "Row":
                 can_fill = width and not wrap and not scroll
                 w, h = can_fill and expand or bool(wrap), height
-            elif node.type in ("Form", "Column", "Tab"):
+            elif node.type in ("Form", "Column", "Tab", "Dialog"):
                 can_fill = height and not scroll
                 h = can_fill and expand
             elif node.type == "TabView":
@@ -348,9 +366,14 @@ def build_design_area(
                 await on_click(node.children[int(e.data)])
 
             control.content.controls[0].on_click = on_tab
-        elif node.type == "Grid" and not width:
-            text = TEXT["grid_needs_width"].format(name=node.name)
+        elif node.type in ("Grid", "Table") and not width:
+            text = TEXT["needs_width"].format(name=node.name)
             box.content = ft.Text(text, size=11, color=ft.Colors.ERROR)
+        elif node.type == "Table" and not control.columns:
+            text = TEXT["table_needs_columns"].format(name=node.name)
+            box.content = ft.Text(text, size=11, color=ft.Colors.ON_SURFACE_VARIANT)
+        elif node.type == "Table":
+            _sample_rows(control)
         # Hidden or disabled in the app, but it must still be seen, selected and dragged here.
         box.visible, box.tooltip = True, None
         # The place in the container is the one of the outermost control, below.
@@ -366,7 +389,17 @@ def build_design_area(
                 box.content.content.content.content = _chosen_option(control)
             box = ft.Container(content=box, ignore_interactions=True)
         is_form = node is state.doc.form
-        if is_form:
+        is_dialog = node.type == "Dialog"
+        if is_dialog:
+            box.bgcolor = flet_color(props.get("bgcolor")) or ft.Colors.SURFACE_CONTAINER_HIGH
+            box.border_radius = _DIALOG_RADIUS
+            if props.get("title"):
+
+                def on_title_size(e: ft.LayoutSizeChangeEvent) -> None:
+                    sizes["title"] = (e.width, e.height)
+
+                box.content.controls[0].on_size_change = on_title_size
+        elif is_form:
             box = ft.Container(box, bgcolor=flet_color(props.get("bgcolor")), padding=_PAGE_PADDING)
         selected = node.id in state.selected
         outline = []
@@ -374,6 +407,7 @@ def build_design_area(
             color = _SELECTED if selected else ft.Colors.OUTLINE_VARIANT
             # Outside a text, which it would cover.
             around = dict.fromkeys(_OPPOSITE, 0 if is_container else -2)
+            around["border_radius"] = _DIALOG_RADIUS if is_dialog else None
             outline = [_overlay(border=ft.Border.all(2 if selected else 1, color), **around)]
         mark = marks[node.id] = _overlay(visible=False)
         in_flow = parent is not None and parent.type not in ("Stack", "TabView")
@@ -401,6 +435,10 @@ def build_design_area(
             on_secondary_tap_up=lambda e: menu.open(node.id, global_position=e.global_position),
             content=content,
         )
+        if is_dialog:
+            center = ft.CrossAxisAlignment.CENTER
+            place = {"expand": True, "scroll": ft.ScrollMode.AUTO, "margin": 24}
+            return ft.Column([framed], horizontal_alignment=center, **place)
         if is_form:
             framed.expand = True
             return framed

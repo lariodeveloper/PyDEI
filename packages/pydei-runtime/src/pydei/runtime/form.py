@@ -9,7 +9,7 @@ import flet as ft
 
 from pydei.core import Node, load_form
 
-from .components import COMPONENT_CLASSES, Component
+from .components import COMPONENT_CLASSES, Button, Component
 from .events import Event, dispatch, report_error
 from .renderer import EVENT_ATTRS, build_control
 
@@ -37,13 +37,17 @@ class Form:
 
     def _build(self, node: Node, parent: Node | None = None) -> ft.Control:
         parent_type = parent.type if parent else None
-        in_column = parent_type in ("Form", "Column", "Tab")
+        # A dialog with the height of its content has no free height to give.
+        tight = parent_type == "Dialog" and parent.props.get("height") is None
+        in_column = parent_type in ("Form", "Column", "Tab", "Dialog") and not tight
         fill_height = in_column and node.props.get("expand", False)
         control, box = build_control(
             node, [self._build(child, node) for child in node.children], fill_height, parent_type
         )
         if node is self._doc.form:
-            return control
+            return box
+        if tight:
+            box.expand = None
         component = COMPONENT_CLASSES.get(node.type, Component)(node, control, box, parent_type)
         setattr(self, node.name, component)
         self.components[node.name] = component
@@ -53,18 +57,48 @@ class Form:
             if method is not None:
                 first = getattr(control, attr)
                 setattr(control, attr, self._flet_handler(method, event, component, first))
+        if node.type == "TextField" and control.on_submit is None:
+            control.on_submit = self._default_clicker(control)
         return box
+
+    def _default_clicker(self, field: ft.TextField) -> Callable:
+        """Enter in a text field clicks the default button. Flutter takes the focus out of the
+        field, so it goes back if the form is still there."""
+
+        async def on_submit(e: object) -> None:
+            if await self._press("default") and self._stays():
+                await field.focus()
+
+        return on_submit
+
+    def _stays(self) -> bool:
+        return self.page is not None
+
+    def _button(self, role: str) -> Button | None:
+        """The first button with the property `role`: "default" or "cancel"."""
+        buttons = (c for c in self.components.values() if isinstance(c, Button))
+        return next((b for b in buttons if getattr(b, role)), None)
+
+    async def _press(self, role: str) -> bool:
+        """Click the button with this role, if the user could. False: there is none."""
+        button = self._button(role)
+        if button is None:
+            return False
+        if button._usable() and button.control.on_click is not None:
+            await button.control.on_click(None)
+        return True
 
     def _flet_handler(
         self, method: Callable, event: str, component: Component, first: Callable | None
     ) -> Callable:
-        """`first` is the handler of the component itself. It returns False if nothing happened."""
+        """`first` is the handler of the component itself. It returns False if nothing happened.
+        The one returned here gives False if the method failed."""
 
-        async def on_event(e: object) -> None:
+        async def on_event(e: object) -> bool:
             if first is not None and not first(e):
-                return
+                return True
             data = getattr(e, "data", None)
-            await dispatch(method, Event(event, component, data), report_error(self.page))
+            return await dispatch(method, Event(event, component, data), report_error(self.page))
 
         return on_event
 

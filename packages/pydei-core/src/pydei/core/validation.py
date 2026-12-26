@@ -10,8 +10,12 @@ from typing import Literal
 from .model import SCHEMA_VERSION, FormDocument, Node
 from .registry import (
     COLOR_ROLES,
+    COLUMN_FIELDS,
+    ROOTS,
     SIDES,
+    TEXT_ALIGN,
     Color,
+    Columns,
     Options,
     PropSpec,
     Spacing,
@@ -22,6 +26,7 @@ from .registry import (
 
 # Attributes and methods of pydei.runtime.Form that a component must not shadow.
 RESERVED_NAMES = frozenset({"components", "controls", "handler", "load_event", "page"})
+_DIALOG_NAMES = frozenset({"close", "show", "show_async"})  # and of Dialog
 
 
 @dataclass(frozen=True)
@@ -31,12 +36,14 @@ class Issue:
     message: str
 
 
-def is_valid_name(name: str) -> bool:
+def is_valid_name(name: str, root_type: str = "Form") -> bool:
+    """`root_type`: of the form the component is in."""
     return (
         name.isidentifier()
         and not keyword.iskeyword(name)
         and not keyword.issoftkeyword(name)
         and name not in RESERVED_NAMES
+        and not (root_type == "Dialog" and name in _DIALOG_NAMES)
         and not name.startswith(("_", "on_"))
     )
 
@@ -72,6 +79,25 @@ def _check_options(value: object) -> str | None:
     return None
 
 
+def _check_columns(value: object) -> str | None:
+    if not isinstance(value, list | tuple):
+        return f"expected a list of columns, got {type(value).__name__}"
+    for column in value:
+        if not isinstance(column, dict) or "title" not in column:
+            return "each column must be like {'title': 'Name'}"
+        for name in column:
+            if name not in COLUMN_FIELDS:
+                return f"{name!r} is not one of: {', '.join(COLUMN_FIELDS)}"
+        title, width, align = (column.get(name) for name in COLUMN_FIELDS)
+        if not isinstance(title, str) or len(title.splitlines()) > 1:
+            return "a title must be a text in one line"
+        if width is not None and not (_is_int(width) and width > 0):
+            return "a width must be a whole number, 1 or more"
+        if align is not None and align not in TEXT_ALIGN:
+            return f"{align!r} is not one of: {', '.join(TEXT_ALIGN)}"
+    return None
+
+
 def spacing_sides(value: int | dict[str, int]) -> tuple[int, int, int, int]:
     """A spacing as left, top, right and bottom."""
     if isinstance(value, int):
@@ -87,6 +113,8 @@ def check_value(prop: PropSpec, value: object) -> str | None:
         return _check_spacing(value)
     if prop.type is Options:
         return _check_options(value)
+    if prop.type is Columns:
+        return _check_columns(value)
     if prop.type is Color:
         if not isinstance(value, str):
             return f"expected a color, got {type(value).__name__}"
@@ -130,8 +158,8 @@ def validate(doc: FormDocument, *, form_name: str | None = None) -> list[Issue]:
         error("schema_version", "File created by a newer version of PyDEI")
     elif doc.schema_version != SCHEMA_VERSION:
         error("schema_version", f"Unsupported schema version {doc.schema_version}")
-    if doc.form.type != "Form":
-        error("form.type", f"Root component must be a Form, not {doc.form.type}")
+    if doc.form.type not in ROOTS:
+        error("form.type", f"Root component must be a {' or '.join(ROOTS)}, not {doc.form.type}")
 
     ids: set[str] = set()
     names: set[str] = set()
@@ -146,7 +174,7 @@ def validate(doc: FormDocument, *, form_name: str | None = None) -> list[Issue]:
         ids.add(node.id)
 
         allowed = node is doc.form and node.name == form_name
-        if not allowed and not is_valid_name(node.name):
+        if not allowed and not is_valid_name(node.name, doc.form.type):
             error(f"{path}.name", f"Invalid name {node.name!r}")
         if node.name in names:
             error(f"{path}.name", f"Duplicate name {node.name!r}")

@@ -1,16 +1,24 @@
 from pydei.core import can_contain, check_value, node_props
-from pydei.core.registry import CROSS_AXIS, MAIN_AXIS, PROP_CATEGORIES, REGISTRY, get_spec
+from pydei.core.registry import (
+    CROSS_AXIS,
+    MAIN_AXIS,
+    PROP_CATEGORIES,
+    REGISTRY,
+    ROOTS,
+    get_spec,
+)
 
 
 def test_registry_has_the_components():
     fields = {"TextField", "TextArea", "CheckBox", "Select"}
     layouts = {"Column", "Row", "Grid", "Stack", "TabView", "Tab"}
-    assert set(REGISTRY) == {"Form", "Label", "Button", "Image"} | layouts | fields
+    roots = {"Form", "Dialog"}
+    assert set(REGISTRY) == roots | {"Label", "Button", "Image", "Table"} | layouts | fields
 
 
 def test_containers():
     layouts = {t for t, s in REGISTRY.items() if s.category == "Layouts"}
-    assert {t for t, s in REGISTRY.items() if s.is_container} == {"Form"} | layouts
+    assert {t for t, s in REGISTRY.items() if s.is_container} == {"Form", "Dialog"} | layouts
 
 
 def test_a_container_gives_properties_to_its_children():
@@ -68,7 +76,7 @@ def test_common_properties():
     common |= {"margin", "padding", "bgcolor", "border_radius", "visible", "disabled", "tooltip"}
     text = {"color", "font_family", "size", "bold", "italic", "semantics_label"}
     fields = ("TextField", "TextArea", "CheckBox", "Select")
-    for name in ("Column", "Row", "Grid", "Stack", "TabView", "Button", *fields):
+    for name in ("Column", "Row", "Grid", "Stack", "TabView", "Button", "Table", *fields):
         assert common <= {p.name for p in get_spec(name).props}
     for name in ("Label", "Image"):
         assert common - {"disabled"} <= {p.name for p in get_spec(name).props}
@@ -76,3 +84,9 @@ def test_common_properties():
         assert text <= {p.name for p in get_spec(name).props}
     assert get_spec("Row").prop("padding").default == 0
     assert get_spec("Button").prop("padding").default is None  # the one Material gives it
+
+
+def test_a_root_is_in_nothing():
+    assert ROOTS == ("Form", "Dialog")
+    assert not can_contain("Column", "Dialog") and not can_contain("Dialog", "Form")
+    assert can_contain("Dialog", "Table")

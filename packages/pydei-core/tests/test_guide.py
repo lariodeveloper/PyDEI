@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from pydei.core import COLOR_ROLES, REGISTRY
+from pydei.core import COLOR_ROLES, REGISTRY, ROOTS
 
 DOCS = Path(__file__).parents[3] / "docs" / "guide"
 GUIDE = DOCS / "designer.md"
@@ -43,9 +43,9 @@ def test_component_section(name):
     own = section(name)
     rows = re.findall(r"^\| `(\w+)` \| (.+?) \| (.+?) \|$", own, re.M)
     expected = {p.name: shown(p.default) for p in REGISTRY[name].props}
-    if name == "Form":
+    if name in ROOTS:
         expected["title"] = "file name"  # what a new form gets
-    shared = {} if name in ("Form", "Tab") else common(name)
+    shared = {} if name in (*ROOTS, "Tab") else common(name)
     documented = {prop: default for prop, default, _ in rows}
     assert not documented.items() & shared.items()  # a repeated one has another default
     assert shared | documented == expected

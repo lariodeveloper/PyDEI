@@ -8,6 +8,7 @@ import flet as ft
 
 from pydei.core import get_spec
 
+from .dialog import Dialog, on_key, set_page
 from .events import dispatch, report_error
 from .form import Form
 from .renderer import flet_color
@@ -47,13 +48,23 @@ def set_up_window(page: ft.Page, props: dict[str, object]) -> None:
 
 
 def run(form_class: type[Form]) -> None:
+    if issubclass(form_class, Dialog):
+        name = form_class.__name__
+        raise TypeError(f"{name} is a Dialog: run a Form, and open {name} from it with show()")
+
     async def main(page: ft.Page) -> None:
         set_loop(asyncio.get_running_loop())
+        set_page(page)
         form = form_class()
         root = form._doc.form
         set_up_window(page, root.props)
         form.page = page
         report_display_errors(page)
+
+        async def on_keyboard(e: ft.KeyboardEvent) -> None:
+            await on_key(e, form)
+
+        page.on_keyboard_event = on_keyboard
         page.add(*form.controls)
         await bring_to_front(page)
         event = form.load_event()

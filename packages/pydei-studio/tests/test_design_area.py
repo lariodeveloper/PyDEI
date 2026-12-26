@@ -7,6 +7,7 @@ import flet as ft
 import pytest
 
 from pydei.designer import create_project, ops
+from pydei.runtime.table import TableView
 from pydei.studio.design_area import build_design_area
 from pydei.studio.environment import find_runtime_dir
 from pydei.studio.state import StudioState
@@ -502,3 +503,62 @@ def test_a_tab_fills_only_a_tab_view_with_a_height(state):
     assert not frames(build_design_area(state, None), {})[label.id].expand
     ops.set_prop(state.doc, view.id, "height", 200)
     assert frames(build_design_area(state, None), {})[label.id].expand
+
+
+def texts(control):
+    found = [control.value] if isinstance(control, ft.Text) else []
+    for child in [getattr(control, "content", None), *(getattr(control, "controls", None) or [])]:
+        if isinstance(child, ft.Control):
+            found += texts(child)
+    return found
+
+
+def test_a_table_in_the_canvas(state):
+    [table] = fill(state, "Table")
+
+    def shown():
+        return texts(build_design_area(state, None))
+
+    assert "table1: add its columns in the Inspector" in shown()
+    ops.set_prop(state.doc, table.id, "columns", [{"title": "Name"}, {"title": ""}])
+    assert shown() == ["Name", "", "Name 1", "1", "Name 2", "2", "Name 3", "3"]
+    view = drawn(build_design_area(state, None), TableView)
+    assert not view.keys.can_request_focus
+    [row] = fill(state, "Row")
+    row.children = [table]
+    assert shown() == ["table1: set its width, or turn on expand"]
+
+
+@pytest.fixture
+def ask(state):
+    state.new_form("ask", "Dialog")
+    return state
+
+
+def test_a_dialog_in_the_canvas(ask):
+    form = ask.doc.form
+    column, row = form.children
+    field = ops.add_component(ask.doc, "TextField", form.id, 0)
+    ops.set_prop(ask.doc, field.id, "expand", True)
+    canvas = Canvas(ask)
+    box = canvas.stack("ask").controls[0]
+    assert (box.width, box.height, box.border_radius) == (400, None, 28)
+    assert box.bgcolor == ft.Colors.SURFACE_CONTAINER_HIGH
+    assert texts(box)[0] == "Ask"
+    assert not frames(canvas.area, {})[field.id].expand  # it has the height of its content
+    ops.set_prop(ask.doc, form.id, "height", 300)
+    ops.set_prop(ask.doc, form.id, "bgcolor", "error")
+    canvas = Canvas(ask)
+    assert frames(canvas.area, {})[field.id].expand
+    assert canvas.stack("ask").controls[0].bgcolor == ft.Colors.ERROR
+
+
+def test_drop_in_the_free_space_of_a_dialog(ask):
+    canvas = Canvas(ask, column1=(352, 40), row1=(352, 32))
+    title = drawn(canvas.area, ft.Text)
+    title.on_size_change(SimpleNamespace(width=50, height=32))
+    # padding 24, title 32, space 16: the column is from 72 to 112, and the row from 122 to 154
+    canvas.move("Label", "ask", 30, 115)
+    assert canvas.mark("row1") == "top"
+    canvas.move("Label", "ask", 30, 160)
+    assert canvas.mark("row1") == "bottom"

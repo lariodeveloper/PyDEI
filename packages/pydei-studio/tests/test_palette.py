@@ -10,6 +10,7 @@ from pydei.studio.palette import Palette, component_icon
 
 LAYOUTS = ["Column", "Row", "Grid", "Stack", "TabView"]
 ALL = LAYOUTS + ["Label", "Button", "TextField", "TextArea", "CheckBox", "Select", "Image"]
+ALL += ["Table"]
 
 
 @pytest.fixture
@@ -23,7 +24,7 @@ def search(palette, text):
 
 
 def test_shows_every_component_but_the_form(palette):
-    assert palette.shown == ALL == [t for t in REGISTRY if t not in ("Form", "Tab")]
+    assert palette.shown == ALL == [t for t in REGISTRY if t not in ("Form", "Dialog", "Tab")]
 
 
 def test_every_component_has_its_own_icon():

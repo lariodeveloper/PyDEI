@@ -200,3 +200,9 @@ def test_keys_are_for_the_text_while_typing(state):
 
 def test_held_keys():
     assert all(type(key) is bool for key in held_keys())
+
+
+def test_a_root_does_not_wrap(state):
+    menu = ComponentMenu(state, ft.Text())
+    state.select(buttons(state)[0].id)
+    assert not {"Form", "Dialog", "Tab"} & {item.data for item in menu._items()}

@@ -3,7 +3,7 @@ import uuid
 import flet as ft
 import pytest
 
-from pydei.core import REGISTRY, Node
+from pydei.core import REGISTRY, ROOTS, Node
 from pydei.runtime import renderer
 from pydei.runtime.renderer import apply_prop
 
@@ -85,7 +85,7 @@ def test_expand_false_is_left_unset():
 
 @pytest.mark.parametrize(
     "kind",
-    [kind for kind in REGISTRY if kind not in ("Form", "Tab")],
+    [kind for kind in REGISTRY if kind not in (*ROOTS, "Tab")],
 )
 def test_the_box_has_the_size_and_the_place(kind):
     props = {"width": 50, "min_height": 9, "margin": {"left": 3}, "visible": False}

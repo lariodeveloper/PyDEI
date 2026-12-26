@@ -97,7 +97,14 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Canvas: tema do app em desenho | O canvas não segue o tema da IDE, mas segue o do Windows. Falta escolher claro ou escuro para o app. | 0.4 |
 | Canvas: edição | Alças que ajustam largura e altura quando o layout permite. | 0.4 |
 | Canvas: Preview | Testar o form sem as marcações do designer. | 0.4 |
-| Table: paginação | A Table desenhará todas as linhas: cerca de 0,4 s para 1 000 e 2 s para 5 000 (validação de 2026-12-25). Paginar ou carregar por partes fica para quando incomodar. | Quando incomodar |
+| Table: paginação | A Table desenha todas as linhas: cerca de 0,6 s para 1 000 e 2,6 s para 5 000. Paginar ou carregar por partes fica para quando incomodar. | Quando incomodar |
+| Table: ordenar e selecionar várias | Clicar no cabeçalho não ordena, e só uma linha pode ser selecionada. | Quando fizer falta |
+| Table: conteúdo das células | Só texto: sem edição na célula, botões, imagens nem formato de número ou data. O código entrega o texto pronto. | Quando fizer falta |
+| Table: colunas largas demais | Se as larguras fixas passam da largura da tabela, o que sobra é cortado, sem rolagem horizontal. | Quando incomodar |
+| Table: leitor de tela | O foco fica num campo invisível, que não anuncia a linha selecionada. | 1.0 (acessibilidade) |
+| Dialog: título pelo código | `title` e as outras propriedades da raiz só mudam no designer, também no Form. | Quando fizer falta |
+| Mensagens: textos dos botões | `show_message` e `confirm` mostram sempre OK e Cancel. | Com a internacionalização |
+| Teclas do app | O runtime usa `page.on_keyboard_event` para Esc, Enter e as setas da Table. Um app que troca esse evento pelo `.control` perde essas teclas. | Com os atalhos de teclado do app |
 | Snap to grid e smart guides | Exigem posição por coordenadas, que só existe no container `Canvas` (requisitos §7.3). | Com o container `Canvas`, depois da 1.0 |
 | Integração com Git | Indicadores no Explorer, branch na barra de status e ícone na barra de atividades. Fora do escopo da 1.0 (requisitos §21.4). | Depois da 1.0 |
 

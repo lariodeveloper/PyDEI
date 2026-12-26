@@ -7,6 +7,8 @@ CROSS_AXIS = ("start", "center", "end", "stretch")
 IMAGE_FIT = ("contain", "cover", "fill", "none")
 TEXT_ALIGN = ("start", "center", "end")
 SIDES = ("left", "top", "right", "bottom")
+COLUMN_FIELDS = ("title", "width", "align")
+ROOTS = ("Form", "Dialog")  # what a .pydeiform holds
 # Theme colors: unlike a fixed one, they follow the light and the dark theme.
 COLOR_ROLES = (
     "primary",
@@ -55,6 +57,10 @@ class Spacing:
 
 class Options:
     """Property type: a list of different texts, one line each."""
+
+
+class Columns:
+    """Property type: a list of dicts with a "title" and maybe a "width" and an "align"."""
 
 
 @dataclass(frozen=True)
@@ -129,6 +135,7 @@ def _text(size: PropSpec) -> tuple[PropSpec, ...]:
 
 _SCROLL = PropSpec("scroll", bool, False, category="Behavior")
 _STACK_SIZE = {"width": 300, "height": 200}
+_TABLE_SIZE = {"height": 240}
 _LABEL = PropSpec("label", str, "")
 _HINT = PropSpec("hint", str, "")
 _READ_ONLY = PropSpec("read_only", bool, False, category="Behavior")
@@ -148,6 +155,18 @@ _SPECS = (
             _BGCOLOR,
             PropSpec("resizable", bool, True, category="Behavior"),
             PropSpec("maximized", bool, False, category="Behavior"),
+        ),
+        ("on_load",),
+    ),
+    ComponentSpec(
+        "Dialog",
+        "Containers",
+        True,
+        (
+            PropSpec("title", str, ""),
+            PropSpec("width", int, 400, category="Layout", minimum=280),
+            PropSpec("height", int, None, category="Layout", minimum=0),
+            _BGCOLOR,
         ),
         ("on_load",),
     ),
@@ -263,6 +282,9 @@ _SPECS = (
             *_box(None),
             _DISABLED,
             _AUTOFOCUS,
+            PropSpec("default", bool, False, category="Behavior"),
+            PropSpec("cancel", bool, False, category="Behavior"),
+            PropSpec("result", str, "", category="Behavior"),
         ),
         ("on_click",),
     ),
@@ -351,6 +373,20 @@ _SPECS = (
         ),
         (),
     ),
+    ComponentSpec(
+        "Table",
+        "Data Display",
+        False,
+        (
+            PropSpec("columns", Columns, ()),
+            _TOOLTIP,
+            # Its rows scroll, so it needs a height.
+            *(replace(p, default=_TABLE_SIZE.get(p.name, p.default)) for p in _box(0)),
+            _DISABLED,
+            _AUTOFOCUS,
+        ),
+        ("on_select", "on_open"),
+    ),
 )
 
 REGISTRY: dict[str, ComponentSpec] = {s.type: s for s in _SPECS}
@@ -370,4 +406,4 @@ def node_props(type_name: str, parent_type: str | None = None) -> tuple[PropSpec
 
 def can_contain(parent_type: str, child_type: str) -> bool:
     """Whether a container takes the component: a TabView has only tabs, and only it has them."""
-    return (parent_type == "TabView") == (child_type == "Tab")
+    return child_type not in ROOTS and (parent_type == "TabView") == (child_type == "Tab")

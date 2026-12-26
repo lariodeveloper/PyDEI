@@ -3,10 +3,14 @@
 from .model import SCHEMA_VERSION, FormDocument, Node
 from .registry import (
     COLOR_ROLES,
+    COLUMN_FIELDS,
     PROP_CATEGORIES,
     REGISTRY,
+    ROOTS,
     SIDES,
+    TEXT_ALIGN,
     Color,
+    Columns,
     ComponentSpec,
     Options,
     PropSpec,
@@ -28,11 +32,15 @@ from .validation import (
 
 __all__ = [
     "COLOR_ROLES",
+    "COLUMN_FIELDS",
     "PROP_CATEGORIES",
     "REGISTRY",
+    "ROOTS",
     "SCHEMA_VERSION",
     "SIDES",
+    "TEXT_ALIGN",
     "Color",
+    "Columns",
     "ComponentSpec",
     "FormDocument",
     "FormError",

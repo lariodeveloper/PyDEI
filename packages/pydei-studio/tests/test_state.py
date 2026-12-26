@@ -624,3 +624,9 @@ def test_move_into_the_open_tab(state, view):
     assert outline(view.children[1]) == ["tab2", "label1"]
     state.move("left")
     assert ops.find_parent(state.doc, label)[0] is state.doc.form
+
+
+def test_new_dialog(state):
+    state.new_form("edit_customer", "Dialog")
+    assert state.doc.form.type == "Dialog"
+    assert [c.name for c in state.doc.form.children] == ["column1", "row1"]

@@ -2,7 +2,7 @@ import uuid
 
 import pytest
 
-from pydei.core import REGISTRY, Node
+from pydei.core import REGISTRY, ROOTS, Node
 from pydei.runtime.components import COMPONENT_CLASSES, Component, Label
 from pydei.runtime.renderer import build_control
 
@@ -95,7 +95,7 @@ def test_unknown_type_component():
 
 
 def test_classes():
-    assert set(COMPONENT_CLASSES) == set(REGISTRY) - {"Form"}
+    assert set(COMPONENT_CLASSES) == set(REGISTRY) - set(ROOTS)
 
 
 def test_textfield_value_reflects_typed_text():

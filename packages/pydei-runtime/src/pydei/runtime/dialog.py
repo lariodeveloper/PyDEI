@@ -1,0 +1,225 @@
+"""Forms shown as dialogs, ready-made messages, and the keys of the whole app: Enter, Esc and the
+ones of a Table."""
+
+import asyncio
+from collections.abc import Awaitable, Callable, Coroutine
+
+import flet as ft
+
+from pydei.core import Node
+
+from . import renderer, table, updates
+from .components import Button
+from .events import dispatch, report_error
+from .form import Form
+from .renderer import apply_prop, dialog_box, flet_color
+
+_MESSAGE_WIDTH = 480
+
+_page: ft.Page | None = None
+
+
+def set_page(page: ft.Page | None) -> None:
+    global _page
+    _page = page
+
+
+class _Modal:
+    """A box over the window, from `show` to its answer. `press` does the key of a role
+    ("default" or "cancel") and says if something has it."""
+
+    def __init__(self, box: ft.Container, press: Callable[[str], Awaitable[bool]]) -> None:
+        self.press = press
+        self._shown, self._gone = asyncio.Event(), asyncio.Event()
+        self._answer: asyncio.Future[object] = asyncio.get_running_loop().create_future()
+        box.on_size_change = lambda e: self._shown.set()
+        self._alert = ft.AlertDialog(
+            modal=True,
+            content=box,
+            content_padding=0,
+            actions_padding=0,
+            scrollable=box.height is None,
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            on_dismiss=lambda e: self._gone.set(),
+        )
+
+    async def show(self, bgcolor: str | None = None) -> object:
+        self._alert.bgcolor = bgcolor
+        _page.show_dialog(self._alert)
+        _open.append(self)
+        try:
+            return await self._answer
+        finally:
+            _open.remove(self)
+
+    @property
+    def waiting(self) -> bool:
+        return not self._answer.done()
+
+    def answer(self, result: object) -> None:
+        if self.waiting:
+            self._answer.set_result(result)
+
+    async def take_away(self) -> None:
+        await self._shown.wait()  # Flet does not close one that is not on screen yet
+        self._alert.open = False
+        self._alert.update()
+
+    async def gone(self) -> None:
+        await self._gone.wait()
+
+
+_open: list[_Modal] = []  # the last one is on top
+
+
+def _on_loop(call: Callable[..., Coroutine], *args: object) -> object:
+    """Wait in a worker thread for what `call` returns."""
+    loop = updates.app_loop()
+    try:
+        running = asyncio.get_running_loop()
+    except RuntimeError:
+        running = None
+    if running is not None:
+        name = call.__name__
+        raise RuntimeError(f"This would freeze the window: here, use: await ...{name}()")
+    if loop is None:
+        raise RuntimeError(_NO_APP)
+    return asyncio.run_coroutine_threadsafe(call(*args), loop).result()
+
+
+_NO_APP = "A dialog opens only while an app is running"
+
+
+class Dialog(Form):
+    """A form over the window. `show()` waits until it closes and returns its result."""
+
+    _modal: _Modal | None = None
+    _last: _Modal | None = None
+
+    def show(self) -> object:
+        """For `def` methods. The result is None when the user cancels."""
+        return _on_loop(self.show_async)
+
+    async def show_async(self) -> object:
+        """For `async def` methods: `result = await dialog.show_async()`."""
+        if _page is None:
+            raise RuntimeError(_NO_APP)
+        if self._modal is not None:
+            raise RuntimeError(f"{type(self).__name__} is already open")
+        self.page = _page
+        self._modal = modal = _Modal(self.controls[0], self._press)
+        try:
+            if self._last is not None:  # the same controls cannot be in two boxes
+                await self._last.gone()
+            self._set_first_focus()
+            root = self._doc.form
+            event = self.load_event()
+            method = self.handler(root.events["on_load"]) if event else None
+            if method is not None:  # kept, so that it is not thrown away while it runs
+                self._loading = asyncio.create_task(dispatch(method, event, report_error(_page)))
+            result = await modal.show(flet_color(root.props.get("bgcolor")))
+        finally:
+            self._modal = None
+        self._last = modal
+        await modal.take_away()
+        return result
+
+    def close(self, result: object = None) -> None:
+        """Close the dialog. `show()` returns `result`."""
+        if self._modal is not None:
+            updates.call_on_loop(self._modal.answer, result)
+
+    def _build(self, node: Node, parent: Node | None = None) -> ft.Control:
+        box = super()._build(node, parent)
+        if node.type == "Button":
+            button = self.components[node.name]
+            method = button.control.on_click
+
+            async def on_click(e: object) -> None:
+                if method is not None and not await method(e):
+                    return  # it failed: what the user typed is still there
+                if button.result:
+                    self.close(button.result)
+                elif button.cancel and method is None:
+                    self.close()
+
+            button.control.on_click = on_click
+        return box
+
+    async def _press(self, role: str) -> bool:
+        if await super()._press(role):
+            return True
+        if role == "cancel":
+            self.close()
+        return role == "cancel"
+
+    def _stays(self) -> bool:
+        return self._modal is not None and self._modal.waiting
+
+    def _set_first_focus(self) -> None:
+        """The first field, or the default button, unless a component has `autofocus`."""
+        can = [c for c in self.components.values() if "autofocus" in c._values and c._usable()]
+        if any(c.autofocus for c in can):
+            return
+        first = next((c for c in can if not isinstance(c, Button)), self._button("default"))
+        if first is not None:
+            values = first._values | {"autofocus": True}
+            apply_prop(first.control, first._box, first.type, "autofocus", values)
+
+
+async def _ask(text: str, title: str, buttons: dict[str, object]) -> object:
+    """A message with these buttons, and what each one answers. Enter is the first one."""
+    if _page is None:
+        raise RuntimeError(_NO_APP)
+
+    async def press(role: str) -> bool:
+        if role == "cancel":
+            modal.answer(None)
+        return role == "cancel"
+
+    def button(name: str, result: object) -> ft.Control:
+        async def on_click(e: object) -> None:
+            modal.answer(result)
+
+        return ft.Button(name, on_click=on_click)
+
+    row = [button(name, result) for name, result in buttons.items()]
+    row[0].autofocus = True
+    box = dialog_box(title, [ft.Text(text), ft.Row(row, alignment=ft.MainAxisAlignment.END)])
+    box.max_width = _MESSAGE_WIDTH
+    modal = _Modal(box, press)
+    result = await modal.show()
+    await modal.take_away()
+    return result
+
+
+async def show_message_async(text: str, title: str = "") -> None:
+    """`show_message` for `async def` methods."""
+    await _ask(text, title, {"OK": None})
+
+
+async def confirm_async(text: str, title: str = "") -> bool:
+    """`confirm` for `async def` methods."""
+    return bool(await _ask(text, title, {"OK": True, "Cancel": False}))
+
+
+def show_message(text: str, title: str = "") -> None:
+    """Show a text and wait for the OK button. For `def` methods."""
+    _on_loop(show_message_async, text, title)
+
+
+def confirm(text: str, title: str = "") -> bool:
+    """Ask before doing something: True for OK, False for Cancel. For `def` methods."""
+    return bool(_on_loop(confirm_async, text, title))
+
+
+async def on_key(e: ft.KeyboardEvent, form: Form) -> None:
+    """A key pressed anywhere in the app, whose main form is `form`."""
+    focused = table.focused
+    if focused is not None and await focused.press(e.key):
+        return
+    press = _open[-1].press if _open else form._press
+    if e.key == "Escape" and renderer.open_menu is None:
+        await press("cancel")
+    elif e.key == "Enter" and focused is not None:  # a text field does it by itself
+        await press("default")

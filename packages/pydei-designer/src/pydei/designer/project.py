@@ -89,20 +89,34 @@ def load_project(path: Path) -> Project | None:
     return Project(root, name, root / config.get("main_form", _DEFAULT_MAIN_FORM), python)
 
 
-def new_form_document(form_name: str) -> FormDocument:
+def _button(name: str, **props: object) -> Node:
+    return Node(id=str(uuid.uuid4()), type="Button", name=name, props=props)
+
+
+def new_form_document(form_name: str, type_name: str = "Form") -> FormDocument:
+    """`type_name`: "Form", or "Dialog" for one with an OK and a Cancel button."""
     title = " ".join(part.capitalize() for part in form_name.split("_"))
     column = Node(id=str(uuid.uuid4()), type="Column", name="column1", props={"expand": True})
     form = Node(
         id=str(uuid.uuid4()),
-        type="Form",
+        type=type_name,
         name=form_name,
         props={"title": title},
         children=[column],
     )
+    if type_name == "Dialog":
+        column.props = {"horizontal_alignment": "stretch"}
+        buttons = [
+            _button("ok_button", text="OK", default=True, result="ok"),
+            _button("cancel_button", text="Cancel", cancel=True),
+        ]
+        row = Node(id=str(uuid.uuid4()), type="Row", name="row1", children=buttons)
+        row.props = {"alignment": "end"}
+        form.children.append(row)
     return FormDocument(schema_version=SCHEMA_VERSION, form=form)
 
 
-def create_form(folder: Path, form_name: str) -> Path:
+def create_form(folder: Path, form_name: str, type_name: str = "Form") -> Path:
     """Create `<form>.pydeiform`, `<form>_ui.py` and `<form>.py` in `folder`."""
     if not is_valid_form_name(form_name):
         raise ProjectError(f"Invalid form name {form_name!r}: use snake_case, e.g. customer_form")
@@ -111,7 +125,7 @@ def create_form(folder: Path, form_name: str) -> Path:
         if path.exists():
             raise ProjectError(f"{path.name} already exists")
     folder.mkdir(parents=True, exist_ok=True)
-    doc = new_form_document(form_name)
+    doc = new_form_document(form_name, type_name)
     save_form(doc, form_path)
     write_ui_module(form_path, doc)
     user_code = _USER_CLASS.format(

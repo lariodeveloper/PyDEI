@@ -44,3 +44,11 @@ def test_write_is_deterministic(tmp_path, make_doc):
     first = write_ui_module(form, make_doc(["a"])).read_bytes()
     assert write_ui_module(form, make_doc(["a"])).read_bytes() == first
     assert b"\r\n" not in first
+
+
+def test_a_dialog_has_its_own_base_class(make_doc):
+    doc = make_doc(["ok"])
+    doc.form.type = "Dialog"
+    code = generate_ui_module(doc, "edit_customer")
+    assert "from pydei.runtime import Dialog\n" in code
+    assert "class EditCustomerUI(Dialog):\n" in code

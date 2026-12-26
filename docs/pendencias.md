@@ -97,7 +97,9 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | CheckBox: rótulo desabilitado | Com `disabled`, a caixa fica cinza, mas o rótulo mantém a cor. | Quando fizer falta |
 | Image: arquivo trocado no disco | Uma imagem substituída por outra com o mesmo nome só aparece no designer depois de reabrir o Studio, porque o Flutter guarda a anterior. | Quando incomodar |
 | Grupo de foco emprestado | O Flet não tem grupo de foco, e o Tab misturaria os painéis do designer. Um `RadioGroup` sem opções faz esse papel. Na próxima mudança do cliente, um controle próprio com `FocusTraversalGroup` e `ExcludeFocus` substitui isso e o `_take_no_focus`. | Próxima mudança do cliente |
-| Canvas: Preview | Testar o form sem as marcações do designer. | 0.4 |
+| Preview: menu do Select | O menu aberto não acompanha o zoom: a 50% ele abre no tamanho normal, maior que o campo. A 100% está certo. | Quando incomodar |
+| Preview ao lado do desenho | O preview fica no lugar da área de design. Vê-los lado a lado pede uma terceira janela. | Quando fizer falta |
+| Preview: diálogo de altura automática | Puxar a altura o monta de novo, e o que foi digitado se perde. | Quando incomodar |
 | Table: paginação | A Table desenha todas as linhas: cerca de 0,6 s para 1 000 e 2,6 s para 5 000. Paginar ou carregar por partes fica para quando incomodar. | Quando incomodar |
 | Table: ordenar e selecionar várias | Clicar no cabeçalho não ordena, e só uma linha pode ser selecionada. | Quando fizer falta |
 | Table: conteúdo das células | Só texto: sem edição na célula, botões, imagens nem formato de número ou data. O código entrega o texto pronto. | Quando fizer falta |

@@ -61,6 +61,7 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Aba Problems redesenhada inteira | Cada mudança reconstrói todas as linhas e atualiza o painel todo. Atualizar só a lista e limitar o número de linhas (por exemplo 500). | Quando houver muitos problemas |
 | Teste de latência no CI | Mede cerca de 0,51 s contra o limite de 1 s; pode falhar num runner sobrecarregado. | Se falhar no CI |
 | Janelas do Studio sumiram num teste manual | Uma vez (2026-12-25), com o Studio dirigido por um script, as três janelas sumiram logo depois de uma captura de tela, com alterações por salvar. O Windows não registrou queda, a causa não foi encontrada e os mesmos passos não repetiram o caso. | Se acontecer de novo |
+| Janela do designer oculta na abertura | Uma vez (2026-12-25), com o Studio dirigido por um script, a janela do designer ficou oculta pouco depois de abrir, sem ninguém fechá-la. O estado é o mesmo de um clique no X ou de outro programa escondendo a janela. Em 18 aberturas, até quatro ao mesmo tempo e três com 55 s, não se repetiu. **View > Designer** traz a janela de volta, sem perder nada. Se repetir, registrar os eventos da janela e a posição do mouse. | Se acontecer de novo |
 | Teste do debugger instável | `test_debug_run_waits_for_the_debugger` falhou uma vez no 3.12, com três suítes ao mesmo tempo (2026-12-25), e passou nas repetições. Suspeita: o teste confere a porta conectando e desconectando, e o debugpy pode tratar isso como o fim do cliente. | Se falhar no CI |
 
 ### Studio: redesenho da interface

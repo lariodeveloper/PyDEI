@@ -53,9 +53,6 @@ uv run python scripts/build_client.py
 `flet build failed`
 :   Check that the C++ workload is installed and that Developer Mode is on, then run the script again.
 
-`A build/windows folder in the current directory overrides the PyDEI client`
-:   Start the Studio from another folder, such as the `PyDEI` folder.
-
 `uv was not found`
 :   Install uv, open a new terminal and start the Studio again.
 

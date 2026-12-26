@@ -5,6 +5,7 @@ import shutil
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -34,16 +35,21 @@ def project(tmp_path):
     return create_project(tmp_path / "app", "app", find_runtime_dir())
 
 
+def studio(tmp_path):
+    return SimpleNamespace(
+        prefs=Preferences(tmp_path.parent / f"{tmp_path.name}-prefs"), trusted=False
+    )
+
+
 def screen(tmp_path, folder=None, has_git=True):
     """A start screen where the folder dialog answers `folder`."""
     page = SimpleNamespace(update=lambda: None)
-    studio = SimpleNamespace(prefs=Preferences(tmp_path / "prefs"), theme_mode=None)
 
     async def pick(title):
         await asyncio.sleep(0)
         return folder
 
-    found = StartScreen(page, studio, has_git=has_git, pick=pick)
+    found = StartScreen(page, studio(tmp_path), has_git=has_git, pick=pick)
     return found
 
 
@@ -77,8 +83,8 @@ def test_find_shows_why_a_folder_does_not_open(tmp_path, project, shown):
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 def test_create_with_and_without_git(tmp_path, shown):
-    with_git = asyncio.run(projects.create(None, tmp_path / "Meu App", git=True))
-    without = asyncio.run(projects.create(None, tmp_path / "other", git=False))
+    with_git = asyncio.run(projects.create(None, studio(tmp_path), tmp_path / "Meu App", git=True))
+    without = asyncio.run(projects.create(None, studio(tmp_path), tmp_path / "other", git=False))
     assert with_git.name == "Meu-App" and shown == []
     assert (with_git.root / ".git").is_dir() and (with_git.root / ".gitignore").is_file()
     assert not (without.root / ".git").exists() and not (without.root / ".gitignore").exists()
@@ -86,14 +92,16 @@ def test_create_with_and_without_git(tmp_path, shown):
 
 def test_create_in_a_folder_with_files(tmp_path, shown):
     (tmp_path / "mine.txt").write_text("x", "utf-8")
-    assert asyncio.run(projects.create(None, tmp_path, git=True)) is None
+    assert asyncio.run(projects.create(None, studio(tmp_path), tmp_path, git=True)) is None
     assert "not empty" in shown[0]
     assert [p.name for p in tmp_path.iterdir()] == ["mine.txt"]
 
 
 def test_a_failed_git_init_keeps_the_project(tmp_path, shown, monkeypatch):
     monkeypatch.setattr(projects, "git_init", lambda root: "no permission")
-    assert asyncio.run(projects.create(None, tmp_path / "app", git=True)) is not None
+    assert (
+        asyncio.run(projects.create(None, studio(tmp_path), tmp_path / "app", git=True)) is not None
+    )
     assert "no permission" in shown[0]
 
 
@@ -106,10 +114,12 @@ def test_another_studio_gets_the_arguments(monkeypatch):
     started = []
     monkeypatch.setattr(projects.subprocess, "Popen", lambda command: started.append(command))
     projects.open_in_new_studio("--new")
-    assert started == [[sys.executable, "-m", "pydei.studio", "--new"]]
+    assert started == [[sys.executable, "-P", "-m", "pydei.studio", "--new"]]
 
 
-def test_existing_project(tmp_path, project, shown):
+def test_existing_project(tmp_path, project, shown, monkeypatch):
+    monkeypatch.setattr(projects, "choose", AsyncMock(return_value=1))  # restricted
+
     async def scenario(folder):
         start = screen(tmp_path, folder)
         await start.existing()
@@ -140,6 +150,24 @@ def test_a_recent_project_that_is_gone_leaves_the_list(tmp_path, shown):
 
     assert asyncio.run(scenario()) == ([], False)
     assert len(shown) == 1
+
+
+def test_cancelling_the_trust_question_keeps_the_recent_project(tmp_path, project, monkeypatch):
+    monkeypatch.setattr(projects, "choose", AsyncMock(return_value=0))
+
+    async def scenario():
+        start = screen(tmp_path)
+        projects.remember(start.studio.prefs, project.root)
+        await start.recent(project.root)
+        return projects.recent(start.studio.prefs), start.chosen.done()
+
+    assert asyncio.run(scenario()) == ([project.root], False)
+
+
+def test_a_created_project_is_trusted(tmp_path, shown):
+    made = studio(tmp_path)
+    project = asyncio.run(projects.create(None, made, tmp_path / "app", git=False))
+    assert made.trusted and made.prefs.get(f"trust:{project.root}") == "yes"
 
 
 def test_only_the_blank_option_is_on(tmp_path):

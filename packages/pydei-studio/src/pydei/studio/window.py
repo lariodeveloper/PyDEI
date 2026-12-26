@@ -36,6 +36,7 @@ class Studio:
     def __init__(self, project_path: Path | None, new_project: bool = False) -> None:
         self.project_path = project_path
         self.new_project = new_project
+        self.trusted = False  # the code of the project may run (RF-003)
         self.state: StudioState | None = None
         self.runner: AppRunner | None = None
         self.lsp: LanguageServer | None = None

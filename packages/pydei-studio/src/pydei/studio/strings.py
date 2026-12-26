@@ -130,6 +130,20 @@ TEXT: dict[str, str] = {
     "use_git_text": "Starts a repository in the project folder and adds a .gitignore.",
     "no_git": "Git was not found on this computer.",
     "git_failed": "The project was created, but Git could not start a repository: {error}",
+    "trust_title": "Do you trust this project?",
+    "trust_text": (
+        "Running a project or installing its packages runs its code on your computer. In "
+        "restricted mode you can read and edit everything, but none of its code runs."
+    ),
+    "open_restricted": "Open restricted",
+    "trust_open": "Trust and open",
+    "restricted": "Restricted mode.",
+    "restricted_text": (
+        "You can edit this project, but Run, Debug, package installation and code completion "
+        "are off."
+    ),
+    "trust_project": "Trust this project",
+    "stop_trusting": "Stop Trusting This Project",
     "standard_project": "Standard project",
     "standard_project_text": (
         "The full folder structure for a Windows app, with PyDEI's standard libraries installed."
@@ -313,12 +327,9 @@ WHATS_NEW = [
     ("Preview", "See a form working at any window size, without running the app."),
     ("Rename forms", "The files, the class and the code that uses the form change together."),
     ("Start screen", "Create and open projects without leaving the Studio."),
+    ("Trust mode", "Open a project you don't know without running any of its code."),
 ]
 
 # Startup: compiled PyDEI client (task 4.1)
 CLIENT_MISSING = "PyDEI editor client not built. Run: uv run python scripts/build_client.py"
 MONACO_MISSING = "Monaco editor files missing. Run: uv run python scripts/build_client.py"
-CLIENT_SHADOWED = (
-    "A build/windows folder in the current directory overrides the PyDEI client. "
-    "Run the Studio from another folder."
-)

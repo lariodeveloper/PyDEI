@@ -18,7 +18,7 @@ uv run pydei-studio
 
 The new project has one form, `main_window`, already open in the Designer.
 
-To come back to a project later, click **Existing Project**, or use **File > Recent Projects**. With a project open, the same items in the File menu open the other project in a second Studio. You can also give the folder on the command line: `uv run pydei-studio ../hello`.
+To come back to it later, click **Existing Project** or give the folder on the command line: `uv run pydei-studio ../hello`. [Projects](projects.md) has more.
 
 ## 2. Draw the form
 

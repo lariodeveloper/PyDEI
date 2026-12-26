@@ -18,6 +18,25 @@ The **PyDEI Designer** window is where you draw a form. To open a form, click it
 !!! note
     Undoing a new event only unbinds it. Its method stays in your code, and the Designer tells you so.
 
+### Change the size
+
+Select one component and drag one of its small squares: the right one changes the width, the bottom one the height, and the corner both. The new size shows while you drag. Let go outside the **Design Area** to give up.
+
+A square is missing when the container decides that size, for example with `expand` on. In a form or a dialog, the squares change the size of the window.
+
+### Look closer
+
+The form is drawn in its window, at its real size. A form that does not fit opens smaller.
+
+| To | Do this |
+|---|---|
+| Zoom | Hold ++ctrl++ and turn the wheel, press ++ctrl+plus++ or ++ctrl+minus++, or use the buttons above the form |
+| Go back to 100% | Press ++ctrl+0++ |
+| See the whole form | Click **Fit in the window** |
+| Move the view | Drag the background or an empty part of the form, or turn the wheel; with ++shift++ it goes sideways |
+
+The last button above the form shows it in the light or the dark theme. This changes only the Designer: your app follows the theme of Windows.
+
 ### Where a copy goes
 
 A copy is pasted at the end of the selected container, or after the selected component. With nothing selected, it goes to the end of the form. You can also open another form of the project and paste there.

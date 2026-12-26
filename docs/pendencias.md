@@ -86,16 +86,17 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Stack: mover pelo teclado | As setas não movem o componente; a posição é digitada no Inspector. Duplicar põe a cópia exatamente em cima do original. | 1.0 (acessibilidade) |
 | Canvas: foco na barra de abas | O Tab do teclado pode parar na barra de abas do canvas. O Flet não tem como tirá-la do foco; F6 leva ao painel seguinte. | Com o grupo de foco no cliente |
 | Canvas: seta do Select | A seta de um Select com valor aparece alguns pixels mais à direita que no app, porque ele é desenhado como um TextField. | Quando incomodar |
-| Canvas: aparência | Grid pontilhado (só como referência visual), moldura de janela em volta do form, limites de Rows e Columns e etiqueta com o nome do componente selecionado. | 0.4 |
+| Canvas: tema do app | O tema do canvas é só uma visualização; o app segue o do Windows. Falta fixar claro ou escuro como configuração do app, com efeito no runtime. | Quando fizer falta |
+| Canvas: roda sobre um container com rolagem | A roda rola o container e não move o canvas, mesmo se tudo couber nele. Com `Ctrl`, dá zoom e também o rola. | Quando incomodar |
+| Canvas: área do formulário em outras escalas | O que a borda e o título do Windows tomam da janela (14 × 38) foi medido a 125%. Em outras escalas, a área pode diferir até uns 2 px. | Quando incomodar |
+| Canvas: caminho do componente | A proposta mostra `main_window / column1 / row1` no rodapé. A árvore já mostra onde ele está. | Quando fizer falta |
+| Canvas: alça fora da tela | Soltar uma alça fora da área de design cancela a mudança, e o canvas não rola sozinho perto da borda. | Quando incomodar |
 | Canvas: foco dos componentes novos | O canvas não pode receber foco, senão o Tab do inspetor cai num controle que será refeito. O Flet não tem como excluir uma área do foco, então `_take_no_focus` trata cada tipo de controle à parte. Cada componente novo que aceite foco precisa entrar ali. | 0.4, com os componentes novos |
 | Select: valor separado do texto | As opções são só texto, então dois registros com o mesmo nome não se distinguem. Um formato com valor e texto pode entrar sem quebrar os projetos. | Quando fizer falta |
 | CheckBox: rótulo longo | O Flet não quebra a linha do rótulo, e ele passa da borda. O guia ensina a pôr um Label ao lado. | Quando fizer falta |
 | CheckBox: rótulo desabilitado | Com `disabled`, a caixa fica cinza, mas o rótulo mantém a cor. | Quando fizer falta |
 | Image: arquivo trocado no disco | Uma imagem substituída por outra com o mesmo nome só aparece no designer depois de reabrir o Studio, porque o Flutter guarda a anterior. | Quando incomodar |
 | Grupo de foco emprestado | O Flet não tem grupo de foco, e o Tab misturaria os painéis do designer. Um `RadioGroup` sem opções faz esse papel. Na próxima mudança do cliente, um controle próprio com `FocusTraversalGroup` e `ExcludeFocus` substitui isso e o `_take_no_focus`. | Próxima mudança do cliente |
-| Canvas: navegação | Zoom de 25% a 400% e pan. | 0.4 |
-| Canvas: tema do app em desenho | O canvas não segue o tema da IDE, mas segue o do Windows. Falta escolher claro ou escuro para o app. | 0.4 |
-| Canvas: edição | Alças que ajustam largura e altura quando o layout permite. | 0.4 |
 | Canvas: Preview | Testar o form sem as marcações do designer. | 0.4 |
 | Table: paginação | A Table desenha todas as linhas: cerca de 0,6 s para 1 000 e 2,6 s para 5 000. Paginar ou carregar por partes fica para quando incomodar. | Quando incomodar |
 | Table: ordenar e selecionar várias | Clicar no cabeçalho não ordena, e só uma linha pode ser selecionada. | Quando fizer falta |

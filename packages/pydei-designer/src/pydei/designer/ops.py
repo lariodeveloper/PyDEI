@@ -315,6 +315,12 @@ def set_props(doc: FormDocument, name: str, values: dict[str, object]) -> None:
             node.props.pop("value")  # it was one of the old options
 
 
+def resize(doc: FormDocument, node_id: str, size: dict[str, int]) -> None:
+    """Set the width, the height or both, as one change."""
+    for name, value in size.items():
+        set_prop(doc, node_id, name, value)
+
+
 def rename_component(doc: FormDocument, node_id: str, new_name: str) -> None:
     node = _node(doc, node_id)
     if node is doc.form:

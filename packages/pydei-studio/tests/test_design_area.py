@@ -8,6 +8,7 @@ import pytest
 
 from pydei.designer import create_project, ops
 from pydei.runtime.table import TableView
+from pydei.studio.canvas_view import CanvasView
 from pydei.studio.design_area import build_design_area
 from pydei.studio.environment import find_runtime_dir
 from pydei.studio.state import StudioState
@@ -138,7 +139,7 @@ def test_an_invisible_component_is_faded(state):
     area = build_design_area(state, None)
     state.select(None)
     assert frames(area, {})[label.id].opacity == 0.4
-    text = drawn(area, ft.Text)
+    text = drawn(form_of(area), ft.Text)
     assert text.value == "Label"
     assert all(c.visible for c in ancestors(area, text))
 
@@ -160,7 +161,7 @@ def test_background_of_the_form(state):
     ops.set_prop(state.doc, state.doc.form.id, "bgcolor", "primary_container")
     area = build_design_area(state, None)
     state.select(None)
-    assert drawn(area, ft.Stack).controls[0].bgcolor == ft.Colors.PRIMARY_CONTAINER
+    assert drawn(form_of(area), ft.Stack).controls[0].bgcolor == ft.Colors.PRIMARY_CONTAINER
 
 
 def test_click_selects_at_once_and_a_second_one_opens_the_event(state):
@@ -202,7 +203,7 @@ def draw(state, kind, control, **props):
     node = ops.add_component(state.doc, kind, column.id, 0)
     node.props.update(props)
     area = build_design_area(state, None)
-    return drawn(area, control)
+    return drawn(form_of(area), control)
 
 
 def test_check_box_in_the_canvas(state):
@@ -243,19 +244,26 @@ def test_image_in_the_canvas(state):
 # Drop and layouts (spec 2026-12-26-layout-components)
 
 
+def form_of(area):
+    """The form in the canvas, without the window around it."""
+    found = drawn(drawn(area, ft.DragTarget), ft.DragTarget)  # the first is for the handles
+    return ancestors(area, found)[-1]
+
+
 class Canvas:
     """Drags over the canvas, with a size for each component."""
 
     def __init__(self, state, **sizes):
         self.state, self.names = state, {n.name: n for n in state.doc.iter_nodes()}
-        self.area = build_design_area(state, None)
+        self.view = CanvasView()
+        self.area = build_design_area(state, None, view=self.view)
         for name, size in sizes.items():
             self.stack(name).on_size_change(SimpleNamespace(width=size[0], height=size[1]))
 
     def frame(self, name):
         node = self.names[name]
         if node is self.state.doc.form:
-            return drawn(self.area, ft.GestureDetector)
+            return form_of(self.area)
         return frames(self.area, {})[node.id].content.content
 
     def stack(self, name):
@@ -404,7 +412,7 @@ def test_nothing_changes_the_size(state):
     for name in ("label1", "row1"):
         first, *over = canvas.stack(name).controls
         assert first.left is None
-        assert all(None not in (c.left, c.right) or c.width for c in over)
+        assert all((c.left, c.right) != (None, None) for c in over)  # they take no space
 
 
 def test_drop_in_a_stack(state):
@@ -517,7 +525,7 @@ def test_a_table_in_the_canvas(state):
     [table] = fill(state, "Table")
 
     def shown():
-        return texts(build_design_area(state, None))
+        return texts(form_of(build_design_area(state, None)))
 
     assert "table1: add its columns in the Inspector" in shown()
     ops.set_prop(state.doc, table.id, "columns", [{"title": "Name"}, {"title": ""}])
@@ -555,10 +563,144 @@ def test_a_dialog_in_the_canvas(ask):
 
 def test_drop_in_the_free_space_of_a_dialog(ask):
     canvas = Canvas(ask, column1=(352, 40), row1=(352, 32))
-    title = drawn(canvas.area, ft.Text)
+    title = drawn(form_of(canvas.area), ft.Text)
     title.on_size_change(SimpleNamespace(width=50, height=32))
     # padding 24, title 32, space 16: the column is from 72 to 112, and the row from 122 to 154
     canvas.move("Label", "ask", 30, 115)
     assert canvas.mark("row1") == "top"
     canvas.move("Label", "ask", 30, 160)
     assert canvas.mark("row1") == "bottom"
+
+
+def test_the_mouse_under_zoom(state):
+    fill(state, "Label", "Button")
+    canvas = Canvas(state, label1=(50, 20), button1=(60, 40))
+    canvas.view.scale = 2
+    canvas.frame("button1").on_hover(SimpleNamespace(local_position=ft.Offset(0, 30)))
+    canvas.move("button1", "label1", y=-10)  # the mouse is 15 below that corner
+    assert canvas.mark("label1") == "top"
+    canvas.move("button1", "label1", y=0)
+    assert canvas.mark("label1") == "bottom"
+
+
+def test_drop_in_a_stack_under_zoom(state):
+    """A component dropped where its corner is, not where the corner of its picture is."""
+    [stack] = fill(state, "Stack")
+    label = ops.add_component(state.doc, "Label", stack.id, 0, (0, 0))
+    canvas = Canvas(state)
+    canvas.view.scale = 2
+    canvas.frame("label1").on_hover(SimpleNamespace(local_position=ft.Offset(20, 10)))
+    canvas.drop("label1", "stack1", x=90, y=55)  # the mouse is at 100, 60
+    assert label.props == {"left": 80, "top": 50}
+
+
+def grips(canvas, name):
+    """The handles of a component on screen, by the sizes they change."""
+    found = {}
+    for control in canvas.stack(name).controls:
+        if isinstance(control.data, tuple) and control.visible:
+            found[control.data] = control.content
+    return found
+
+
+W, H = ("width",), ("height",)
+ALL = {W, H, W + H}
+
+
+@pytest.mark.parametrize(
+    ("parent", "around", "props", "shown"),
+    [
+        ("Column", {}, {}, ALL),
+        ("Column", {"expand": True}, {"expand": True}, {W}),
+        ("Column", {}, {"expand": True}, ALL),  # no height to fill: it is not obeyed
+        ("Column", {"horizontal_alignment": "stretch"}, {}, {H}),
+        ("Row", {}, {"expand": True}, {H}),
+        ("Row", {"vertical_alignment": "stretch"}, {}, {W}),
+        ("Grid", {}, {}, {H}),
+        ("Stack", {}, {"left": 1, "right": 1}, {H}),
+        ("Stack", {}, {"left": 1, "top": 1, "bottom": 1}, {W}),
+    ],
+)
+def test_handles_only_where_the_layout_obeys(state, parent, around, props, shown):
+    state.doc.form.children[0].props["expand"] = True
+    [box] = fill(state, parent)
+    box.props.update(around)
+    [button] = fill(state, "Button", parent=box)
+    button.props.update(props)
+    state.select(button.id)
+    canvas = Canvas(state, button1=(100, 40))
+    assert set(grips(canvas, "button1")) == shown
+
+
+def test_handles_need_one_component_with_room(state):
+    label, button = fill(state, "Label", "Button")
+    canvas = Canvas(state, label1=(50, 20), button1=(100, 40))
+    assert grips(canvas, "button1") == {}
+    state.select(button.id)
+    assert set(grips(canvas, "button1")) == ALL
+    canvas.view.scale = 0.25  # 25 x 10 on the screen
+    canvas.view.on_zoom()
+    outline = canvas.stack("button1").controls[1]
+    assert outline.border.top.width == 8  # 2 on the screen
+    assert set(grips(canvas, "button1")) == {W}
+    assert (
+        grips(canvas, "button1")[W].content.content.width == 32
+    )  # 8 on the screen, and all of it works
+    canvas.view.scale = 1
+    state.toggle(label.id)
+    assert grips(canvas, "button1") == {}
+
+
+def pull(canvas, name, sizes, x, y):
+    """`x` and `y`: how far, on the screen. The mouse is held at 3, 3 of the handle."""
+    grip, target = grips(canvas, name)[sizes], drawn(canvas.area, ft.DragTarget)
+    place = {"local_position": ft.Offset(3, 3), "global_position": ft.Offset(103, 203)}
+    grip.content.on_hover(SimpleNamespace(**place))
+    event = SimpleNamespace(src=grip, global_position=ft.Offset(100 + x, 200 + y))
+    canvas.frame("column1").content.on_move(event)
+    target.on_move(event)
+    assert "button1" not in texts(canvas.area)  # its size instead
+    target.on_leave(event)
+    if name == "button1":
+        assert name in texts(canvas.area)
+    target.on_move(event)
+    target.on_accept(event)
+
+
+def test_pull_a_handle(state):
+    [button] = fill(state, "Button")
+    button.props["margin"] = 5
+    state.select(button.id)
+    canvas = Canvas(state, button1=(110, 50))
+    canvas.view.scale = 2
+    pull(canvas, "button1", W + H, 40, 20)
+    assert (button.props["width"], button.props["height"]) == (120, 50)
+    state.undo()
+    button = state.doc.form.children[0].children[0]
+    assert "width" not in button.props and "height" not in button.props
+    button.props.update(min_width=80, max_width=130)
+    for x, width in ((-900, 80), (900, 130)):
+        state.select(button.id)
+        canvas.names["button1"] = button
+        canvas.stack("button1").on_size_change(SimpleNamespace(width=110, height=50))
+        pull(canvas, "button1", W, x, 700)
+        assert button.props["width"] == width and "height" not in button.props
+
+
+def test_pull_the_form(state):
+    form = state.doc.form
+    state.select(form.id)
+    canvas = Canvas(state)
+    client = drawn(canvas.area, ft.Card).content  # the size inside the window
+    assert (client.width, client.height) == (800 - 14, 600 - 38)
+    canvas.stack(form.name).on_size_change(SimpleNamespace(width=786, height=562))
+    pull(canvas, form.name, W + H, 10, -20)
+    assert (form.props["width"], form.props["height"]) == (810, 580)
+
+
+def test_the_name_of_what_is_selected(state):
+    [button] = fill(state, "Button")
+    canvas = Canvas(state)
+    assert "button1" not in texts(canvas.area)
+    state.select(button.id)
+    assert "button1" in texts(canvas.area)

@@ -5,6 +5,7 @@ from pathlib import Path
 ASSETS = Path(__file__).parent
 LOGO_ICO = ASSETS / "logo.ico"
 LOGO_PNG = ASSETS / "logo.png"
+DOTS_PNG = ASSETS / "dots.png"  # behind the form in the designer
 
 
 def icon_path(name: str) -> Path:

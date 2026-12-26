@@ -5,6 +5,7 @@ import flet as ft
 from pydei.designer import user_path
 
 from .assets import LOGO_ICO
+from .canvas_view import CanvasView
 from .component_menu import press_key
 from .design_area import build_design_area
 from .dialogs import show_message
@@ -14,6 +15,12 @@ from .strings import TEXT
 from .theme import apply_theme
 from .tree import Tree
 from .window import Studio
+
+ZOOM_KEYS = {
+    **dict.fromkeys(("=", "+", "Numpad Add"), (CanvasView.step, 1)),
+    **dict.fromkeys(("-", "Numpad Subtract"), (CanvasView.step, -1)),
+    **dict.fromkeys(("0", "Numpad 0"), (CanvasView.zoom_to, 1)),
+}
 
 
 def panel(
@@ -57,21 +64,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
     state.on_error = lambda text: show_message(page, text)
     tree = Tree(state, studio.open_event_method)
     no_form = ft.Text(TEXT["no_form"], color=ft.Colors.ON_SURFACE_VARIANT)
-    # The form keeps the runtime's default look, whatever the Studio theme (as in Delphi). The
-    # Card is a Material: it resets the default text style, which a theme alone leaves alone.
-    surface = ft.Container(
-        ft.Card(
-            build_design_area(state, studio.open_event_method, lambda: tree.focus()),
-            bgcolor=ft.Colors.SURFACE,
-            elevation=0,
-            margin=0,
-            shape=ft.RoundedRectangleBorder(radius=0),
-            expand=True,
-        ),
-        theme=ft.Theme(),
-        theme_mode=ft.ThemeMode.SYSTEM,
-        expand=True,
-    )
+    view = CanvasView(studio.prefs)
+    surface = build_design_area(state, studio.open_event_method, lambda: tree.focus(), view)
     design = ft.Column(
         [no_form, surface],
         expand=True,
@@ -113,7 +107,12 @@ async def main(page: ft.Page, studio: Studio) -> None:
                     spacing=0,
                 ),
                 ft.VerticalDivider(width=1),
-                panel(TEXT["design_area"], design, [undo_button, redo_button], expand=True),
+                panel(
+                    TEXT["design_area"],
+                    design,
+                    [undo_button, redo_button, *view.actions],
+                    expand=True,
+                ),
                 ft.VerticalDivider(width=1),
                 panel(TEXT["inspector"], inspector.control, width=300),
             ],
@@ -125,6 +124,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     def refresh_title() -> None:
         no_form.visible = state.form_path is None
+        surface.visible = not no_form.visible
         undo_button.disabled, redo_button.disabled = not state.can_undo, not state.can_redo
         if state.form_path is None:
             page.title = TEXT["designer_title"]
@@ -166,6 +166,9 @@ async def main(page: ft.Page, studio: Studio) -> None:
         elif e.ctrl and e.key.upper() in ("Z", "Y"):
             if not inspector.editing_text():
                 redo() if e.shift or e.key.upper() == "Y" else undo()
+        elif e.ctrl and e.key in ZOOM_KEYS:
+            action, value = ZOOM_KEYS[e.key]
+            page.run_task(action, view, value)
         elif e.key == "Escape":
             palette.clear_search()
             inspector.clear_search()

@@ -2,12 +2,12 @@
 
 import asyncio
 import colorsys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 import flet as ft
 
-from pydei.core import COLOR_ROLES, PropSpec, check_value, get_spec
+from pydei.core import COLOR_ROLES, TEXT_ALIGN, PropSpec, check_value, get_spec
 from pydei.designer import IMAGE_TYPES, FileOpError, add_image, assets_dir, list_images, ops
 from pydei.runtime.renderer import flet_color
 
@@ -217,3 +217,96 @@ async def pick_options(page: ft.Page, current: Sequence[str] | None) -> list[str
 
     title = TEXT["edit_options"]
     return await _choose(page, title, lambda choose: field, accept=accept)
+
+
+_COLUMNS: PropSpec = get_spec("Table").prop("columns")
+
+
+async def pick_columns(
+    page: ft.Page, current: Sequence[Mapping[str, object]] | None
+) -> list[dict[str, object]] | None:
+    """The columns of a Table, one on each line."""
+    lines = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
+    error = ft.Text(size=12, color=ft.Colors.ERROR)
+
+    def update(control: ft.Control = lines) -> None:
+        try:
+            control.update()
+        except RuntimeError:  # the dialog is not open yet
+            pass
+
+    def button(icon: ft.Icons, tooltip: str, action: Callable[[], None]) -> ft.IconButton:
+        def on_click(e: ft.Event) -> None:
+            action()
+            update()
+
+        return ft.IconButton(icon, icon_size=16, tooltip=TEXT[tooltip], on_click=on_click)
+
+    def add(column: Mapping[str, object]) -> None:
+        def field(name: str, **kwargs: object) -> ft.TextField:
+            value = str(column.get(name) or "")
+            label = TEXT[f"column_{name}"]
+            return ft.TextField(value, label=label, dense=True, text_size=13, **kwargs)
+
+        def move(step: int) -> None:
+            index = lines.controls.index(line)
+            lines.controls.remove(line)
+            lines.controls.insert(max(index + step, 0), line)
+
+        def on_submit(e: ft.Event) -> None:
+            add({})
+            update()
+
+        title = field("title", expand=True, autofocus=True, on_submit=on_submit)
+        align = ft.Dropdown(
+            label=TEXT["column_align"],
+            value=column.get("align") or TEXT_ALIGN[0],
+            options=[ft.DropdownOption(key=name, text=name) for name in TEXT_ALIGN],
+            dense=True,
+            text_size=13,
+            width=110,
+            height=36,
+            content_padding=ft.Padding.symmetric(horizontal=8, vertical=10),
+        )
+        line = ft.Row(
+            [
+                title,
+                field("width", width=80),
+                align,
+                button(ft.Icons.ARROW_UPWARD, "move_up", lambda: move(-1)),
+                button(ft.Icons.ARROW_DOWNWARD, "move_down", lambda: move(1)),
+                button(ft.Icons.DELETE_OUTLINE, "delete", lambda: lines.controls.remove(line)),
+            ],
+            spacing=4,
+        )
+        lines.controls.append(line)
+
+    def accept(choose: Callable[[list[dict[str, object]]], None]) -> None:
+        columns = []
+        error.value = None
+        for line in lines.controls:
+            title, width, align = (control.value.strip() for control in line.controls[:3])
+            if width and not width.isdecimal():
+                error.value = TEXT["column_width_error"].format(text=width)
+                break
+            if title or width:
+                columns.append({"title": title})
+                if width:
+                    columns[-1]["width"] = int(width)
+                if align != TEXT_ALIGN[0]:
+                    columns[-1]["align"] = align
+        error.value = error.value or check_value(_COLUMNS, columns)
+        if error.value:
+            update(error)
+        else:
+            choose(columns)
+
+    def content(choose: Callable) -> ft.Control:
+        plus = button(ft.Icons.ADD, "add_column", lambda: add({}))
+        note = ft.Text(TEXT["column_width_help"], size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        controls = [lines, error, ft.Row([plus, note], spacing=4)]
+        return ft.Column(controls, width=520, height=340)
+
+    for column in current or ({},):
+        add(column)
+    return await _choose(page, TEXT["edit_columns"], content, accept=accept)

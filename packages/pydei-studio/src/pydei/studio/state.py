@@ -124,8 +124,8 @@ class StudioState:
         if self.form_path.read_bytes() != before:
             self.on_saved(self.form_path)
 
-    def new_form(self, name: str) -> Path:
-        path = create_form(self.project.root / "src" / "forms", name)
+    def new_form(self, name: str, type_name: str = "Form") -> Path:
+        path = create_form(self.project.root / "src" / "forms", name, type_name)
         self.open_form(path)
         return path
 

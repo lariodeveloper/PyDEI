@@ -244,22 +244,30 @@ async def main(page: ft.Page, studio: Studio) -> None:
     )
     studio.ready.set()
 
-    async def on_new_form(e: ft.Event) -> None:
+    async def new_form(type_name: str) -> None:
+        """`type_name`: "Form" or "Dialog"."""
         if not await studio.can_discard(page):
             return
         state.typing = True
         try:
-            name = await ask_text(page, TEXT["new_form"], TEXT["new_form_prompt"])
+            kind = f"new_{type_name.lower()}"
+            name = await ask_text(page, TEXT[kind], TEXT[f"{kind}_prompt"])
         finally:
             state.typing = False
         if name:
             try:
-                state.new_form(name)
+                state.new_form(name, type_name)
             except ProjectError as exc:
                 show_message(page, str(exc))
                 return
             studio.files_changed()
             await studio.show_designer()
+
+    async def on_new_form(e: ft.Event) -> None:
+        await new_form("Form")
+
+    async def on_new_dialog(e: ft.Event) -> None:
+        await new_form("Dialog")
 
     env_status = ft.Row(
         [ft.ProgressRing(width=16, height=16), ft.Text(TEXT["preparing_env"])], visible=False
@@ -680,6 +688,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     file_items: list[tuple[str, object]] = [
         (TEXT["new_form"], on_new_form),
+        (TEXT["new_dialog"], on_new_dialog),
         (TEXT["new_file"], lambda e: explorer.new_item(folder=False)),
         (TEXT["new_folder"], lambda e: explorer.new_item(folder=True)),
         (TEXT["save"], lambda e: editor.save()),

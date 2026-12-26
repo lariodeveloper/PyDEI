@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from pydei.core import (
+    Columns,
     FormDocument,
     FormError,
     Node,
@@ -277,3 +278,38 @@ def test_tabs_only_in_a_tab_view():
     path = "form.children[0].children[0].children[1]"
     assert errors(doc_with(tabs)) == [(path, "Label cannot be in a TabView")]
     assert errors(doc_with(node("Tab", "tab2")))[0][1] == "Tab cannot be in a Column"
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ([], None),
+        ([{"title": "Name"}, {"title": "", "width": 80, "align": "end"}], None),
+        (({"title": "Name", "width": None},), None),
+        ("Name", "expected a list of columns, got str"),
+        (["Name"], "each column must be like {'title': 'Name'}"),
+        ([{"width": 80}], "each column must be like {'title': 'Name'}"),
+        ([{"title": "Name", "size": 8}], "'size' is not one of: title, width, align"),
+        ([{"title": "a\nb"}], "a title must be a text in one line"),
+        ([{"title": 3}], "a title must be a text in one line"),
+        ([{"title": "Name", "width": 0}], "a width must be a whole number, 1 or more"),
+        ([{"title": "Name", "width": True}], "a width must be a whole number, 1 or more"),
+        ([{"title": "Name", "align": "left"}], "'left' is not one of: start, center, end"),
+    ],
+)
+def test_columns(value, message):
+    assert check_value(PropSpec("columns", Columns, ()), value) == message
+
+
+def test_a_dialog_is_a_root_with_its_own_reserved_names():
+    dialog = node("Dialog", "ask", children=[node("Button", "close")])
+    doc = FormDocument(schema_version=1, form=dialog)
+    assert errors(doc) == [("form.children[0].name", "Invalid name 'close'")]
+    dialog.children[0].name = "ok"
+    assert validate(doc) == []
+    assert validate(doc_with(node("Button", "close"))) == []  # only in a Dialog
+    assert is_valid_name("show") and not is_valid_name("show", "Dialog")
+    path = "form.children[0].children[0]"
+    assert errors(doc_with(node("Dialog", "ask"))) == [(path, "Dialog cannot be in a Column")]
+    doc.form = node("Column", "column1")
+    assert ("form.type", "Root component must be a Form or Dialog, not Column") in errors(doc)

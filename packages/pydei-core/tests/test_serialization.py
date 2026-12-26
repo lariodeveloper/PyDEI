@@ -87,3 +87,11 @@ def test_empty_options_are_omitted():
     assert '"options"' not in dumps(doc)
     select.props["options"] = ["SP"]
     assert loads(dumps(doc)).form.props == {"options": ["SP"]}
+
+
+def test_column_fields_have_a_fixed_order():
+    columns = [{"align": "end", "width": 80, "title": "Age"}]
+    table = Node(id=str(uuid.uuid4()), type="Table", name="t", props={"columns": columns})
+    out = dumps(FormDocument(schema_version=1, form=table))
+    assert out.index('"title"') < out.index('"width"') < out.index('"align"')
+    assert dumps(loads(out)) == out

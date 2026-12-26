@@ -615,3 +615,26 @@ def test_open_tab(tabs):
     view.children = []
     assert open_tab(view, {}) is None
     assert slot_towards(doc, ids(doc, "button1"), "right") is None
+
+
+def test_columns_of_a_table(make_doc):
+    doc = make_doc([])
+    table = add_component(doc, "Table", doc.form.children[0].id, 0)
+    set_prop(doc, table.id, "columns", [{"title": "Name"}])
+    assert table.props == {"columns": [{"title": "Name"}]}
+    with pytest.raises(OperationError, match="columns: a width must be"):
+        set_prop(doc, table.id, "columns", [{"title": "Name", "width": 0}])
+    set_prop(doc, table.id, "columns", [])
+    assert table.props == {}
+
+
+def test_names_reserved_in_a_dialog(make_doc):
+    doc = make_doc(["a", "close"])
+    button = doc.form.children[0].children[0]
+    copied = doc.form.children[0].children[1].model_copy(deep=True)
+    doc.form.children[0].children.pop()
+    doc.form.type = "Dialog"
+    with pytest.raises(OperationError, match="Invalid name 'show'"):
+        rename_component(doc, button.id, "show")
+    [pasted] = paste_components(doc, [copied], doc.form.children[0].id, 1, True)
+    assert pasted.name == "close1"

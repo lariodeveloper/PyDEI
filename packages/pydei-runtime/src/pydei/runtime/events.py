@@ -23,8 +23,8 @@ class Event:
 
 async def dispatch(
     method: Callable, event: Event, on_error: Callable[[str, BaseException], None]
-) -> None:
-    """`async def` runs on the Flet loop; plain `def` runs in a worker thread."""
+) -> bool:
+    """`async def` runs on the Flet loop; plain `def` runs in a worker thread. False: it failed."""
     try:
         if inspect.iscoroutinefunction(method):
             await method(event)
@@ -32,6 +32,8 @@ async def dispatch(
             await asyncio.to_thread(method, event)
     except Exception as exc:
         on_error(method.__name__, exc)
+        return False
+    return True
 
 
 def report_error(page: ft.Page | None) -> Callable[[str, BaseException], None]:

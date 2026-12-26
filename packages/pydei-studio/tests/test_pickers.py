@@ -140,3 +140,50 @@ def test_choose_an_image(tmp_path, monkeypatch):
     assert (tmp_path / "app/src/assets/photo.png").is_file()
     assert answer(pick, "photo.png", click(ft.TextButton, 0)) == "photo.png"
     assert answer(pick, "photo.png", lambda d: d.actions[0].on_click(None)) == ""
+
+
+def test_write_the_columns():
+    def act(dialog):
+        def lines():
+            return [every(row, ft.TextField) for row in every(dialog.content, ft.Row)[:-1]]
+
+        def press(line, button):
+            every(every(dialog.content, ft.Row)[line], ft.IconButton)[button].on_click(None)
+
+        def accept():
+            dialog.actions[0].on_click(None)
+
+        [error] = [t for t in every(dialog.content, ft.Text) if t.color == ft.Colors.ERROR]
+        ((title, width),) = lines()
+        assert (title.value, width.value) == ("Name", "80")
+        width.value = "wide"
+        accept()
+        assert error.value == "wide: a width must be a whole number"
+        width.value = "0"
+        accept()
+        assert "1 or more" in error.value
+        width.value = " "
+        title.on_submit(None)  # Enter: another one
+        lines()[1][0].value = "Age"
+        [_, align] = every(dialog.content, ft.Dropdown)
+        align.value = "end"
+        press(1, 0)  # up
+        press(1, 0)
+        press(0, 1)  # down and up again
+        press(1, 0)
+        title.on_submit(None)
+        press(2, 2)  # deleted
+        title.on_submit(None)  # an empty one does not count
+        accept()
+
+    found = answer(pickers.pick_columns, ({"title": "Name", "width": 80},), act)
+    assert found == [{"title": "Name"}, {"title": "Age", "align": "end"}]
+
+
+def test_the_first_column():
+    def act(dialog):
+        title, width = every(dialog.content, ft.TextField)
+        title.value, width.value = "Name", "90"
+        dialog.actions[0].on_click(None)
+
+    assert answer(pickers.pick_columns, None, act) == [{"title": "Name", "width": 90}]

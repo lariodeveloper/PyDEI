@@ -7,7 +7,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from .model import FormDocument, Node
-from .registry import SIDES, Spacing, get_spec
+from .registry import COLUMN_FIELDS, SIDES, Columns, Spacing, get_spec
 from .validation import Issue, validate
 
 
@@ -33,11 +33,16 @@ def _is_default(type_name: str, name: str, value: Any) -> bool:
 
 
 def _written(type_name: str, name: str, value: Any) -> Any:
-    """The value as it goes to the file: the sides of a spacing have a fixed order."""
+    """The value as it goes to the file: the sides of a spacing, and the fields of a
+    column, have a fixed order."""
     spec = get_spec(type_name)
     prop = spec.prop(name) if spec else None
     if prop is not None and prop.type is Spacing and isinstance(value, dict):
         return dict(sorted(value.items(), key=lambda side: SIDES.index(side[0])))
+    if prop is not None and prop.type is Columns:
+        return [
+            {name: column[name] for name in COLUMN_FIELDS if name in column} for column in value
+        ]
     return value
 
 

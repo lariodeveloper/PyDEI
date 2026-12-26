@@ -1,6 +1,6 @@
 """PyDEI components: typed wrappers over Flet controls used by the user's code."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import NoReturn
 
 import flet as ft
@@ -8,15 +8,16 @@ import flet as ft
 from pydei.core import Node, PropSpec, check_props, check_value, node_props
 
 from .renderer import apply_prop
-from .updates import request_update
+from .table import TableView
+from .updates import is_enabled, request_update, run_on_page
 
 _OWN = frozenset({"name", "type", "control"})
 # Properties the user changes on screen: read back from the Flet control.
 _EDITED_BY_USER = ("TextField", "TextArea", "CheckBox", "Select")  # its value
 
 
-class _Sides(dict):
-    """The sides of a spacing. Read-only: changing one of them would not update the screen."""
+class _ReadOnly(dict):
+    """The sides of a spacing, or a column: changing one of them would not update the screen."""
 
     def _read_only(self, *args: object, **kwargs: object) -> NoReturn:
         raise TypeError("Assign the whole property, as in: label.margin = {'left': 8}")
@@ -26,8 +27,8 @@ class _Sides(dict):
 
 def _frozen(value: object) -> object:
     if isinstance(value, dict):
-        return _Sides(value)
-    return tuple(value) if isinstance(value, list) else value
+        return _ReadOnly(value)
+    return tuple(map(_frozen, value)) if isinstance(value, list | tuple) else value
 
 
 class Component:
@@ -65,6 +66,10 @@ class Component:
             return values[name]
         raise AttributeError(f"{type(self).__name__} has no attribute {name!r}")
 
+    def _usable(self) -> bool:
+        """Whether the user can click it. Before it is on screen, its box is not its parent."""
+        return is_enabled(self.control) and is_enabled(self._box)
+
     def __dir__(self) -> list[str]:
         """The name and the properties: what a debugger shows inside the component."""
         return ["name", *self._values]
@@ -81,7 +86,7 @@ class Component:
         return f"{self.type}({', '.join(f'{k}={v!r}' for k, v in shown.items())})"
 
     def __setattr__(self, name: str, value: object) -> None:
-        if name in _OWN:
+        if name in _OWN or isinstance(getattr(type(self), name, None), property):
             object.__setattr__(self, name, value)
             return
         prop = self._props.get(name)
@@ -191,6 +196,9 @@ class Button(_WithText):
     text: str
     disabled: bool
     autofocus: bool
+    default: bool
+    cancel: bool
+    result: str
 
 
 class TextField(_WithText):
@@ -239,6 +247,55 @@ class Image(_Visual):
     semantics_label: str
 
 
+class Table(_Visual):
+    control: TableView
+    columns: Sequence[Mapping[str, object]]
+    height: int
+    disabled: bool
+    autofocus: bool
+
+    def __dir__(self) -> list[str]:
+        return [*super().__dir__(), "rows", "selected_index"]
+
+    @property
+    def rows(self) -> Sequence[Sequence[object]]:
+        """What the table shows. Assign the whole list: table.rows = [["Ana", 30], ["Bia", 31]]"""
+        return self.control.rows
+
+    @rows.setter
+    def rows(self, value: Iterable[Sequence[object]]) -> None:
+        if not isinstance(value, Iterable) or isinstance(value, str | bytes | Mapping):
+            kind = type(value).__name__
+            raise TypeError(f"{self.name}.rows: expected a list of rows, got {kind}")
+        rows = []
+        for i, row in enumerate(value):
+            if not isinstance(row, Iterable) or isinstance(row, str | bytes | Mapping):
+                raise TypeError(f"{self.name}.rows: each row must be a list of values, not {row!r}")
+            rows.append(tuple(row))
+            count, columns = len(rows[-1]), len(self.columns)
+            if count > columns:
+                message = f"row {i} has {count} values, for {columns} columns"
+                raise ValueError(f"{self.name}.rows: {message}")
+        self.control.set_rows(tuple(rows))
+        request_update(self.control)
+
+    @property
+    def selected_index(self) -> int | None:
+        """The number of the selected row, from 0, or None."""
+        return self.control.selected
+
+    @selected_index.setter
+    def selected_index(self, value: int | None) -> None:
+        if value is not None:
+            if not isinstance(value, int) or isinstance(value, bool):
+                kind = type(value).__name__
+                raise TypeError(f"{self.name}.selected_index: expected int, got {kind}")
+            if not 0 <= value < len(self.rows):
+                raise ValueError(f"{self.name}.selected_index: there is no row {value}")
+        self.control.select(value)
+        run_on_page(self.control, self.control.show_selected)
+
+
 _LAYOUTS = (Column, Row, Grid, Stack, TabView, Tab)
-_CONTROLS = (Label, Button, TextField, TextArea, CheckBox, Select, Image)
+_CONTROLS = (Label, Button, TextField, TextArea, CheckBox, Select, Image, Table)
 COMPONENT_CLASSES: dict[str, type[Component]] = {c.__name__: c for c in _LAYOUTS + _CONTROLS}

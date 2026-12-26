@@ -101,7 +101,7 @@ These are the components of this version. Every one except the Form also has a `
 
 ### Common properties
 
-Every component except the Form has the ones marked *all*.
+Every component except the Form and the Dialog has the ones marked *all*.
 
 | Property | Default | Components | What it does |
 |---|---|---|---|
@@ -118,7 +118,7 @@ Every component except the Form has the ones marked *all*.
 | `bgcolor` | auto | all | Background color |
 | `border_radius` | `0`, auto in `Button`, `TextField`, `TextArea` and `Select` | all | How round the corners are |
 | `visible` | on | all | Off hides the component, and the others take its place. The designer shows it faded |
-| `disabled` | off | `Column`, `Row`, `Grid`, `Stack`, `TabView`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | It cannot be used. In a container, neither can what is inside |
+| `disabled` | off | `Column`, `Row`, `Grid`, `Stack`, `TabView`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `Table` | It cannot be used. In a container, neither can what is inside |
 | `color` | auto | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | Color of the text |
 | `font_family` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | Name of a font installed in Windows, such as `Consolas` |
 | `bold` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | Bold text |
@@ -144,6 +144,19 @@ The window itself. Its name is the name of the file.
 | `maximized` | off | The window opens maximized |
 
 Event: `on_load`.
+
+### Dialog
+
+A form that opens over the window. See [Dialogs](#dialogs).
+
+| Property | Default | What it does |
+|---|---|---|
+| `title` | file name | Text at the top |
+| `width` | `400` | Width of the box, 280 or more |
+| `height` | auto | Height of the box. Without one, it has the height of what is inside, and `expand` does nothing for the components directly in it |
+| `bgcolor` | auto | Background color |
+
+Event: `on_load`, each time it opens.
 
 ### Column
 
@@ -244,6 +257,9 @@ One page of a TabView. It arranges its components as a Column does. It has only 
 | `text` | `Button` | Text on the button |
 | `size` | auto | Size of the text |
 | `autofocus` | off | The button has the keyboard focus when the form opens |
+| `default` | off | Enter in a text field clicks this button, unless the field has its own event for Enter |
+| `cancel` | off | Esc clicks this button |
+| `result` | empty | In a Dialog, a click closes it with this text as the result |
 
 Event: `on_click`.
 
@@ -331,9 +347,97 @@ Write in `semantics_label` what the image shows. A screen reader skips an image 
 
 Your code can also use a full path or a web address. The designer does not open those: it shows an icon with the name.
 
+### Table
+
+Rows of data that your code fills.
+
+| Property | Default | What it does |
+|---|---|---|
+| `columns` | empty | The title, the width and the alignment of each column. The columns without a width share the free space |
+| `height` | `240` | Fixed height. The rows scroll inside it, and the header stays |
+| `autofocus` | off | The table has the keyboard focus when the form opens |
+
+Give it all the rows at once, with one value for each column:
+
+```python
+self.customers.rows = [["Ana", 30], ["Bia", 25]]
+```
+
+To change one of them, change your own list and assign it to `rows` again. The rows that are the same are not drawn again.
+
+`selected_index` is the number of the selected row, from 0, or `None`. Your code can also set it.
+
+Events: `on_select`, when the user goes to another row, and `on_open`, for a double click or Enter. In both, `event.data` is the number of the row. The arrows, Page Up, Page Down, Home and End move the selection.
+
+In a Row, a Table needs a `width` or `expand`.
+
+!!! note
+    A table draws all its rows. With 5,000 of them, the first time takes a few seconds.
+
 ## New forms
 
 Choose **File > New Form** and type a name in `snake_case`, such as `customer_form`. The Studio creates its files in `src/forms`.
 
 !!! note
-    The app opens the form that `src/main.py` runs. This version has no ready-made way to open a second form from the first one.
+    The app opens the form that `src/main.py` runs. From it, your code can open [dialogs](#dialogs). This version has no ready-made way to go from one window to another.
+
+## Dialogs
+
+Choose **File > New Dialog** and type a name, such as `edit_customer`. The new dialog has an OK and a Cancel button. Add the fields to its column.
+
+Your code creates the dialog, fills it, shows it and reads it:
+
+```python
+from .edit_customer import EditCustomer
+from .main_window_ui import MainWindowUI
+
+
+class MainWindow(MainWindowUI):
+    def on_load(self, event):
+        self.data = [["Ana", "Recife"], ["Bia", "Natal"]]
+        self.customers.rows = self.data
+
+    def on_customers_open(self, event):
+        customer = self.data[event.data]
+        dialog = EditCustomer()
+        dialog.name_field.value, dialog.city_field.value = customer
+        if dialog.show() == "ok":
+            customer[:] = [dialog.name_field.value, dialog.city_field.value]
+            self.customers.rows = self.data
+```
+
+`show()` waits until the dialog closes. Then it returns the `result` of the button that closed it, or `None` for Cancel and Esc. A click outside the dialog does nothing.
+
+In an `async def` method, write `await dialog.show_async()` instead.
+
+### Check what was typed
+
+Clear the `result` of the OK button, and close the dialog in its click event:
+
+```python
+from pydei.runtime import show_message
+
+from .edit_customer_ui import EditCustomerUI
+
+
+class EditCustomer(EditCustomerUI):
+    def on_ok_button_click(self, event):
+        if self.name_field.value:
+            self.close("ok")
+        else:
+            show_message("Type a name")
+```
+
+`close()` takes any value, such as a number or a list, and `show()` returns it.
+
+### Messages and questions
+
+```python
+from pydei.runtime import confirm, show_message
+
+show_message("Saved")
+if confirm("Delete Ana?", "Customers"):
+    ...
+```
+
+The second text is the title. `confirm` returns `True` for OK, and `False` for Cancel or Esc. In an `async def` method, use `await show_message_async(...)` and `await confirm_async(...)`.

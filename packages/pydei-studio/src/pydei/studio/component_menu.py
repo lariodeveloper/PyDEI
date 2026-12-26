@@ -3,7 +3,7 @@
 
 import flet as ft
 
-from pydei.core import REGISTRY
+from pydei.core import REGISTRY, ROOTS
 
 from .state import StudioState
 from .strings import TEXT
@@ -76,6 +76,6 @@ class ComponentMenu:
                     lambda type_name=spec.type: state.wrap(type_name),
                 )
                 for spec in REGISTRY.values()
-                if spec.is_container and spec.type not in ("Form", "Tab")
+                if spec.is_container and spec.type not in (*ROOTS, "Tab")
             ),
         ]

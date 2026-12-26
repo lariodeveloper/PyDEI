@@ -1571,12 +1571,13 @@ Os principais resultados esperados são:
 | Ir para definição | Jedi via `pylsp`; F12, Ctrl+clique e Peek nativos do Monaco, com o texto dos arquivos fechados enviado ao editor; o destino abre em aba de prévia; arquivos fora do projeto e do `.venv` abrem somente leitura e não vão para o language server; Alt+← volta à posição de origem (tarefa 12) |
 | Eventos | Métodos síncronos e assíncronos |
 | Cores e espaçamentos | Cor fixa (`#RRGGBB`) ou papel do tema, que acompanha o claro e o escuro; margem e *padding* com um número ou com os lados pelo nome (spec `2026-12-25-property-types-design.md`) |
-| Diálogos | Cada Dialog é um formulário próprio, com os três arquivos, aberto pelo código, que recebe o resultado, em `def` e `async def` (spec `2026-12-25-components-validation-design.md`) |
+| Diálogos | Cada Dialog é um formulário próprio, com os três arquivos, aberto pelo código, que recebe o resultado, em `def` e `async def`. No `.pydeiform`, a raiz é do tipo `Dialog`. O código preenche os campos da instância e lê o retorno de `show()` ou `show_async()`. Os botões têm `default` (Enter), `cancel` (Esc) e `result`. Mensagens prontas: `show_message` e `confirm` (spec `2026-12-26-table-dialog-design.md`) |
+| Table | Colunas no designer e linhas pelo código, com cabeçalho fixo; não usa o `DataTable` do Flet (spec `2026-12-26-table-dialog-design.md`) |
 | Área de design | Igual ao app, com o indicador de inserção e as marcações de seleção sobrepostos, sem mudar o layout; zoom e pan pelo `InteractiveViewer` do Flet (spec `2026-12-25-components-validation-design.md`) |
 | Debugger | debugpy, dependência só do Studio: o app é executado pela pasta do debugpy do Studio com o Python do projeto, e nada é instalado no projeto. O Studio conversa com ele por um cliente DAP próprio. Numa pausa, o app inteiro para, em eventos `def` e `async def`. A parada em exceções usa o filtro `userUnhandled`, sem mudar o runtime. O RNF-014 (Python puro) não se aplica. O `pydevd` (EPL-1.0) é exceção de licença, §2.6 (spec `2026-12-25-debugpy-validation-design.md`) |
 | Segurança ao abrir projetos | Modo de confiança do projeto |
 | Documentação do projeto | Site MkDocs + Material (`mkdocs.yml` na raiz, fontes em `docs/`); documentos de desenvolvimento em português em `docs/desenvolvimento/`; site em inglês, com o guia do usuário em `docs/guide/` a partir da versão 0.2, publicado no GitHub Pages a cada release (`main`) |
-| Nomes de componentes | Identificador Python único, sem palavras reservadas, sem prefixos `_` e `on_`, e sem os nomes usados pela classe `Form` (`components`, `controls`, `handler`, `load_event`, `page`) |
+| Nomes de componentes | Identificador Python único, sem palavras reservadas, sem prefixos `_` e `on_`, e sem os nomes usados pela classe `Form` (`components`, `controls`, `handler`, `load_event`, `page`). Num Dialog, também não valem `show`, `show_async` e `close` |
 
 ## 23.2. Pontos que precisam de validação
 

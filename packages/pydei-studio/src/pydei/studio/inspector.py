@@ -10,6 +10,7 @@ from pydei.core import (
     PROP_CATEGORIES,
     SIDES,
     Color,
+    Columns,
     Node,
     Options,
     PropSpec,
@@ -21,7 +22,7 @@ from pydei.core import (
 from pydei.designer import OperationError, default_handler_name, ops
 
 from .palette import SearchBox, component_icon, section_header
-from .pickers import color_square, pick_color, pick_font, pick_image, pick_options
+from .pickers import color_square, pick_color, pick_columns, pick_font, pick_image, pick_options
 from .state import StudioState
 from .strings import TEXT
 
@@ -387,14 +388,17 @@ class Inspector:
             head.controls.append(_labelled(prop.name, editor))
             self.editors[prop.name] = editor
             return head
-        if prop.type is Options:
+        if prop.type in (Options, Columns):
+            pick, text = pick_options, TEXT["option_count"]
+            if prop.type is Columns:
+                pick, text = pick_columns, TEXT["column_count"]
             editor = ft.OutlinedButton(
-                height=32, on_click=self._chooser(node_ids, pick_options, current, apply)
+                height=32, on_click=self._chooser(node_ids, pick, current, apply)
             )
 
             def sync_count() -> None:
                 value = current()
-                count = TEXT["option_count"].format(count=len(value)) if value != _MIXED else ""
+                count = text.format(count=len(value)) if value != _MIXED else ""
                 editor.content = count or TEXT["mixed"]
 
             self._syncs.append(sync_count)

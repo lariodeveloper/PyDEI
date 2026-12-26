@@ -6,6 +6,7 @@ from collections.abc import Collection, Iterable, Iterator, Mapping
 
 from pydei.core import (
     REGISTRY,
+    ROOTS,
     SIDES,
     Color,
     ComponentSpec,
@@ -88,7 +89,7 @@ def add_component(
     at: tuple[int, int] | None = None,
 ) -> Node:
     """`at`: left and top, in a Stack."""
-    if get_spec(type_name) is None or type_name == "Form":
+    if get_spec(type_name) is None or type_name in ROOTS:
         raise OperationError(f"Cannot add a component of type {type_name!r}")
     parent = _container(doc, parent_id, index, [type_name])
     node = Node(id=str(uuid.uuid4()), type=type_name, name=next_component_name(doc, type_name))
@@ -203,7 +204,7 @@ def paste_components(
     used = here | {n.name for n in pasted}
     for node in pasted:
         node.id = str(uuid.uuid4())
-        if node.name in here:
+        if node.name in here or not is_valid_name(node.name, doc.form.type):
             node.name = next_name(used, node.name.rstrip("0123456789"))
             used.add(node.name)
         if not keep_events:
@@ -318,7 +319,7 @@ def rename_component(doc: FormDocument, node_id: str, new_name: str) -> None:
     node = _node(doc, node_id)
     if node is doc.form:
         raise OperationError("The form is named after its file and cannot be renamed here")
-    if not is_valid_name(new_name):
+    if not is_valid_name(new_name, doc.form.type):
         raise OperationError(f"Invalid name {new_name!r}")
     if any(n.name == new_name and n is not node for n in doc.iter_nodes()):
         raise OperationError(f"Name {new_name!r} is already used")

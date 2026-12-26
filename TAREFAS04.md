@@ -32,7 +32,7 @@ Os passos da release estão na tarefa 18.
 | 6 | Designer pelo teclado | RNF-011, §19.7 | 5 | Concluída |
 | 7 | Componentes simples | RF-011 | 2, 3 | Concluída |
 | 8 | Componentes de layout | RF-011, §9 | 1, 2, 3 | Concluída |
-| 9 | Table e Dialog | RF-011 | 1, 2, 3 | Pendente |
+| 9 | Table e Dialog | RF-011 | 1, 2, 3 | Concluída |
 | 10 | Canvas: aparência e navegação | RF-004, §7.2 | 1, 8 | Pendente |
 | 11 | Preview | RF-010 | 7, 8 | Pendente |
 | 12 | Eventos e métodos em sincronia | RF-013, RF-014, §10.1 | 4 | Pendente |
@@ -233,6 +233,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - Como o diálogo recebe dados de quem o abre e devolve o resultado?
 
 **Pronto quando:** um cadastro lista registros numa tabela e edita um deles num diálogo, sem usar o Flet diretamente.
+
+**Resultado:** Table no Inspector, no canvas e no runtime, e **File > New Dialog** cria um diálogo com OK e Cancel. O diálogo é um tipo de raiz novo; o código preenche os campos e lê o retorno de `show()` ou `await show_async()`. O Button ganhou `default`, `cancel` e `result`, e o runtime, `show_message` e `confirm`. A Table não usa o `DataTable`, porque o cabeçalho dele rola com as linhas. Um cadastro com os dois funcionou num app real, só com mouse e teclado. Detalhes em `docs/desenvolvimento/specs/2026-12-26-table-dialog-design.md`.
 
 ## 10. Canvas: aparência e navegação
 

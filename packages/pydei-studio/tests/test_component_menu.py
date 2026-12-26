@@ -12,7 +12,7 @@ from pydei.studio.design_area import build_design_area
 from pydei.studio.environment import find_runtime_dir
 from pydei.studio.keys import held_keys
 from pydei.studio.state import StudioState
-from pydei.studio.tree import build_tree
+from pydei.studio.tree import Tree
 
 
 @pytest.fixture
@@ -51,7 +51,7 @@ def lines(tree):
 
 
 def test_select_in_the_tree(state, held):
-    tree = build_tree(state)
+    tree = Tree(state, None).control
     ids = [b.id for b in buttons(state)]
     lines(tree)[2].on_tap(None)
     assert state.selected == ids[:1]
@@ -116,7 +116,7 @@ def open_menu(state, node):
 
     object.__setattr__(menu.control, "open", show)
     object.__setattr__(menu.control, "update", lambda: None)
-    asyncio.run(menu.open(SimpleNamespace(global_position=ft.Offset(1, 2)), node.id))
+    asyncio.run(menu.open(node.id, global_position=ft.Offset(1, 2)))
     assert opened == [{"global_position": ft.Offset(1, 2)}]
     return {i.data: i for i in menu.control.items if i.data}
 

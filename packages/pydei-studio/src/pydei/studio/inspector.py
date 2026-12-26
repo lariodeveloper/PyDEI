@@ -81,6 +81,11 @@ def _small_button(icon: ft.Icons, tooltip: str, on_click) -> ft.IconButton:
     )
 
 
+def _labelled(name: str, editor: ft.Control, expand: bool | None = None) -> ft.Control:
+    """The name is in another control, so a screen reader needs it here too."""
+    return ft.MergeSemantics(content=ft.Semantics(content=editor, label=name), expand=expand)
+
+
 class Inspector:
     """The editors are built when the selection changes and only updated otherwise, so the focus
     and the text being typed are kept. `on_event_method(node_id, event, method_name, is_async)`
@@ -89,6 +94,7 @@ class Inspector:
     def __init__(self, state: StudioState, on_event_method) -> None:
         self.state = state
         self.on_event_method = on_event_method
+        self.on_renamed: Callable[[], None] = lambda: None  # Enter in the name
         self.editors: dict[str, ft.Control] = {}  # by property; "name" is the component's name
         self.titles: dict[str, ft.Text] = {}
         self.restore: dict[str, ft.IconButton] = {}
@@ -146,6 +152,16 @@ class Inspector:
         """Whether Ctrl+Z is for a text: one not applied yet, a search or a dialog."""
         return self.state.typing and (self._unapplied is None or self._unapplied())
 
+    async def focus_name(self) -> None:
+        """F2: show the name, whatever hides it."""
+        if len(self.state.selected) != 1 or self.state.selected_id == self.state.doc.form.id:
+            return
+        self._tabs.selected_index = 0
+        self.search.value = ""
+        self._collapsed.discard(PROP_CATEGORIES[0])
+        self._search()
+        await self.editors["name"].focus()
+
     def clear_search(self) -> None:
         self._box.clear()
 
@@ -176,18 +192,16 @@ class Inspector:
             ft.Container(view, padding=ft.Padding.only(top=8))
             for view in (properties, self._events)
         ]
-        self.control.controls = [
-            header,
-            ft.Tabs(
-                length=2,
+        self._tabs = ft.Tabs(
+            length=2,
+            expand=True,
+            content=ft.Column(
+                [ft.TabBar(tabs=tabs), ft.TabBarView(controls=views, expand=True)],
                 expand=True,
-                content=ft.Column(
-                    [ft.TabBar(tabs=tabs), ft.TabBarView(controls=views, expand=True)],
-                    expand=True,
-                    spacing=0,
-                ),
+                spacing=0,
             ),
-        ]
+        )
+        self.control.controls = [header, self._tabs]
 
     # Properties
 
@@ -258,7 +272,16 @@ class Inspector:
         )
         field.disabled = node is self.state.doc.form  # the form is named after its file
         self.editors["name"] = field
-        return ft.Column([ft.Text(TEXT["name"].lower(), size=12), field], spacing=2)
+        commit = field.on_submit
+
+        def on_submit(e: ft.Event | None) -> None:
+            commit(e)
+            if not field.error:
+                self.on_renamed()
+
+        field.on_submit = on_submit
+        title = TEXT["name"].lower()
+        return ft.Column([ft.Text(title, size=12), _labelled(title, field)], spacing=2)
 
     def _text(self, node_ids: tuple[str, ...], current: Callable[[], str], apply) -> ft.TextField:
         """A field that applies its text on Enter or when it loses the focus."""
@@ -349,7 +372,7 @@ class Inspector:
                 title.value = prop.name + mixed
 
             self._syncs.append(sync_switch)
-            head.controls.append(editor)
+            head.controls.append(_labelled(prop.name, editor))
             self.editors[prop.name] = editor
             return head
         if prop.choices:
@@ -371,22 +394,21 @@ class Inspector:
                 editor.hint_text = TEXT["mixed"] if value is _MIXED else None
 
             self._syncs.append(sync_choice)
-            line = ft.Row([editor])
+            line = ft.Row([_labelled(prop.name, editor, expand=True)])
         else:
             automatic = TEXT["automatic"] if prop.default is None else None
-            editor = line = self._value_text(node_ids, current, ops.prop_text, apply, automatic)
+            editor = self._value_text(node_ids, current, ops.prop_text, apply, automatic)
+            line = _labelled(prop.name, editor)
         if prop.type is Color:
-            line = ft.Row(
-                [self._picker(node_ids, prop, pick_color, current, apply), editor], spacing=4
-            )
-            editor.expand = True
+            line.expand = True
+            picker = self._picker(node_ids, prop, pick_color, current, apply)
+            line = ft.Row([picker, line], spacing=4)
         elif prop.name == "font_family":
-            line = ft.Row(
-                [editor, self._picker(node_ids, prop, pick_font, current, apply)], spacing=4
-            )
-            editor.expand = True
+            line.expand = True
+            picker = self._picker(node_ids, prop, pick_font, current, apply)
+            line = ft.Row([line, picker], spacing=4)
         elif prop.type is Spacing:
-            line = self._spacing(node_ids, prop, editor, values, current, change)
+            line = self._spacing(node_ids, prop, line, values, current, change)
         elif prop.type in (int, float):
 
             def step(amount: int) -> None:
@@ -400,11 +422,15 @@ class Inspector:
                     change(new)
 
             less, more = self.steps[prop.name] = (
-                _small_button(ft.Icons.REMOVE, TEXT["decrease"], lambda e: step(-1)),
-                _small_button(ft.Icons.ADD, TEXT["increase"], lambda e: step(1)),
+                _small_button(
+                    ft.Icons.REMOVE, TEXT["decrease"].format(name=prop.name), lambda e: step(-1)
+                ),
+                _small_button(
+                    ft.Icons.ADD, TEXT["increase"].format(name=prop.name), lambda e: step(1)
+                ),
             )
-            editor.expand = True
-            line = ft.Row([editor, less, more], spacing=0)
+            line.expand = True
+            line = ft.Row([line, less, more], spacing=0)
         self.editors[prop.name] = editor
         return ft.Column([head, line], spacing=0)
 
@@ -463,9 +489,9 @@ class Inspector:
                 change({i: ops.set_side(value, side, text) for i, value in values().items()})
 
             field = self._value_text(node_ids, current, to_text, apply)
-            field.expand = True
             self.editors[f"{prop.name}.{side}"] = field
-            return ft.Row([ft.Text(side, size=12, width=42), field], spacing=4, expand=True)
+            labelled = _labelled(f"{prop.name} {side}", field, expand=True)
+            return ft.Row([ft.Text(side, size=12, width=42), labelled], spacing=4, expand=True)
 
         fields = [side_field(i) for i in range(len(SIDES))]
         sides = ft.Column(

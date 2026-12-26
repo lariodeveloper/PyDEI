@@ -1,6 +1,6 @@
 """State of the Studio: the open project and form. No Flet here, so it is testable."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path
 from time import monotonic
 from typing import NamedTuple
@@ -36,6 +36,8 @@ class StudioState:
         self.doc: FormDocument | None = None
         self.selected: list[str] = []  # component ids; the form is only selected alone
         self._range_start: str | None = None  # where a Shift+click begins
+        self.cursor: str | None = None  # the arrows go on from here
+        self.collapsed: set[str] = set()  # containers closed in the tree
         self._copied: list[Node] = []
         self._copied_from: Path | None = None
         self._copies: set[str] = set()  # what was copied, and what it was pasted as
@@ -50,6 +52,7 @@ class StudioState:
         self.listeners: list[Callable[[], None]] = []
 
     def _notify(self) -> None:
+        self._reveal()
         for listener in list(self.listeners):
             listener()
 
@@ -158,6 +161,7 @@ class StudioState:
         other.append(_Step(dumps(self.doc), self.selected))
         step = source.pop()
         self.doc, self.selected = loads(step.text), step.selected
+        self._range_start = self.cursor = self.selected_id
         self.dirty = step.text != self._saved
         self._last_number = (None, 0.0)
         self.revision += 1
@@ -169,8 +173,8 @@ class StudioState:
         return self.selected[-1] if self.selected else None
 
     def select(self, node_id: str | None) -> None:
+        self._range_start = self.cursor = node_id
         self._select([node_id] if node_id else [])
-        self._range_start = node_id
 
     def _select(self, node_ids: list[str]) -> None:
         self.selected = node_ids
@@ -182,27 +186,96 @@ class StudioState:
         if form_id in (node_id, *self.selected):
             self.select(node_id)
             return
-        self._range_start = node_id
+        self._range_start = self.cursor = node_id
         others = [i for i in self.selected if i != node_id]
         self._select(others if node_id in self.selected else [*others, node_id])
 
     def select_to(self, node_id: str) -> None:
         """Shift+click in the tree: select from the last clicked component to this one."""
-        order = [n.id for n in self.doc.iter_nodes()]
+        order = [n.id for n in self.visible()]
         if self._range_start not in order:
             self.select(node_id)
             return
+        self.cursor = node_id
         first, last = sorted((order.index(self._range_start), order.index(node_id)))
         self._select(order[max(first, 1) : last + 1] or [node_id])  # 0 is the form
+
+    def visible(self) -> list[Node]:
+        """The lines of the tree: every component but the ones in a closed container."""
+        hidden: set[str] = set()
+        found = []
+        for node in self.doc.iter_nodes() if self.doc else ():
+            if node.id not in hidden:
+                found.append(node)
+            if node.id in hidden or node.id in self.collapsed:
+                hidden |= {child.id for child in node.children}
+        return found
+
+    def toggle_collapsed(self, node_id: str) -> None:
+        """Open or close a container in the tree. One that closes takes the selection of what
+        is in it."""
+        if node_id not in self.collapsed:
+            self.collapsed.add(node_id)
+            shown = {n.id for n in self.visible()}
+            if not shown.issuperset(self.selected):
+                self.select(node_id)
+        else:
+            self.collapsed.discard(node_id)
+        self._notify()
+
+    def _reveal(self) -> None:
+        """Open the containers around the selected components."""
+        for node_id in self.selected if self.collapsed else ():
+            while parent := ops.find_parent(self.doc, node_id):
+                node_id = parent[0].id
+                self.collapsed.discard(node_id)
+
+    def navigate(self, key: str, extend: bool) -> None:
+        """An arrow, "home" or "end" pressed in the tree. `extend`: with Shift."""
+        lines = self.visible()
+        order = [n.id for n in lines]
+        if not order:
+            return
+        if not self.selected or self.cursor not in order:
+            self.select(self.cursor if self.cursor in order else order[0])
+            return
+        at = order.index(self.cursor)
+        node, last = lines[at], len(order) - 1
+        if key in ("left", "right"):
+            opened = bool(node.children) and node.id not in self.collapsed
+            closes = key == "left" and opened and node is not self.doc.form
+            if closes or (key == "right" and node.children and not opened):
+                self.toggle_collapsed(node.id)
+                return
+            parent = ops.find_parent(self.doc, node.id)
+            target = node.children[0] if key == "right" and opened else node
+            if key == "left" and parent:
+                target = parent[0]
+            self.select(target.id)
+            return
+        target = order[{"home": 0, "end": last, "up": max(at - 1, 0)}.get(key, min(at + 1, last))]
+        if extend:
+            self.select_to(target)
+        else:
+            self.select(target)
+
+    def move(self, direction: str) -> None:
+        """Move the selection "up", "down", "left" (out of its container) or "right" (into the
+        one next to it)."""
+        if self.doc and (place := ops.slot_towards(self.doc, self.selected, direction)):
+            self.apply(ops.move_components, self.selected, *place)
 
     def _chosen(self) -> list[Node]:
         return ops.top_nodes(self.doc, self.selected) if self.doc else []
 
     def delete_selected(self) -> None:
         """Remove the selected components."""
-        if self._chosen():
+        if nodes := self._chosen():
+            parent, index = ops.find_parent(self.doc, nodes[-1].id)
+            after = parent.children[index + 1 : index + 2] or [parent]
             self.apply(ops.remove_components, self.selected)
             self.select(None)
+            self.cursor = after[0].id  # the arrows go on from there
 
     def copy(self) -> None:
         if nodes := self._chosen():
@@ -222,13 +295,7 @@ class StudioState:
         """Paste into the selected container, or after the selected component."""
         if not self.can_paste:
             return
-        chosen = self._chosen()
-        target = chosen[-1] if chosen else self.doc.form
-        spec = get_spec(target.type)
-        if spec is not None and spec.is_container and target.id not in self._copies:
-            place = target.id, len(target.children)
-        else:
-            place = self._after(target)
+        place = self._place(self._copies)
         self._paste(self._copied, place, self._copied_from == self.form_path)
         self._copies.update(self.selected)
 
@@ -236,14 +303,29 @@ class StudioState:
         if nodes := self._chosen():
             self._paste(nodes, self._after(nodes[-1]), True)
 
+    def add(self, type_name: str) -> None:
+        """Add a component from the palette, where a paste would put it."""
+        if self.doc is not None:
+            self.select(self.apply(ops.add_component, type_name, *self._place()).id)
+
+    def _place(self, closed: Collection[str] = ()) -> tuple[str, int]:
+        """The end of the selected container, unless it is one of `closed`, or after the
+        selected component."""
+        chosen = self._chosen()
+        target = chosen[-1] if chosen else self.doc.form
+        spec = get_spec(target.type)
+        if spec is not None and spec.is_container and target.id not in closed:
+            return target.id, len(target.children)
+        return self._after(target)
+
     def _after(self, node: Node) -> tuple[str, int]:
         parent, index = ops.find_parent(self.doc, node.id)
         return parent.id, index + 1
 
     def _paste(self, nodes: list[Node], place: tuple[str, int], keep_events: bool) -> None:
         copies = self.apply(ops.paste_components, nodes, *place, keep_events)
+        self._range_start = self.cursor = copies[-1].id
         self._select([n.id for n in copies])
-        self._range_start = self.selected_id
 
     @property
     def can_wrap(self) -> bool:

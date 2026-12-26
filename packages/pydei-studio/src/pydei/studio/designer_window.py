@@ -12,7 +12,7 @@ from .inspector import Inspector
 from .palette import Palette
 from .strings import TEXT
 from .theme import apply_theme
-from .tree import build_tree
+from .tree import Tree
 from .window import Studio
 
 
@@ -23,9 +23,12 @@ def panel(
     if actions:
         header.expand = True
         header = ft.Row([header, *actions], spacing=4, height=18)
-    return ft.Container(
-        content=ft.Column([header, content], expand=True, spacing=6), padding=8, **kwargs
-    )
+    column = ft.Column([header, content], expand=True, spacing=6)
+    # Tab follows the position on the screen, across the panels. Flet has no focus group, but a
+    # RadioGroup is one, and does nothing else while it has no Radio. The design area can have one.
+    # ponytail: a control of ours in the client, with FocusTraversalGroup, when it is next changed.
+    group = column if title == TEXT["design_area"] else ft.RadioGroup(content=column)
+    return ft.Container(content=group, padding=8, **kwargs)
 
 
 async def main(page: ft.Page, studio: Studio) -> None:
@@ -51,12 +54,13 @@ async def main(page: ft.Page, studio: Studio) -> None:
     state = studio.state
     apply_theme(page, studio.theme_mode)  # the main window has read the saved choice by now
 
+    tree = Tree(state, studio.open_event_method)
     no_form = ft.Text(TEXT["no_form"], color=ft.Colors.ON_SURFACE_VARIANT)
     # The form keeps the runtime's default look, whatever the Studio theme (as in Delphi). The
     # Card is a Material: it resets the default text style, which a theme alone leaves alone.
     surface = ft.Container(
         ft.Card(
-            build_design_area(state, studio.open_event_method),
+            build_design_area(state, studio.open_event_method, lambda: tree.focus()),
             bgcolor=ft.Colors.SURFACE,
             elevation=0,
             margin=0,
@@ -93,6 +97,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
     )
     palette = Palette(state)
     inspector = Inspector(state, studio.open_event_method)
+    inspector.on_renamed = tree.focus
     page.add(
         ft.Row(
             [
@@ -100,7 +105,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
                     [
                         panel(TEXT["palette"], palette.control, expand=True),
                         ft.Divider(height=1),
-                        panel(TEXT["tree"], build_tree(state), expand=True),
+                        panel(TEXT["tree"], tree.control, expand=True),
                     ],
                     width=220,
                     spacing=0,
@@ -129,8 +134,32 @@ async def main(page: ft.Page, studio: Studio) -> None:
     state.listeners.append(refresh_title)
     refresh_title()
 
+    async def next_panel(step: int) -> None:
+        """F6: the search of the palette, the tree, the search of the Inspector."""
+        nonlocal panel_at
+        panel_at = (panel_at + step) % (3 if state.selected else 2)
+        if panel_at == 1:
+            tree.focus()
+        else:
+            await (palette, inspector)[panel_at // 2].search.focus()
+
+    panel_at = 1
+
     def on_keyboard(e: ft.KeyboardEvent) -> None:
-        if e.ctrl and e.key.upper() == "S":
+        nonlocal panel_at
+        for i, focused in enumerate((palette.searching, tree.focused, state.typing)):
+            if focused:  # Enter takes the focus out of a field, so F6 can be too late to ask
+                panel_at = i
+                break
+        if e.key in ("Enter", " "):
+            palette.key_pressed()
+        if tree.press(e):
+            return
+        if e.key == "F6":
+            page.run_task(next_panel, -1 if e.shift else 1)
+        elif e.key == "F2" and tree.focused:
+            page.run_task(inspector.focus_name)
+        elif e.ctrl and e.key.upper() == "S":
             studio.save()
         elif e.ctrl and e.key.upper() in ("Z", "Y"):
             if not inspector.editing_text():
@@ -144,4 +173,5 @@ async def main(page: ft.Page, studio: Studio) -> None:
     page.on_keyboard_event = on_keyboard
 
     page.update()
+    tree.focus()
     studio.designer_built = True

@@ -74,12 +74,14 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | `width` numa Column com `stretch` | O Flutter dá ao filho a largura inteira e ignora `width` e `max_width`. O guia avisa. | Quando incomodar |
 | JSON Schema das propriedades | O schema publicado descreve `props` como um objeto aberto; tipos e valores são conferidos só pelo `validate`. | Quando alguém usar o schema fora do Studio |
 | Rótulo acessível num leitor de tela | O `semantics_label` foi conferido no depurador de semântica do Flutter, não no Narrador. | 1.0 (acessibilidade) |
+| Designer num leitor de tela | Os rótulos foram conferidos na árvore de acessibilidade do Windows (UI Automation), sem ouvir o Narrador nem o NVDA. Falta ouvir o anúncio da seleção ao andar pela árvore. | 1.0 (acessibilidade) |
 | Seletor de cor completo | O diálogo tem as cores do tema e uma paleta de 72 cores fixas; outra cor precisa ser digitada. Faltam matiz e saturação. | Quando incomodar |
 | Aba Favorites no Inspector | As propriedades mais usadas numa aba, como no Lazarus. A busca de propriedades entrou no lugar. | Se a busca não bastar |
 | Fontes no pacote do app | `font_family` só usa fontes instaladas; não há como levar uma fonte junto com o app. | 0.5 (empacotamento) |
 | Componentes novos na biblioteca | Grid, Stack, CheckBox, ComboBox (`Select`), TabView e ScrollArea já estão no escopo da 1.0. Radio, Switch, Slider, Panel e DataGrid aparecem na proposta e estão fora dele: decidir. | 0.4 |
 | Canvas: aparência | Grid pontilhado (só como referência visual), moldura de janela em volta do form, limites de Rows e Columns, indicador de inserção mais claro e etiqueta com o nome do componente selecionado. | 0.4 |
 | Canvas: foco dos componentes novos | O canvas não pode receber foco, senão o Tab do inspetor cai num controle que será refeito. O Flet não tem como excluir uma área do foco, então `_take_no_focus` trata TextField e Button um a um. Cada componente novo que aceite foco precisa entrar ali. | 0.4, com os componentes novos |
+| Grupo de foco emprestado | O Flet não tem grupo de foco, e o Tab misturaria os painéis do designer. Um `RadioGroup` sem opções faz esse papel. Na próxima mudança do cliente, um controle próprio com `FocusTraversalGroup` e `ExcludeFocus` substitui isso e o `_take_no_focus`. | Próxima mudança do cliente |
 | Canvas: navegação | Zoom de 25% a 400% e pan. | 0.4 |
 | Canvas: tema do app em desenho | O canvas não segue o tema da IDE, mas segue o do Windows. Falta escolher claro ou escuro para o app. | 0.4 |
 | Canvas: edição | Alças que ajustam largura e altura quando o layout permite. | 0.4 |

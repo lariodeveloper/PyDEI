@@ -14,6 +14,7 @@ from pydei.designer.ops import (
     set_prop,
     set_props,
     set_side,
+    slot_towards,
     top_nodes,
     wrap_components,
 )
@@ -414,3 +415,31 @@ def test_a_missing_component_fails(nested):
         set_props(nested, "text", {"missing": "OK"})
     with pytest.raises(OperationError):
         move_components(nested, ids(nested, "button1"), "missing", 0)
+
+
+# Keyboard (spec 2026-12-26-keyboard-designer)
+
+
+@pytest.mark.parametrize(
+    ("wanted", "direction", "place"),
+    [
+        (["row1"], "up", ("column1", 0)),
+        (["row1"], "down", ("column1", 3)),
+        (["button1"], "up", None),
+        (["button4"], "down", None),
+        (["button1", "row1"], "down", ("column1", 3)),
+        (["button2"], "left", ("column1", 2)),
+        (["column1"], "left", None),  # the form is the last container
+        (["button4"], "right", ("row1", 2)),  # the one above
+        (["button1"], "right", ("row1", 2)),  # the one below
+        (["button3"], "right", None),
+        (["button1", "button2"], "up", None),  # in two containers
+        (["main_window"], "up", None),
+    ],
+)
+def test_slot_towards(nested, wanted, direction, place):
+    by_id = {n.id: n.name for n in nested.iter_nodes()}
+    found = slot_towards(nested, ids(nested, *wanted), direction)
+    assert (found and (by_id[found[0]], found[1])) == place
+    if found:
+        move_components(nested, ids(nested, *wanted), *found)

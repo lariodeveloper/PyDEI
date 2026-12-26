@@ -5,9 +5,10 @@ edit and the file on disk is left alone. The code is edited before the event is 
 failed edit leaves the form untouched.
 """
 
-from pydei.core import get_spec, is_valid_method_name
+from pydei.core import Node, get_spec, is_valid_method_name
 from pydei.designer import (
     CodeEditError,
+    default_handler_name,
     ensure_method,
     find_method,
     plan_method,
@@ -23,6 +24,15 @@ def default_event(node_type: str) -> str | None:
     """The event a double click creates: the component's first one."""
     spec = get_spec(node_type)
     return spec.events[0] if spec is not None and spec.events else None
+
+
+async def open_default_event(state: StudioState, on_event_method, node: Node) -> None:
+    """A double click on a component, or Enter: `on_event_method(node_id, event, name, False)`."""
+    state.select(node.id)
+    event = default_event(node.type)
+    if event is not None:
+        name = node.events.get(event) or default_handler_name(node.name, event)
+        await on_event_method(node.id, event, name, False)
 
 
 async def open_event_method(

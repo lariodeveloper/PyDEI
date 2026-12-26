@@ -1,15 +1,17 @@
 """Design area (spec 8.3): the form drawn by the runtime renderer, in design mode."""
 
+from collections.abc import Callable
+
 import flet as ft
 
 from pydei.core import Node, get_spec
-from pydei.designer import OperationError, default_handler_name, ops
+from pydei.designer import OperationError, ops
 from pydei.runtime.renderer import build_control, flet_color
 
 from .clicks import DoubleClick
 from .component_menu import ComponentMenu
 from .dialogs import show_message
-from .event_flow import default_event
+from .event_flow import open_default_event
 from .keys import held_keys
 from .state import StudioState
 from .strings import TEXT
@@ -44,27 +46,24 @@ def _take_no_focus(control: ft.Control) -> None:
         control.style.elevation = {disabled: 1}
 
 
-def build_design_area(state: StudioState, on_event_method) -> ft.Control:
+def build_design_area(
+    state: StudioState, on_event_method, on_picked: Callable[[], None] = lambda: None
+) -> ft.Control:
     """Rebuilt from `state.doc` whenever the state notifies its listeners. A double click opens
-    the component's default event method: `on_event_method(node_id, event, name, is_async)`."""
+    the component's default event method: `on_event_method(node_id, event, name, is_async)`.
+    `on_picked` is called after a click or a drop, to give the keys to the tree."""
     host = ft.Column(expand=True)
     clicks = DoubleClick()
     menu = ComponentMenu(state, host)
-
-    async def open_default_event(node: Node) -> None:
-        state.select(node.id)
-        event = default_event(node.type)
-        if event is not None:
-            name = node.events.get(event) or default_handler_name(node.name, event)
-            await on_event_method(node.id, event, name, False)
 
     async def on_click(node: Node) -> None:
         if any(held_keys()):
             state.toggle(node.id)
         elif clicks.again(node.id):
-            await open_default_event(node)
+            await open_default_event(state, on_event_method, node)
         else:
             state.select(node.id)
+        on_picked()
 
     def slot(parent: Node, index: int, horizontal: bool, empty: bool) -> ft.Control:
         box = ft.Container(
@@ -93,6 +92,7 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
                 else:
                     moving = state.selected if value in state.selected else [value]
                     state.apply(ops.move_components, moving, parent.id, index)
+                on_picked()
             except OperationError as exc:
                 box.update()
                 show_message(e.page, str(exc))
@@ -152,7 +152,9 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
             border_color = ft.Colors.TRANSPARENT
         framed = ft.GestureDetector(
             on_tap=lambda e, node=node: on_click(node),
-            on_secondary_tap_up=lambda e, node=node: menu.open(e, node.id),
+            on_secondary_tap_up=lambda e, node=node: menu.open(
+                node.id, global_position=e.global_position
+            ),
             content=ft.Container(
                 content=box,
                 bgcolor=flet_color(node.props.get("bgcolor")) if node is state.doc.form else None,

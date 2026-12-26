@@ -29,7 +29,7 @@ Os passos da release estão na tarefa 18.
 | 3 | Editores do Object Inspector | RF-007, §7.6 | 2 | Concluída |
 | 4 | Undo/redo | RF-008 | — | Concluída |
 | 5 | Copy/paste e seleção múltipla | RF-009, §7.2 | 4 | Concluída |
-| 6 | Designer pelo teclado | RNF-011, §19.7 | 5 | Pendente |
+| 6 | Designer pelo teclado | RNF-011, §19.7 | 5 | Concluída |
 | 7 | Componentes simples | RF-011 | 2, 3 | Pendente |
 | 8 | Componentes de layout | RF-011, §9 | 1, 2, 3 | Pendente |
 | 9 | Table e Dialog | RF-011 | 1, 2, 3 | Pendente |
@@ -170,6 +170,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - O zoom e o alto contraste da interface (RNF-011) ficam para a 1.0, como hoje, ou entram aqui?
 
 **Pronto quando:** o formulário do tutorial "Your first app" é montado só com o teclado.
+
+**Resultado:** ver `docs/desenvolvimento/specs/2026-12-26-keyboard-designer-design.md`. A árvore recebe as teclas, e a área de design continua sem foco. Zoom e alto contraste da interface ficam para a 1.0.
 
 ## 7. Componentes simples
 

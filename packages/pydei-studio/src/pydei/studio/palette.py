@@ -1,17 +1,20 @@
 """Component library of the designer (spec 2026-12-24-component-library): cards to drag."""
 
 from collections.abc import Callable
+from time import monotonic
 
 import flet as ft
 
 from pydei.core import REGISTRY
 
+from .clicks import DoubleClick
 from .design_area import GROUP, feedback
 from .state import StudioState
 from .strings import TEXT
 
 _COLUMNS = 2  # cards per line
 _GAP = 6
+_KEY_SECONDS = 0.3  # from Enter in a card to its click event
 
 _ICONS = {
     "Form": ft.Icons.WEB_ASSET,
@@ -27,7 +30,7 @@ def component_icon(type_name: str) -> ft.Icons:
     return _ICONS.get(type_name, ft.Icons.WIDGETS_OUTLINED)
 
 
-def _card(type_name: str) -> ft.Control:
+def _card(type_name: str, on_click: Callable[[str], None]) -> ft.Control:
     box = ft.Container(
         ft.Row(
             [
@@ -41,6 +44,8 @@ def _card(type_name: str) -> ft.Control:
         border_radius=4,
         border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
         bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+        ink=True,  # it can have the focus
+        on_click=lambda e: on_click(type_name),
     )
 
     def on_hover(e: ft.Event) -> None:
@@ -56,7 +61,8 @@ def _card(type_name: str) -> ft.Control:
         content=box,
         content_feedback=feedback(type_name),
     )
-    return ft.Container(drag, expand=True)  # a Draggable ignores `expand`
+    # Read together with the text of the card: "Add, Button".
+    return ft.Semantics(content=drag, label=TEXT["add"], button=True, expand=True)
 
 
 def section_header(title: str, opened: bool, on_click) -> ft.Control:
@@ -68,8 +74,10 @@ def section_header(title: str, opened: bool, on_click) -> ft.Control:
             [ft.Icon(arrow, size=16, color=muted), ft.Text(title, size=12, color=muted)],
             spacing=4,
         ),
+        key=title,  # so it keeps the focus when the list is made again
         height=24,
         border_radius=4,
+        ink=on_click is not None,  # it can have the focus
         on_click=on_click,
     )
 
@@ -77,10 +85,16 @@ def section_header(title: str, opened: bool, on_click) -> ft.Control:
 class SearchBox:
     """A search field that Esc clears, and where Delete edits the text, not the form."""
 
-    def __init__(self, state: StudioState, hint: str, on_change: Callable[[], None]) -> None:
+    def __init__(
+        self,
+        state: StudioState,
+        hint: str,
+        on_change: Callable[[], None],
+        on_enter: Callable[[], None] | None = None,
+    ) -> None:
         self._state = state
         self._on_change = on_change
-        self._focused = False
+        self.focused = False
         self.field = ft.TextField(
             hint_text=hint,
             prefix_icon=ft.Icons.SEARCH,
@@ -89,6 +103,7 @@ class SearchBox:
             on_change=lambda e: on_change(),
             on_focus=lambda e: self._focus(True),
             on_blur=lambda e: self._focus(False),
+            on_submit=lambda e: on_enter() if on_enter else None,
         )
 
     @property
@@ -96,23 +111,26 @@ class SearchBox:
         return (self.field.value or "").strip().lower()
 
     def _focus(self, focused: bool) -> None:
-        self._focused = self._state.typing = focused
+        self.focused = self._state.typing = focused
 
     def clear(self) -> None:
         """Esc: only while the field has the focus."""
-        if self._focused:
+        if self.focused:
             self.field.value = ""
             self._on_change()
 
 
 class Palette:
-    """One draggable card per registered component, grouped by category."""
+    """One draggable card per registered component, grouped by category. A double click, or Enter,
+    adds the component next to the selected one."""
 
     def __init__(self, state: StudioState) -> None:
         self.state = state
         self.shown: list[str] = []  # the component types on screen, in order
         self._collapsed: set[str] = set()
-        self._box = SearchBox(state, TEXT["search_components"], self._refresh)
+        self._box = SearchBox(state, TEXT["search_components"], self._refresh, self._add_first)
+        self._clicks = DoubleClick()
+        self._key_at = -1.0
         self.search = self._box.field
         self._list = ft.ListView(expand=True, spacing=_GAP)
         self.control = ft.Column([self.search, self._list], expand=True, spacing=_GAP)
@@ -120,6 +138,26 @@ class Palette:
 
     def clear_search(self) -> None:
         self._box.clear()
+
+    @property
+    def searching(self) -> bool:
+        return self._box.focused
+
+    def key_pressed(self) -> None:
+        """Enter or space, anywhere: Flet sends a card's click right after it."""
+        self._key_at = monotonic()
+
+    def _click(self, type_name: str) -> None:
+        by_key = monotonic() - self._key_at < _KEY_SECONDS
+        if by_key or self._clicks.again(type_name):
+            self._key_at = -1.0
+            self.state.add(type_name)
+
+    async def _add_first(self) -> None:
+        """Enter in the search: add the first result."""
+        if self._box.text and self.shown:
+            self.state.add(self.shown[0])
+        await self.search.focus()  # Enter takes it out of a text field
 
     def toggle(self, category: str) -> None:
         self._collapsed ^= {category}
@@ -141,7 +179,7 @@ class Palette:
                 continue
             self.shown += types
             for i in range(0, len(types), _COLUMNS):
-                cards = [_card(t) for t in types[i : i + _COLUMNS]]
+                cards = [_card(t, self._click) for t in types[i : i + _COLUMNS]]
                 blanks = [ft.Container(expand=True) for _ in range(_COLUMNS - len(cards))]
                 lines.append(ft.Row([*cards, *blanks], spacing=_GAP))
         if not categories:

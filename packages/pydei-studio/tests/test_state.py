@@ -455,3 +455,105 @@ def test_nothing_to_copy_or_paste(state, nodes):
     for action in (state.copy, state.cut, state.duplicate, state.paste, state.delete_selected):
         action()
     assert not state.can_wrap
+
+
+# Keyboard (spec 2026-12-26-keyboard-designer)
+
+
+def press(state, *keys, extend=False):
+    for key in keys:
+        state.navigate(key, extend)
+    return chosen(state)
+
+
+def visible(state):
+    return [n.name for n in state.visible()]
+
+
+def test_arrows_follow_the_tree(state, nodes):
+    state.select(None)
+    assert press(state, "down") == ["main_window"]
+    assert press(state, "up") == ["main_window"]
+    assert press(state, "down", "down", "down", "down") == ["button2"]
+    assert press(state, "end") == ["label1"] and press(state, "down") == ["label1"]
+    assert press(state, "home") == ["main_window"]
+
+
+def test_left_and_right_close_and_open(state, nodes):
+    pick(state, nodes, "row1")
+    assert press(state, "left") == ["row1"]
+    assert visible(state) == ["main_window", "column1", "button1", "row1", "label1"]
+    assert press(state, "down") == ["label1"] and press(state, "up") == ["row1"]
+    assert press(state, "right") == ["row1"] and "button2" in visible(state)
+    assert press(state, "right") == ["button2"] and press(state, "right") == ["button2"]
+    assert press(state, "left") == ["row1"]
+    assert press(state, "left", "left") == ["column1"]
+    assert press(state, "left", "left", "left") == ["main_window"]  # it does not close
+    assert visible(state) == ["main_window", "column1"]
+
+
+def test_extend_the_selection(state, nodes):
+    pick(state, nodes, "button2")
+    assert press(state, "down", extend=True) == ["button2", "button3"]
+    assert press(state, "down", extend=True) == ["button2", "button3", "label1"]
+    assert press(state, "up", "up", "up", extend=True) == ["row1", "button2"]
+    assert press(state, "down") == ["button2"]  # from where the selection ends
+
+
+def test_a_selected_component_is_always_visible(state, nodes):
+    pick(state, nodes, "button2")
+    state.toggle_collapsed(nodes["row1"].id)
+    assert chosen(state) == ["row1"] and "button2" not in visible(state)
+    state.select(nodes["button3"].id)
+    assert "button2" in visible(state)
+    pick(state, nodes, "row1")
+    state.toggle_collapsed(nodes["row1"].id)
+    pick(state, nodes, "button1")
+    state.select_to(nodes["label1"].id)  # what is closed is not in the range
+    assert chosen(state) == ["button1", "row1", "label1"]
+
+
+def test_arrows_after_a_delete(state, nodes):
+    pick(state, nodes, "button2")
+    state.delete_selected()
+    assert press(state, "down") == ["button3"]  # what took its place
+    state.delete_selected()
+    assert press(state, "up") == ["row1"]  # nothing did: its container
+    state.undo()
+    assert chosen(state) == ["button3"] and press(state, "down") == ["label1"]
+    state.close_form()
+    state.navigate("down", False)
+    state.move("up")
+    state.add("Label")
+
+
+def test_move_with_the_keyboard(state, nodes):
+    pick(state, nodes, "label1")
+    state.move("down")
+    assert outline(column(state)) == BEFORE and not state.dirty
+    state.toggle_collapsed(nodes["row1"].id)
+    state.move("right")
+    assert outline(column(state)) == [
+        "column1",
+        "button1",
+        ["row1", "button2", "button3", "label1"],
+    ]
+    assert "label1" in visible(state)
+    state.move("up")
+    state.move("left")
+    for _ in range(3):
+        state.undo()
+    assert outline(column(state)) == BEFORE and chosen(state) == ["label1"]
+
+
+def test_add_next_to_the_selection(state, nodes):
+    pick(state, nodes, "row1")
+    state.copy()
+    state.add("Button")  # inside, although it is what was copied
+    state.add("Label")
+    row = column(state).children[1]
+    assert outline(row) == ["row1", "button2", "button3", "button4", "label2"]
+    assert chosen(state) == ["label2"]
+    state.select(None)
+    state.add("Row")
+    assert [c.name for c in state.doc.form.children] == ["column1", "row2"]

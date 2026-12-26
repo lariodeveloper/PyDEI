@@ -34,12 +34,13 @@ class ComponentMenu:
         self.state = state
         self.control = ft.ContextMenu(content=content, expand=True)
 
-    async def open(self, e: ft.TapEvent, node_id: str) -> None:
+    async def open(self, node_id: str, **position: ft.Offset) -> None:
+        """`position` is `global_position` or `local_position`, as in Flet."""
         if node_id not in self.state.selected:
             self.state.select(node_id)
         self.control.items = self._items()
         self.control.update()
-        await self.control.open(global_position=e.global_position)
+        await self.control.open(**position)
 
     def _items(self) -> list[ft.PopupMenuItem]:
         state = self.state

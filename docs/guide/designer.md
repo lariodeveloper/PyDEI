@@ -6,7 +6,7 @@ The **PyDEI Designer** window is where you draw a form. To open a form, click it
 
 ## Add and move components
 
-- **Add:** drag a component from **Components** to the form. To find one quickly, type in the search field; ++esc++ clears it.
+- **Add:** drag a component from **Components** to the form, or double-click it to add it next to the selected component. To find one quickly, type in the search field; ++esc++ clears it.
 - **Move:** drag a component that is already on the form to another place, even into another container.
 - **Select:** click it on the form or in the **Component Tree**.
 - **Delete:** select it and press ++delete++.
@@ -30,6 +30,27 @@ Hold ++ctrl++ and click to add a component to the selection or take it out. In t
 - Delete, copy or drag them together.
 - Right-click and choose **Wrap in Row** or **Wrap in Column** to put them in a new container. They must be in the same container.
 - Change a property of all of them in the Object Inspector. It shows the properties they have in common, and *mixed* where the values differ.
+
+## Use the keyboard
+
+Everything in the Designer works without the mouse. The **Component Tree** takes the keys: it has a blue outline when it is ready for them. Clicking a component also gets it ready.
+
+| Key | What it does |
+|---|---|
+| ++f6++, ++shift+f6++ | Go to the next or the previous panel: Components, Component Tree, Object Inspector |
+| ++up++, ++down++, ++home++, ++end++ | Select another component |
+| ++shift+up++, ++shift+down++ | Select several |
+| ++right++, ++left++ | Open or close a container, or go into it or out of it |
+| ++alt+up++, ++alt+down++ | Move the component inside its container |
+| ++alt+left++ | Move it out, after the container |
+| ++alt+right++ | Move it into the container next to it |
+| ++enter++ | Open its default event method |
+| ++f2++ | Rename it |
+| ++shift+f10++ | Open the right-click menu |
+
+The arrows follow the order of the tree, also in a Row.
+
+To add a component, select the container, press ++shift+f6++, type part of the name, such as `but`, and press ++enter++. Press it again to add another one. You can also press ++tab++ to reach a card and ++enter++ to add it.
 
 ## Layout
 

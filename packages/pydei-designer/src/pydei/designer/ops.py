@@ -242,3 +242,28 @@ def set_event(doc: FormDocument, node_id: str, event: str, method_name: str) -> 
         raise OperationError(f"Invalid method name {method_name!r}")
     else:
         node.events[event] = method_name
+
+
+def slot_towards(
+    doc: FormDocument, node_ids: Collection[str], direction: str
+) -> tuple[str, int] | None:
+    """Where `move_components` puts the components to go one place "up" or "down" in their
+    container, out of it ("left") or into the one next to them ("right"). None: nowhere."""
+    parent = common_parent(doc, node_ids)
+    if parent is None:
+        return None
+    places = [find_parent(doc, n.id)[1] for n in top_nodes(doc, node_ids)]
+    before, after = places[0] - 1, places[-1] + 1
+    if direction == "up":
+        return (parent.id, before) if before >= 0 else None
+    if direction == "down":
+        return (parent.id, after + 1) if after < len(parent.children) else None
+    if direction == "left":
+        outer = find_parent(doc, parent.id)
+        return (outer[0].id, outer[1] + 1) if outer else None
+    for i in (before, after):
+        if 0 <= i < len(parent.children):
+            spec = get_spec(parent.children[i].type)
+            if spec is not None and spec.is_container:
+                return parent.children[i].id, len(parent.children[i].children)
+    return None

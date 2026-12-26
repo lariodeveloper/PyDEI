@@ -1,0 +1,184 @@
+"""Selection with the mouse and the menu of the components (spec 2026-12-25-copy-paste)."""
+
+import asyncio
+from types import SimpleNamespace
+
+import flet as ft
+import pytest
+
+from pydei.designer import create_project, ops
+from pydei.studio.component_menu import ComponentMenu, press_key
+from pydei.studio.design_area import build_design_area
+from pydei.studio.environment import find_runtime_dir
+from pydei.studio.keys import held_keys
+from pydei.studio.state import StudioState
+from pydei.studio.tree import build_tree
+
+
+@pytest.fixture
+def state(tmp_path):
+    project = create_project(tmp_path / "app", "app", find_runtime_dir())
+    s = StudioState(project)
+    s.open_form(project.main_form)
+    for index in range(3):
+        s.apply(ops.add_component, "Button", s.doc.form.children[0].id, index)
+    s.save()
+    return s
+
+
+def buttons(state):
+    return state.doc.form.children[0].children
+
+
+def walk(control):
+    yield control
+    for child in [getattr(control, "content", None), *(getattr(control, "controls", None) or [])]:
+        if isinstance(child, ft.Control):
+            yield from walk(child)
+
+
+@pytest.fixture
+def held(monkeypatch):
+    """The keys held during the clicks: (ctrl, shift)."""
+    keys = [False, False]
+    for module in ("design_area", "tree"):
+        monkeypatch.setattr(f"pydei.studio.{module}.held_keys", lambda: tuple(keys))
+    return keys
+
+
+def lines(tree):
+    return [c for c in walk(tree) if isinstance(c, ft.GestureDetector)]
+
+
+def test_select_in_the_tree(state, held):
+    tree = build_tree(state)
+    ids = [b.id for b in buttons(state)]
+    lines(tree)[2].on_tap(None)
+    assert state.selected == ids[:1]
+    held[1] = True
+    lines(tree)[4].on_tap(None)
+    assert state.selected == ids
+    held[:] = [True, False]
+    lines(tree)[3].on_tap(None)
+    assert state.selected == [ids[0], ids[2]]
+    marked = [bool(line.content.bgcolor) for line in lines(tree)]
+    assert marked == [False, False, True, False, True]
+
+
+@pytest.mark.parametrize("key", [0, 1])
+def test_select_in_the_design_area(state, held, key):
+    async def opened(*args):
+        raise AssertionError("two clicks with a key held are not a double click")
+
+    area = build_design_area(state, opened)
+
+    def click(index):
+        node_id = buttons(state)[index].id
+        drag = next(c for c in walk(area) if getattr(c, "data", None) == f"move:{node_id}")
+        asyncio.run(drag.content.on_tap(None))
+
+    click(0)
+    held[key] = True
+    click(2)
+    assert state.selected == [buttons(state)[0].id, buttons(state)[2].id]
+    click(2)
+    assert state.selected == [buttons(state)[0].id]
+
+
+def drop(area, node_id, index):
+    """Drop a component on a slot of column1."""
+    slots = [c for c in walk(area) if isinstance(c, ft.DragTarget)][1:]  # 0 is of the form
+    event = SimpleNamespace(src=SimpleNamespace(data=f"move:{node_id}"), page=None)
+    slots[index].on_accept(event)
+
+
+def test_drag_one_of_the_selected(state, monkeypatch):
+    area = build_design_area(state, None)
+    first, second, third = buttons(state)
+    state.select(third.id)
+    state.toggle(first.id)
+    drop(area, third.id, 2)
+    assert [b.name for b in buttons(state)] == ["button2", "button1", "button3"]
+    drop(area, second.id, 3)  # not selected: it goes alone
+    assert [b.name for b in buttons(state)] == ["button1", "button3", "button2"]
+    state.undo()
+    state.undo()
+    assert not state.dirty
+
+
+def open_menu(state, node):
+    """Right click on a component. Returns the items by text."""
+    menu = ComponentMenu(state, ft.Text())
+    opened = []
+
+    async def show(**position):
+        opened.append(position)
+
+    object.__setattr__(menu.control, "open", show)
+    object.__setattr__(menu.control, "update", lambda: None)
+    asyncio.run(menu.open(SimpleNamespace(global_position=ft.Offset(1, 2)), node.id))
+    assert opened == [{"global_position": ft.Offset(1, 2)}]
+    return {i.data: i for i in menu.control.items if i.data}
+
+
+def test_menu_selects_what_was_clicked(state):
+    first, second, third = buttons(state)
+    state.select(first.id)
+    state.toggle(second.id)
+    open_menu(state, second)
+    assert state.selected == [first.id, second.id]
+    open_menu(state, third)
+    assert state.selected == [third.id]
+
+
+def test_menu_items(state):
+    first, second, _ = buttons(state)
+    items = open_menu(state, first)
+    assert list(items) == [
+        "cut",
+        "copy",
+        "paste",
+        "duplicate",
+        "delete",
+        "Column",
+        "Row",
+    ]
+    assert [name for name, item in items.items() if item.disabled] == ["paste"]
+    items["copy"].on_click(None)
+    assert not open_menu(state, first)["paste"].disabled
+    items["Row"].on_click(None)
+    row = buttons(state)[0]
+    assert row.type == "Row" and state.selected == [row.id]
+    state.toggle(second.id)
+    state.toggle(row.children[0].id)
+    assert not open_menu(state, second)["Row"].disabled  # button1 is inside the row, also selected
+    state.toggle(row.id)
+    items = open_menu(state, second)
+    assert items["Row"].disabled and items["Column"].disabled
+
+
+def test_menu_of_the_form(state):
+    state.typing = True  # a field of the Inspector still has the focus
+    open_menu(state, buttons(state)[0])["cut"].on_click(None)
+    assert len(buttons(state)) == 2
+    items = open_menu(state, state.doc.form)
+    assert [name for name, item in items.items() if not item.disabled] == ["paste"]
+
+
+def test_keys_are_for_the_text_while_typing(state):
+    state.select(buttons(state)[0].id)
+    state.typing = True
+    for key in ("Delete", "X", "D"):
+        press_key(state, key, True)
+    assert len(buttons(state)) == 3
+    state.typing = False
+    press_key(state, "d", False)
+    assert len(buttons(state)) == 3
+    press_key(state, "D", True)
+    assert len(buttons(state)) == 4
+    press_key(state, "Delete", False)
+    assert len(buttons(state)) == 3
+
+
+def test_held_keys():
+    assert all(type(key) is bool for key in held_keys())

@@ -7,8 +7,10 @@ from pydei.designer import OperationError, default_handler_name, ops
 from pydei.runtime.renderer import build_control, flet_color
 
 from .clicks import DoubleClick
+from .component_menu import ComponentMenu
 from .dialogs import show_message
 from .event_flow import default_event
+from .keys import held_keys
 from .state import StudioState
 from .strings import TEXT
 
@@ -47,6 +49,7 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
     the component's default event method: `on_event_method(node_id, event, name, is_async)`."""
     host = ft.Column(expand=True)
     clicks = DoubleClick()
+    menu = ComponentMenu(state, host)
 
     async def open_default_event(node: Node) -> None:
         state.select(node.id)
@@ -56,7 +59,9 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
             await on_event_method(node.id, event, name, False)
 
     async def on_click(node: Node) -> None:
-        if clicks.again(node.id):
+        if any(held_keys()):
+            state.toggle(node.id)
+        elif clicks.again(node.id):
             await open_default_event(node)
         else:
             state.select(node.id)
@@ -86,7 +91,8 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
                     node = state.apply(ops.add_component, value, parent.id, index)
                     state.select(node.id)
                 else:
-                    state.apply(ops.move_component, value, parent.id, index)
+                    moving = state.selected if value in state.selected else [value]
+                    state.apply(ops.move_components, moving, parent.id, index)
             except OperationError as exc:
                 box.update()
                 show_message(e.page, str(exc))
@@ -137,7 +143,7 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
             control.disabled = disabled
             _take_no_focus(control)
             box = ft.Container(content=box, ignore_interactions=True)
-        selected = node.id == state.selected_id
+        selected = node.id in state.selected
         if selected:
             border_color = _SELECTED
         elif is_container:
@@ -146,6 +152,7 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
             border_color = ft.Colors.TRANSPARENT
         framed = ft.GestureDetector(
             on_tap=lambda e, node=node: on_click(node),
+            on_secondary_tap_up=lambda e, node=node: menu.open(e, node.id),
             content=ft.Container(
                 content=box,
                 bgcolor=flet_color(node.props.get("bgcolor")) if node is state.doc.form else None,
@@ -156,11 +163,14 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
         if node is state.doc.form:
             framed.expand = True
             return framed
+        count = len(state.selected) if selected else 1
         drag = ft.Draggable(
             group=GROUP,
             data=f"move:{node.id}",
             content=framed,
-            content_feedback=feedback(node.name),
+            content_feedback=feedback(
+                node.name if count == 1 else TEXT["components_selected"].format(count=count)
+            ),
         )
         # A Draggable ignores `expand`. None, not False: Flet treats False as set in a Row(wrap).
         return ft.Container(
@@ -178,4 +188,4 @@ def build_design_area(state: StudioState, on_event_method) -> ft.Control:
 
     state.listeners.append(rebuild)
     rebuild()
-    return host
+    return menu.control

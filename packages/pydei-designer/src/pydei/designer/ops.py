@@ -2,6 +2,7 @@
 
 import re
 import uuid
+from collections.abc import Collection, Iterator
 
 from pydei.core import (
     SIDES,
@@ -18,7 +19,7 @@ from pydei.core import (
     spacing_sides,
 )
 
-from .names import next_component_name
+from .names import next_component_name, next_name
 
 
 class OperationError(ValueError):
@@ -70,28 +71,90 @@ def add_component(doc: FormDocument, type_name: str, parent_id: str, index: int)
     return node
 
 
-def move_component(doc: FormDocument, node_id: str, new_parent_id: str, index: int) -> None:
+def _walk(node: Node) -> Iterator[Node]:
+    return FormDocument(schema_version=1, form=node).iter_nodes()
+
+
+def top_nodes(doc: FormDocument, node_ids: Collection[str]) -> list[Node]:
+    """The components in tree order, without the form and the ones inside another of them."""
+    inside: set[str] = set()
+    found = []
+    for node in doc.iter_nodes():
+        if node.id in node_ids and node is not doc.form and node.id not in inside:
+            found.append(node)
+            inside |= {n.id for n in _walk(node)}
+    return found
+
+
+def _components(doc: FormDocument, node_ids: Collection[str]) -> list[Node]:
+    nodes = top_nodes(doc, node_ids)
+    if not nodes:
+        raise OperationError("Select a component other than the form")
+    return nodes
+
+
+def move_components(
+    doc: FormDocument, node_ids: Collection[str], new_parent_id: str, index: int
+) -> None:
     """Move to `index`, a slot position in the new parent's current child list."""
-    node = _node(doc, node_id)
-    if node is doc.form:
-        raise OperationError("The form cannot be moved")
+    nodes = _components(doc, node_ids)
     target = _node(doc, new_parent_id)
-    if any(n.id == new_parent_id for n in FormDocument(schema_version=1, form=node).iter_nodes()):
-        raise OperationError(f"Cannot move {node.name} into itself")
+    for node in nodes:
+        if any(n is target for n in _walk(node)):
+            raise OperationError(f"Cannot move {node.name} into itself")
     _container(doc, new_parent_id, index, len(target.children))
-    old_parent, old_index = find_parent(doc, node_id)
-    old_parent.children.pop(old_index)
-    if old_parent is target and old_index < index:
-        index -= 1
-    target.children.insert(index, node)
+    moving = {n.id for n in nodes}
+    index -= sum(child.id in moving for child in target.children[:index])
+    remove_components(doc, moving)
+    target.children[index:index] = nodes
 
 
-def remove_component(doc: FormDocument, node_id: str) -> None:
-    node = _node(doc, node_id)
-    if node is doc.form:
-        raise OperationError("The form cannot be removed")
-    parent, index = find_parent(doc, node_id)
-    parent.children.pop(index)
+def remove_components(doc: FormDocument, node_ids: Collection[str]) -> None:
+    for node in _components(doc, node_ids):
+        parent, index = find_parent(doc, node.id)
+        parent.children.pop(index)
+
+
+def paste_components(
+    doc: FormDocument, nodes: list[Node], parent_id: str, index: int, keep_events: bool
+) -> list[Node]:
+    """Insert copies of `nodes`, which can be of another form. A name already used here gets
+    another number."""
+    parent = _node(doc, parent_id)
+    _container(doc, parent_id, index, len(parent.children))
+    copies = [node.model_copy(deep=True) for node in nodes]
+    pasted = [n for copy in copies for n in _walk(copy)]
+    here = {n.name for n in doc.iter_nodes()}
+    used = here | {n.name for n in pasted}
+    for node in pasted:
+        node.id = str(uuid.uuid4())
+        if node.name in here:
+            node.name = next_name(used, node.name.rstrip("0123456789"))
+            used.add(node.name)
+        if not keep_events:
+            node.events = {}
+    parent.children[index:index] = copies
+    return copies
+
+
+def common_parent(doc: FormDocument, node_ids: Collection[str]) -> Node | None:
+    """The container of all the components, or None if there is not only one."""
+    parents = {p.id: p for n in top_nodes(doc, node_ids) for p, _ in [find_parent(doc, n.id)]}
+    return next(iter(parents.values())) if len(parents) == 1 else None
+
+
+def wrap_components(doc: FormDocument, node_ids: Collection[str], type_name: str) -> Node:
+    """Put the components in a new container, in the place of the first one."""
+    nodes = _components(doc, node_ids)
+    parent = common_parent(doc, node_ids)
+    if parent is None:
+        raise OperationError("The components are not in the same container")
+    spec = get_spec(type_name)
+    if spec is None or not spec.is_container:
+        raise OperationError(f"{type_name} cannot contain components")
+    new = add_component(doc, type_name, parent.id, find_parent(doc, nodes[0].id)[1])
+    move_components(doc, node_ids, new.id, 0)
+    return new
 
 
 def _parse(prop: PropSpec, text: str) -> object:
@@ -135,18 +198,27 @@ def set_side(value: int | dict[str, int] | None, side: str, text: str) -> int | 
 
 
 def set_prop(doc: FormDocument, node_id: str, name: str, value: object) -> None:
-    node = _node(doc, node_id)
-    prop = _spec(node).prop(name)
-    if prop is None:
-        raise OperationError(f"{node.type} has no property {name!r}")
-    if isinstance(value, str) and prop.type in (int, float, Color, Spacing):
-        value = _parse(prop, value)
-    if message := check_value(prop, value):
-        raise OperationError(f"{name}: {message}")
-    if value == prop.default:
-        node.props.pop(name, None)
-    else:
-        node.props[name] = value
+    set_props(doc, name, {node_id: value})
+
+
+def set_props(doc: FormDocument, name: str, values: dict[str, object]) -> None:
+    """Set a property of several components, by id: all of them, or none if a value is invalid."""
+    checked = []
+    for node_id, value in values.items():
+        node = _node(doc, node_id)
+        prop = _spec(node).prop(name)
+        if prop is None:
+            raise OperationError(f"{node.type} has no property {name!r}")
+        if isinstance(value, str) and prop.type in (int, float, Color, Spacing):
+            value = _parse(prop, value)
+        if message := check_value(prop, value):
+            raise OperationError(f"{name}: {message}")
+        checked.append((node, prop, value))
+    for node, prop, value in checked:
+        if value == prop.default:
+            node.props.pop(name, None)
+        else:
+            node.props[name] = value
 
 
 def rename_component(doc: FormDocument, node_id: str, new_name: str) -> None:

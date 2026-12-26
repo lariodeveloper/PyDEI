@@ -5,7 +5,7 @@ from pathlib import Path
 from time import monotonic
 from typing import NamedTuple
 
-from pydei.core import FormDocument, Issue, dumps, load_form, loads, save_form
+from pydei.core import FormDocument, Issue, Node, dumps, get_spec, load_form, loads, save_form
 from pydei.designer import (
     FileOpError,
     Project,
@@ -22,7 +22,7 @@ _JOIN_SECONDS = 1.0  # quick changes of a number (the - and + buttons) are one s
 
 class _Step(NamedTuple):
     text: str  # the form, as in the file
-    selected_id: str | None
+    selected: list[str]
 
 
 def _methods(doc: FormDocument) -> set[str]:
@@ -34,7 +34,11 @@ class StudioState:
         self.project = project
         self.form_path: Path | None = None
         self.doc: FormDocument | None = None
-        self.selected_id: str | None = None
+        self.selected: list[str] = []  # component ids; the form is only selected alone
+        self._range_start: str | None = None  # where a Shift+click begins
+        self._copied: list[Node] = []
+        self._copied_from: Path | None = None
+        self._copies: set[str] = set()  # what was copied, and what it was pasted as
         self.dirty = False
         self.revision = 0  # changes when an undo replaces the document
         self._saved: str | None = None  # the text of the saved form
@@ -53,13 +57,14 @@ class StudioState:
         """Open a form; raises FormError if it cannot be read. Returns the warnings."""
         doc, warnings = load_form(path)
         self.form_path, self.doc = path, doc
-        self.selected_id = None
+        self.selected = []
         self._forget_history()
         self._notify()
         return warnings
 
     def close_form(self) -> None:
-        self.form_path = self.doc = self.selected_id = None
+        self.form_path = self.doc = None
+        self.selected = []
         self._forget_history()
         self._notify()
 
@@ -111,7 +116,7 @@ class StudioState:
 
     def apply(self, op: Callable[..., object], *args: object) -> object:
         """Run an operation from `pydei.designer.ops` on the open document."""
-        before = _Step(dumps(self.doc), self.selected_id)
+        before = _Step(dumps(self.doc), self.selected)
         result = op(self.doc, *args)
         text = dumps(self.doc)
         if text != before.text:
@@ -124,9 +129,10 @@ class StudioState:
 
     def _continues(self, op: Callable[..., object], args: tuple[object, ...]) -> bool:
         """Whether a change of a number goes on with the last step."""
-        is_number = op is ops.set_prop and type(args[-1]) is int
-        last, self._last_number = self._last_number, (args[:-1] if is_number else None, monotonic())
-        return is_number and last[0] == args[:-1] and self._last_number[1] - last[1] < _JOIN_SECONDS
+        is_number = op is ops.set_props and all(type(v) is int for v in args[1].values())
+        key = (args[0], *args[1]) if is_number else None
+        last, self._last_number = self._last_number, (key, monotonic())
+        return is_number and last[0] == key and self._last_number[1] - last[1] < _JOIN_SECONDS
 
     @property
     def can_undo(self) -> bool:
@@ -149,24 +155,103 @@ class StudioState:
             self._go(self._redo, self._undo)
 
     def _go(self, source: list[_Step], other: list[_Step]) -> None:
-        other.append(_Step(dumps(self.doc), self.selected_id))
+        other.append(_Step(dumps(self.doc), self.selected))
         step = source.pop()
-        self.doc, self.selected_id = loads(step.text), step.selected_id
+        self.doc, self.selected = loads(step.text), step.selected
         self.dirty = step.text != self._saved
         self._last_number = (None, 0.0)
         self.revision += 1
         self._notify()
 
+    @property
+    def selected_id(self) -> str | None:
+        """The last one selected."""
+        return self.selected[-1] if self.selected else None
+
     def select(self, node_id: str | None) -> None:
-        self.selected_id = node_id
+        self._select([node_id] if node_id else [])
+        self._range_start = node_id
+
+    def _select(self, node_ids: list[str]) -> None:
+        self.selected = node_ids
         self._notify()
 
-    def delete_selected(self) -> None:
-        """Remove the selected component (Delete key), unless the user is typing."""
-        if self.typing or self.doc is None or self.selected_id in (None, self.doc.form.id):
+    def toggle(self, node_id: str) -> None:
+        """Ctrl+click: add the component to the selection, or take it out."""
+        form_id = self.doc.form.id
+        if form_id in (node_id, *self.selected):
+            self.select(node_id)
             return
-        self.apply(ops.remove_component, self.selected_id)
-        self.select(None)
+        self._range_start = node_id
+        others = [i for i in self.selected if i != node_id]
+        self._select(others if node_id in self.selected else [*others, node_id])
+
+    def select_to(self, node_id: str) -> None:
+        """Shift+click in the tree: select from the last clicked component to this one."""
+        order = [n.id for n in self.doc.iter_nodes()]
+        if self._range_start not in order:
+            self.select(node_id)
+            return
+        first, last = sorted((order.index(self._range_start), order.index(node_id)))
+        self._select(order[max(first, 1) : last + 1] or [node_id])  # 0 is the form
+
+    def _chosen(self) -> list[Node]:
+        return ops.top_nodes(self.doc, self.selected) if self.doc else []
+
+    def delete_selected(self) -> None:
+        """Remove the selected components."""
+        if self._chosen():
+            self.apply(ops.remove_components, self.selected)
+            self.select(None)
+
+    def copy(self) -> None:
+        if nodes := self._chosen():
+            self._copied = [n.model_copy(deep=True) for n in nodes]
+            self._copied_from = self.form_path
+            self._copies = {n.id for n in nodes}
+
+    def cut(self) -> None:
+        self.copy()
+        self.delete_selected()
+
+    @property
+    def can_paste(self) -> bool:
+        return self.doc is not None and bool(self._copied)
+
+    def paste(self) -> None:
+        """Paste into the selected container, or after the selected component."""
+        if not self.can_paste:
+            return
+        chosen = self._chosen()
+        target = chosen[-1] if chosen else self.doc.form
+        spec = get_spec(target.type)
+        if spec is not None and spec.is_container and target.id not in self._copies:
+            place = target.id, len(target.children)
+        else:
+            place = self._after(target)
+        self._paste(self._copied, place, self._copied_from == self.form_path)
+        self._copies.update(self.selected)
+
+    def duplicate(self) -> None:
+        if nodes := self._chosen():
+            self._paste(nodes, self._after(nodes[-1]), True)
+
+    def _after(self, node: Node) -> tuple[str, int]:
+        parent, index = ops.find_parent(self.doc, node.id)
+        return parent.id, index + 1
+
+    def _paste(self, nodes: list[Node], place: tuple[str, int], keep_events: bool) -> None:
+        copies = self.apply(ops.paste_components, nodes, *place, keep_events)
+        self._select([n.id for n in copies])
+        self._range_start = self.selected_id
+
+    @property
+    def can_wrap(self) -> bool:
+        return self.doc is not None and ops.common_parent(self.doc, self.selected) is not None
+
+    def wrap(self, type_name: str) -> None:
+        """Put the selected components in a new container."""
+        self.select(self.apply(ops.wrap_components, self.selected, type_name).id)
 
     def bind_event(self, node_id: str, event: str, method_name: str) -> None:
         """Bind the event to the method and save the form; nothing when already bound so."""

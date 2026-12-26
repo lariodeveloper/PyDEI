@@ -82,7 +82,7 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Canvas: foco dos componentes novos | O canvas não pode receber foco, senão o Tab do inspetor cai num controle que será refeito. O Flet não tem como excluir uma área do foco, então `_take_no_focus` trata TextField e Button um a um. Cada componente novo que aceite foco precisa entrar ali. | 0.4, com os componentes novos |
 | Canvas: navegação | Zoom de 25% a 400% e pan. | 0.4 |
 | Canvas: tema do app em desenho | O canvas não segue o tema da IDE, mas segue o do Windows. Falta escolher claro ou escuro para o app. | 0.4 |
-| Canvas: edição | Seleção múltipla e alças que ajustam largura e altura quando o layout permite. | 0.4 |
+| Canvas: edição | Alças que ajustam largura e altura quando o layout permite. | 0.4 |
 | Canvas: Preview | Testar o form sem as marcações do designer. | 0.4 |
 | Table: paginação | A Table desenhará todas as linhas: cerca de 0,4 s para 1 000 e 2 s para 5 000 (validação de 2026-12-25). Paginar ou carregar por partes fica para quando incomodar. | Quando incomodar |
 | Snap to grid e smart guides | Exigem posição por coordenadas, que só existe no container `Canvas` (requisitos §7.3). | Com o container `Canvas`, depois da 1.0 |
@@ -124,6 +124,7 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Pedidos do servidor tratados como notificações | `client/registerCapability` e `window/workDoneProgress/create` chegam ao `on_notification` como se fossem notificações e não recebem resposta. O `pylsp` funciona assim mesmo. | Quando incomodar |
 | Corridas raras no ciclo de vida | Fechar o Studio enquanto um `start()` ainda para o servidor antigo pode abrir um `pylsp` novo, que morre quando o Studio termina. Os pedidos pendentes são compartilhados entre execuções, então uma queda tratada depois de um novo `start()` pode falhar um pedido da execução nova. | Quando incomodar |
 | `pylsp` fora do Windows | O `Popen` do servidor não usa `start_new_session`, então o `kill_tree` (`killpg`) do Linux e do macOS falharia. | Etapa Linux |
+| Ctrl e Shift no clique fora do Windows | `studio/keys.py` pergunta ao Windows quais teclas estão pressionadas. No Linux e no macOS, o clique seleciona sempre um componente só. | Etapa Linux |
 
 ### Studio: identidade visual (tarefa 8.1)
 

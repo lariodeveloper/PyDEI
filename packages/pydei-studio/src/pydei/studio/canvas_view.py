@@ -38,6 +38,8 @@ class CanvasView:
         self.fixed: list[ft.Control] = []  # what the zoom does not change
         self._view_size = self._frame_size = (0, 0)
         self._moving = asyncio.Lock()
+        self._kept: tuple[float, float] | None = None
+        self.inside = (0, 0)  # the form, without its window
         self._space = ft.Container(
             padding=MARGIN,
             image=ft.DecorationImage(src=DOTS_PNG.read_bytes(), repeat=ft.ImageRepeat.REPEAT),
@@ -75,14 +77,24 @@ class CanvasView:
         ]
 
     def show(self, form: Node | None, content: ft.Control | None, on_title) -> None:
-        """Draw `content`, the form, inside its window. A Dialog has only its box."""
+        """Draw `content`, the form, inside its window. A Dialog has only its box. Without
+        `on_title`, what does not fit is cut, as in the app."""
         self._space.content = self._frame(form, content, on_title) if form else None
         refresh(self._space)
 
+    def resize(self, form: Node) -> None:
+        """Another size for the form on screen, which stays as it is."""
+        width, height = _size(form)
+        if form.type == "Form":
+            self.inside = (max(width - WINDOW[0], 0), max(height - WINDOW[1], 0))
+            self._sheet.width, self._sheet.height = self.inside
+            self._bar.width = self.inside[0]
+        self._framed.width = self.inside[0] + 2 if form.type == "Form" else width
+        self._size_text.value = f"{width} × {height}"
+        refresh(self._framed)
+
     def _frame(self, form: Node, content: ft.Control, on_title) -> ft.Control:
         is_form = form.type == "Form"
-        width = form.props.get("width", 800 if is_form else 400)
-        height = form.props.get("height", 600 if is_form else TEXT["automatic"])
         # The form keeps the runtime's default look, whatever the Studio theme (as in Delphi).
         # The Card is a Material: it resets the default text style, which a theme alone does not.
         sheet = ft.Card(
@@ -91,15 +103,15 @@ class CanvasView:
             elevation=0,
             margin=0,
             shape=ft.RoundedRectangleBorder(radius=0),
+            clip_behavior=None if on_title else ft.ClipBehavior.HARD_EDGE,
         )
         parts = [sheet]
         if is_form:
-            inside = (max(width - WINDOW[0], 0), max(height - WINDOW[1], 0))
-            sheet.content = ft.Container(content, width=inside[0], height=inside[1])
-            parts.insert(0, self._title_bar(form, inside[0], on_title))
+            sheet.content = self._sheet = ft.Container(content)
+            parts.insert(0, self._title_bar(form, on_title))
         muted = {"size": 12, "color": ft.Colors.ON_SURFACE_VARIANT, "no_wrap": True}
         name = ft.Text(form.name, left=0, bottom=6, **muted)
-        size = ft.Text(f"{width} × {height}", right=0, bottom=6, **muted)
+        size = self._size_text = ft.Text(right=0, bottom=6, **muted)
         caption = ft.Stack(
             [
                 self.keep_size(name, ft.Alignment.BOTTOM_LEFT),
@@ -114,15 +126,16 @@ class CanvasView:
             theme_mode=self.mode,
             border=ft.Border.all(1, ft.Colors.OUTLINE) if is_form else None,
         )
-        return ft.Column(
+        self._framed = ft.Column(
             [caption, self._themed],
             spacing=0,
             tight=True,
-            width=inside[0] + 2 if is_form else width,
             on_size_change=self.on_frame_size,
         )
+        self.resize(form)
+        return self._framed
 
-    def _title_bar(self, form: Node, width: int, on_title) -> ft.Control:
+    def _title_bar(self, form: Node, on_title) -> ft.Control:
         icons = (ft.Icons.REMOVE, ft.Icons.CROP_SQUARE, ft.Icons.CLOSE)
         title = ft.Text(
             form.props.get("title", ""),
@@ -133,14 +146,13 @@ class CanvasView:
             expand=True,
         )
         buttons = [ft.Icon(icon, size=14, color=ft.Colors.ON_SURFACE_VARIANT) for icon in icons]
-        bar = ft.Container(
+        self._bar = ft.Container(
             ft.Row([title, *buttons], spacing=20),
-            width=width,
             height=_TITLE_BAR,
             padding=ft.Padding.symmetric(horizontal=12),
             bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
         )
-        return ft.GestureDetector(bar, on_tap=on_title)
+        return ft.GestureDetector(self._bar, on_tap=on_title) if on_title else self._bar
 
     def keep_size(self, control: ft.Control, corner: ft.Alignment) -> ft.Control:
         """The same size on the screen at any zoom. `corner` is what stays in its place."""
@@ -202,8 +214,26 @@ class CanvasView:
             by = -by / self.scale
             await self.viewer.pan(by if shift else 0, 0 if shift else by)
 
+    def start_again(self) -> None:
+        """It was hidden, and shows another form: wait for both sizes to center it."""
+        self._view_size = self._frame_size = (0, 0)
+        self.fresh = True
+
+    @property
+    def content_height(self) -> float:
+        """Of the box of a dialog, which has no title bar."""
+        return self._frame_size[1] - _CAPTION
+
+    async def keep(self) -> None:
+        """Before it is hidden: Flutter forgets the zoom and the position."""
+        now = await self.viewer.get_transform()
+        self._kept = (now.translation_x, now.translation_y)
+
     async def on_view_size(self, e: ft.LayoutSizeChangeEvent) -> None:
         self._view_size = (e.width, e.height)
+        if self._kept is not None:
+            corner, self._kept = self._kept, None
+            await self._go(self.scale, lambda left, top, by: corner)
         await self._open()
 
     async def on_frame_size(self, e: ft.LayoutSizeChangeEvent) -> None:
@@ -212,10 +242,12 @@ class CanvasView:
 
     async def _open(self) -> None:
         if self.fresh and all(self._view_size) and all(self._frame_size):
-            self.fresh = False
+            self.fresh, self._kept = False, None
             await self.fit()
 
     def set_mode(self, mode: ft.ThemeMode) -> None:
+        if mode == self.mode:
+            return
         self.mode = mode
         if self._space.content is not None:
             self._themed.theme_mode = mode
@@ -235,6 +267,12 @@ class CanvasView:
             )
             for name in ("system", "light", "dark")
         ]
+
+
+def _size(form: Node) -> tuple[int, int | str]:
+    if form.type == "Form":
+        return form.props.get("width", 800), form.props.get("height", 600)
+    return form.props.get("width", 400), form.props.get("height", TEXT["automatic"])
 
 
 def _button(icon: ft.IconData, name: str, action) -> ft.IconButton:

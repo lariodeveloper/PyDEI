@@ -37,6 +37,14 @@ The form is drawn in its window, at its real size. A form that does not fit open
 
 The last button above the form shows it in the light or the dark theme. This changes only the Designer: your app follows the theme of Windows.
 
+### Try the form
+
+Press ++ctrl+p++, or click **Preview** above the form, to use the form without running the app. You can type, check boxes, change tabs and go from field to field with ++tab++. Press ++ctrl+p++ again to go back.
+
+To see it in another size, choose one from the list, type the width and the height, or drag the squares of the window. Nothing you do in the preview changes the form, and what you typed is gone when you go back.
+
+Your code does not run: the buttons do nothing, and a **Table** shows three sample rows. To try the code, run the app.
+
 ### Where a copy goes
 
 A copy is pasted at the end of the selected container, or after the selected component. With nothing selected, it goes to the end of the form. You can also open another form of the project and paste there.

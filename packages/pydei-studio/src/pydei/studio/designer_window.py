@@ -1,5 +1,7 @@
 """Designer window (spec 8.2, without the toolbar): palette, tree, design area, inspector."""
 
+import asyncio
+
 import flet as ft
 
 from pydei.designer import user_path
@@ -11,6 +13,7 @@ from .design_area import build_design_area
 from .dialogs import show_message
 from .inspector import Inspector
 from .palette import Palette
+from .preview import Preview
 from .strings import TEXT
 from .theme import apply_theme
 from .tree import Tree
@@ -24,17 +27,23 @@ ZOOM_KEYS = {
 
 
 def panel(
-    title: str, content: ft.Control, actions: list[ft.Control] | None = None, **kwargs
+    title: str,
+    content: ft.Control,
+    actions: list[ft.Control] | None = None,
+    header_height: int = 18,
+    **kwargs,
 ) -> ft.Container:
     header = ft.Text(title, size=12, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE_VARIANT)
     if actions:
         header.expand = True
-        header = ft.Row([header, *actions], spacing=4, height=18)
+        header = ft.Row([header, *actions], spacing=4, height=header_height)
     column = ft.Column([header, content], expand=True, spacing=6)
     # Tab follows the position on the screen, across the panels. Flet has no focus group, but a
     # RadioGroup is one, and does nothing else while it has no Radio. The design area can have one.
     # ponytail: a control of ours in the client, with FocusTraversalGroup, when it is next changed.
-    group = column if title == TEXT["design_area"] else ft.RadioGroup(content=column)
+    group = (
+        column if title in (TEXT["design_area"], TEXT["preview"]) else ft.RadioGroup(content=column)
+    )
     return ft.Container(content=group, padding=8, **kwargs)
 
 
@@ -94,27 +103,82 @@ async def main(page: ft.Page, studio: Studio) -> None:
     inspector = Inspector(state, studio.open_event_method)
     inspector.on_renamed = tree.focus
     inspector.on_file_added = lambda: studio.files_changed()
+    preview = Preview(studio.prefs)
+    previewed = None  # the file of the form in the preview
+    changing = asyncio.Lock()
+
+    async def show_preview(entering: bool) -> None:
+        nonlocal previewed
+        async with changing:
+            if entering == (previewed is not None) or (entering and state.doc is None):
+                return
+            if entering:
+                tree.focus()  # a field of the Inspector applies its text when it loses the focus
+                for _ in range(20):
+                    if not state.typing:
+                        break
+                    await asyncio.sleep(0.02)
+                state.typing = False
+                await view.keep()
+                preview.view.set_mode(view.mode)
+                preview.open(state.doc, state.project.root)
+            else:
+                view.set_mode(preview.view.mode)
+            previewed = state.form_path if entering else None
+            for control in designing:
+                control.visible = not entering
+            previewing.visible = entering
+            page.update()
+            if not entering:
+                tree.focus()
+
+    async def toggle_preview(e: ft.Event | None = None) -> None:
+        await show_preview(previewed is None)
+
+    preview_button, back_button = (
+        ft.IconButton(
+            icon,
+            icon_size=16,
+            width=28,
+            height=18,
+            padding=0,
+            tooltip=TEXT[name],
+            on_click=toggle_preview,
+        )
+        for icon, name in (
+            (ft.Icons.PLAY_CIRCLE_OUTLINE, "open_preview"),
+            (ft.Icons.EDIT_OUTLINED, "close_preview"),
+        )
+    )
+    previewing = panel(
+        TEXT["preview"], preview.control, [*preview.actions, back_button], 30, expand=True
+    )
+    previewing.visible = False
+    designing = [
+        ft.Column(
+            [
+                panel(TEXT["palette"], palette.control, expand=True),
+                ft.Divider(height=1),
+                panel(TEXT["tree"], tree.control, expand=True),
+            ],
+            width=220,
+            spacing=0,
+        ),
+        ft.VerticalDivider(width=1),
+        panel(
+            TEXT["design_area"],
+            design,
+            [undo_button, redo_button, *view.actions, preview_button],
+            expand=True,
+        ),
+        ft.VerticalDivider(width=1),
+        panel(TEXT["inspector"], inspector.control, width=300),
+    ]
     page.add(
         ft.Row(
             [
-                ft.Column(
-                    [
-                        panel(TEXT["palette"], palette.control, expand=True),
-                        ft.Divider(height=1),
-                        panel(TEXT["tree"], tree.control, expand=True),
-                    ],
-                    width=220,
-                    spacing=0,
-                ),
-                ft.VerticalDivider(width=1),
-                panel(
-                    TEXT["design_area"],
-                    design,
-                    [undo_button, redo_button, *view.actions],
-                    expand=True,
-                ),
-                ft.VerticalDivider(width=1),
-                panel(TEXT["inspector"], inspector.control, width=300),
+                *designing,
+                previewing,
             ],
             expand=True,
             vertical_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -125,6 +189,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
     def refresh_title() -> None:
         no_form.visible = state.form_path is None
         surface.visible = not no_form.visible
+        preview_button.disabled = state.doc is None
         undo_button.disabled, redo_button.disabled = not state.can_undo, not state.can_redo
         if state.form_path is None:
             page.title = TEXT["designer_title"]
@@ -132,6 +197,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
             star = " *" if state.dirty else ""
             page.title = f"{TEXT['designer_title']} — {state.form_path.stem}{star}"
         page.update()
+        if previewed is not None and state.form_path != previewed:
+            page.run_task(show_preview, False)
 
     state.listeners.append(refresh_title)
     refresh_title()
@@ -149,6 +216,16 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     def on_keyboard(e: ft.KeyboardEvent) -> None:
         nonlocal panel_at
+        if e.ctrl and e.key.upper() == "P":
+            page.run_task(toggle_preview)
+            return
+        if previewed is not None:  # the other keys are for the form
+            if e.ctrl and e.key.upper() == "S":
+                studio.save()
+            elif e.ctrl and e.key in ZOOM_KEYS:
+                action, value = ZOOM_KEYS[e.key]
+                page.run_task(action, preview.view, value)
+            return
         for i, focused in enumerate((palette.searching, tree.focused, state.typing)):
             if focused:  # Enter takes the focus out of a field, so F6 can be too late to ask
                 panel_at = i

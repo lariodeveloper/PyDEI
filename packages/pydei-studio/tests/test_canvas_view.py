@@ -113,3 +113,14 @@ def test_the_zoom_keys_run_in_the_page():
     """`page.run_task` takes only coroutine functions."""
     for action, _ in ZOOM_KEYS.values():
         assert inspect.iscoroutinefunction(action)
+
+
+def test_a_hidden_view_comes_back_as_it_was(view):
+    """Flutter forgets the zoom and the position of what is not on the screen."""
+    asyncio.run(view.zoom_to(2, (300, 200)))
+    left, top = view.viewer.translation_x, view.viewer.translation_y
+    asyncio.run(view.keep())
+    view.viewer = Viewer()
+    asyncio.run(view.on_view_size(SimpleNamespace(width=1000, height=800)))
+    assert view.viewer.scale == view.scale == 2
+    assert (view.viewer.translation_x, view.viewer.translation_y) == (left, top)

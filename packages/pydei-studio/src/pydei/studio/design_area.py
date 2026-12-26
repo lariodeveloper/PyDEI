@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 import flet as ft
 
@@ -117,12 +118,30 @@ def _no_image(src: str) -> ft.Control:
     )
 
 
-def _sample_rows(table: TableView) -> None:
+def find_image(project: Path, control: ft.Image, box: ft.Container) -> None:
+    """Show the file of the project's assets. An address outside it is not opened here."""
+    path = image_path(project, control.src)
+    if path is None:
+        box.content = _no_image(control.src)
+    else:
+        control.src = str(path)
+
+
+def root_box(form: Node, box: ft.Container) -> ft.Container:
+    """What is behind the components: the page of the app, or the dialog."""
+    color = flet_color(form.props.get("bgcolor"))
+    if form.type == "Form":
+        return ft.Container(box, bgcolor=color, padding=_PAGE_PADDING)
+    box.bgcolor = color or ft.Colors.SURFACE_CONTAINER_HIGH
+    box.border_radius = _DIALOG_RADIUS
+    return box
+
+
+def sample_rows(table: TableView) -> None:
     """The rows come from the code: these show what the columns are like."""
     titles = [column["title"] for column in table.columns]
     rows = range(1, _SAMPLE_ROWS + 1)
     table.set_rows(tuple(tuple(f"{title} {i}".strip() for title in titles) for i in rows))
-    table.list.opacity = 0.5
 
 
 def _overlay(**place: object) -> ft.Container:
@@ -518,11 +537,7 @@ def build_design_area(
         parent_type = parent.type if parent else None
         control, box = build_control(node, children, fills_height, parent_type)
         if node.type == "Image":
-            path = image_path(state.project.root, control.src)
-            if path is None:  # an address outside the project is not opened here
-                box.content = _no_image(control.src)
-            else:
-                control.src = str(path)
+            find_image(state.project.root, control, box)
         elif node.type == "TabView" and node.children:
             opened = ops.open_tab(node, state.shown_tabs)
             show_tab(control, node.children.index(opened))
@@ -539,7 +554,8 @@ def build_design_area(
             text = TEXT["table_needs_columns"].format(name=node.name)
             box.content = ft.Text(text, size=11, color=ft.Colors.ON_SURFACE_VARIANT)
         elif node.type == "Table":
-            _sample_rows(control)
+            sample_rows(control)
+            control.list.opacity = 0.5
         # Hidden or disabled in the app, but it must still be seen, selected and dragged here.
         box.visible, box.tooltip = True, None
         # The place in the container is the one of the outermost control, below.
@@ -557,8 +573,7 @@ def build_design_area(
         is_form = node is state.doc.form
         is_dialog = node.type == "Dialog"
         if is_dialog:
-            box.bgcolor = flet_color(props.get("bgcolor")) or ft.Colors.SURFACE_CONTAINER_HIGH
-            box.border_radius = _DIALOG_RADIUS
+            box = root_box(node, box)
             if props.get("title"):
 
                 def on_title_size(e: ft.LayoutSizeChangeEvent) -> None:
@@ -566,7 +581,7 @@ def build_design_area(
 
                 box.content.controls[0].on_size_change = on_title_size
         elif is_form:
-            box = ft.Container(box, bgcolor=flet_color(props.get("bgcolor")), padding=_PAGE_PADDING)
+            box = root_box(node, box)
         selected = node.id in state.selected
         outline, tools = [], []
         if selected or is_container:

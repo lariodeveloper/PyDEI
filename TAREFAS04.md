@@ -34,7 +34,7 @@ Os passos da release estão na tarefa 18.
 | 8 | Componentes de layout | RF-011, §9 | 1, 2, 3 | Concluída |
 | 9 | Table e Dialog | RF-011 | 1, 2, 3 | Concluída |
 | 10 | Canvas: aparência e navegação | RF-004, §7.2 | 1, 8 | Concluída |
-| 11 | Preview | RF-010 | 7, 8 | Pendente |
+| 11 | Preview | RF-010 | 7, 8 | Concluída |
 | 12 | Eventos e métodos em sincronia | RF-013, RF-014, §10.1 | 4 | Pendente |
 | 13 | Renomear formulários | §7.5 | — | Pendente |
 | 14 | Abrir projetos e modo de confiança | RF-001, RF-002, RF-003, §16.1 | — | Pendente |
@@ -274,6 +274,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - O preview fica no lugar da área de design ou numa janela própria?
 
 **Pronto quando:** o preview de um formulário responsivo em três tamanhos bate com o app executado nos mesmos tamanhos.
+
+**Resultado:** o preview fica no lugar da área de design, com `Ctrl+P` ou um botão, e ocupa a janela inteira. O formulário é o do runtime, vivo, sem o código do usuário: digitar, marcar, trocar de aba e escolher uma linha funcionam. O tamanho vem de uma lista, de dois campos ou de alças, e não muda o formulário nem apaga o que foi digitado. Em três tamanhos, o layout foi o mesmo do app executado; a diferença de menos de 1% dos pixels vem da fração de pixel no tamanho da janela. Detalhes em `docs/desenvolvimento/specs/2026-12-26-preview-design.md`.
 
 ## 12. Eventos e métodos em sincronia
 

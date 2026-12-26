@@ -64,6 +64,17 @@ def venv_version(root: Path) -> str | None:
     return found[1] if found else None
 
 
+def git_init(root: Path, git: str = "git") -> str | None:
+    """Start a repository in `root`; the error if it fails."""
+    try:
+        done = subprocess.run([git, "init"], cwd=root, capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return str(exc)
+    if done.returncode == 0:
+        return None
+    return done.stderr.decode("utf-8", "replace").strip() or f"exit code {done.returncode}"
+
+
 def run_sync(
     project: Project,
     uv: str = "uv",

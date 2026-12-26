@@ -10,18 +10,16 @@ import flet as ft
 
 from pydei.designer import (
     Match,
+    Project,
     ProjectError,
-    SourceResult,
-    create_project,
-    ensure_runtime_source,
     load_project,
-    project_name_from_folder,
     set_project_python,
     user_path,
     venv_python,
 )
 
-from .assets import LOGO_ICO, icon_path, logo_path
+from . import projects
+from .assets import LOGO_ICO, icon_path
 from .bottom_panel import CONSOLE
 from .breakpoints import Breakpoints
 from .debug_controls import DebugControls
@@ -30,7 +28,6 @@ from .editor_area import EditorArea
 from .environment import (
     SyncError,
     UvNotFoundError,
-    find_runtime_dir,
     installed_pythons,
     recreate,
     run_sync,
@@ -44,58 +41,28 @@ from .run_dialog import RunDialog
 from .run_targets import RunTargets, Target
 from .runner import AppRunner
 from .search_panel import SearchPanel
+from .start_screen import StartScreen
 from .state import StudioState
 from .strings import TEXT
-from .theme import MODES, apply_theme, is_dark, mode_from_saved
+from .theme import apply_theme, mode_from_saved
+from .title_bar import menu, recent_menu, theme_menu, title_bar
 from .tracebacks import last_link
 from .window import Studio
 
 
-async def _load_project(page: ft.Page, studio: Studio):
-    """Load or create the project; returns (project, env_usable), project None on failure."""
-    project_path = studio.project_path
+async def _open_from_terminal(page: ft.Page, path: Path) -> Project | None:
+    """The project in the folder of the command line, created there if the person agrees."""
     try:
-        project = load_project(project_path)
+        project = load_project(path)
     except ProjectError as exc:
         await show_error(page, TEXT["error"], str(exc))
-        return None, False
-    runtime_dir = find_runtime_dir()
-    env_usable = runtime_dir is not None
-    if project is None:
-        message = TEXT["create_project_prompt"].format(path=project_path)
-        if not await ask(page, TEXT["create_project_title"], message):
-            return None, False
-        if runtime_dir is None:
-            await show_error(page, TEXT["env_error_title"], TEXT["runtime_not_found"])
-            return None, False
-        try:
-            name = project_name_from_folder(project_path)
-            project = create_project(project_path, name, runtime_dir)
-        except ProjectError as exc:
-            await show_error(page, TEXT["error"], str(exc))
-            return None, False
-    elif runtime_dir is None:
-        await show_error(page, TEXT["env_error_title"], TEXT["runtime_not_found"])
-    else:
-        try:
-            if ensure_runtime_source(project.root, runtime_dir) is SourceResult.FIXED:
-                show_message(page, TEXT["source_fixed"])
-        except (ProjectError, OSError) as exc:
-            await show_error(page, TEXT["env_error_title"], str(exc))
-            env_usable = False
-    return project, env_usable
-
-
-def _menu(label: str, items: list[tuple[str, object]]) -> ft.SubmenuButton:
-    return ft.SubmenuButton(
-        content=ft.Text(label),
-        controls=[
-            item
-            if isinstance(item, ft.Control)
-            else ft.MenuItemButton(content=ft.Text(item), on_click=on)
-            for item, on in items
-        ],
-    )
+        return None
+    if project is not None:
+        return project
+    message = TEXT["create_project_prompt"].format(path=path)
+    if not await ask(page, TEXT["create_project_title"], message):
+        return None
+    return await projects.create(page, path, git=False)
 
 
 def _environment_stamp(root: Path) -> tuple:
@@ -187,6 +154,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
         if await studio.can_close(page):
             await studio.close()
 
+    studio.request_close = request_close
+
     async def on_window_event(e: ft.WindowEvent) -> None:
         if e.type == ft.WindowEventType.CLOSE:
             await request_close()
@@ -204,13 +173,18 @@ async def main(page: ft.Page, studio: Studio) -> None:
     page.update()
 
     try:
-        project, env_usable = await _load_project(page, studio)
+        if studio.project_path is None:
+            project = await StartScreen(page, studio).choose()
+        else:
+            project = await _open_from_terminal(page, studio.project_path)
+        env_usable = project is not None and await projects.prepare(page, project)
     except BaseException:
         await studio.close()
         raise
     if project is None:
         await studio.close()
         return
+    projects.remember(studio.prefs, project.root)
     state = studio.state = StudioState(project)
     bottom = studio.bottom
 
@@ -531,10 +505,6 @@ async def main(page: ft.Page, studio: Studio) -> None:
     restart_button.on_click = on_restart
     stop_button.on_click = on_stop
 
-    async def on_about(e: ft.Event) -> None:
-        logo = ft.Image(src=str(logo_path(is_dark(page))), width=48, height=48)
-        await show_error(page, TEXT["about"], TEXT["about_text"], icon=logo)
-
     async def on_show_designer(e: ft.Event) -> None:
         await studio.show_designer()
 
@@ -673,19 +643,17 @@ async def main(page: ft.Page, studio: Studio) -> None:
         studio.save()
         await editor.save_all()
 
-    async def choose_theme(name: str) -> None:
-        await studio.set_theme(MODES[name])
+    async def new_project(e: ft.Event) -> None:
+        projects.open_in_new_studio("--new")
 
-    theme_menu = ft.SubmenuButton(
-        content=ft.Text(TEXT["theme"]),
-        controls=[
-            ft.MenuItemButton(
-                content=ft.Text(TEXT[f"theme_{name}"]),
-                on_click=lambda e, name=name: choose_theme(name),
-            )
-            for name in ("dark", "light", "system")
-        ],
-    )
+    async def existing_project(e: ft.Event) -> None:
+        folder = await projects.pick_folder(TEXT["choose_project"])
+        if folder is not None:
+            await recent_project(folder)
+
+    async def recent_project(root: Path) -> None:
+        if await projects.find(page, root) is not None:
+            projects.open_in_new_studio(str(root))
 
     def command(key: str):
         async def run_command(e: ft.Event) -> None:
@@ -693,7 +661,11 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
         return run_command
 
-    file_items: list[tuple[str, object]] = [
+    others = [root for root in projects.recent(studio.prefs) if root != project.root]
+    file_items: list = [
+        (TEXT["new_project"], new_project),
+        (TEXT["existing_project"], existing_project),
+        recent_menu(others, recent_project),
         (TEXT["new_form"], on_new_form),
         (TEXT["new_dialog"], on_new_dialog),
         (TEXT["new_file"], lambda e: explorer.new_item(folder=False)),
@@ -702,64 +674,43 @@ async def main(page: ft.Page, studio: Studio) -> None:
         (TEXT["save_all"], save_all),
         (TEXT["exit"], request_close),
     ]
-    menu = ft.MenuBar(
-        controls=[
-            _menu(TEXT["menu_file"], file_items),
-            _menu(
-                TEXT["menu_edit"],
-                [
-                    (TEXT["find"], lambda e: run_action("actions.find")),
-                    (TEXT["replace"], lambda e: run_action("editor.action.startFindReplaceAction")),
-                    (TEXT["find_in_files"], find_in_files),
-                ],
-            ),
-            _menu(
-                TEXT["menu_run"],
-                [
-                    (TEXT["debug_item"], command("f5")),
-                    (TEXT["run_item"], command("ctrl+f5")),
-                    (TEXT["stop_tip"], command("shift+f5")),
-                    (TEXT["restart_tip"], command("ctrl+shift+f5")),
-                    (TEXT["pause_tip"], command("f6")),
-                    (TEXT["step_over_item"], command("f10")),
-                    (TEXT["step_into_item"], command("f11")),
-                    (TEXT["step_out_item"], command("shift+f11")),
-                    (TEXT["last_error"], command("f4")),
-                    (TEXT["edit_configs"], edit_configs),
-                    (TEXT["toggle_breakpoint"], lambda e: editor.toggle_breakpoint()),
-                    (TEXT["clear_breakpoints"], lambda e: editor.clear_breakpoints()),
-                ],
-            ),
-            _menu(
-                TEXT["menu_view"],
-                [
-                    (TEXT["explorer"], toggle_explorer),
-                    (TEXT["designer"], on_show_designer),
-                    (TEXT["console"], lambda e: bottom.expand()),
-                    (theme_menu, None),
-                ],
-            ),
-            _menu(TEXT["menu_help"], [(TEXT["about"], on_about)]),
-        ],
-        style=ft.MenuStyle(bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, elevation=0),
-    )
-    logo = ft.Image(src=str(logo_path(is_dark(page))), width=16, height=16)
-
-    def swap_logo() -> None:
-        logo.src = str(logo_path(is_dark(page)))
-
-    studio.on_theme = swap_logo
-    page.on_platform_brightness_change = lambda e: studio.system_theme_changed()
-    title_bar = ft.Container(
-        ft.Row(
-            [logo, ft.Text("PyDEI", weight=ft.FontWeight.W_600), menu],
-            spacing=8,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+    menus = [
+        menu(TEXT["menu_file"], file_items),
+        menu(
+            TEXT["menu_edit"],
+            [
+                (TEXT["find"], lambda e: run_action("actions.find")),
+                (TEXT["replace"], lambda e: run_action("editor.action.startFindReplaceAction")),
+                (TEXT["find_in_files"], find_in_files),
+            ],
         ),
-        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-        padding=ft.Padding.only(left=12),
-        border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
-    )
+        menu(
+            TEXT["menu_run"],
+            [
+                (TEXT["debug_item"], command("f5")),
+                (TEXT["run_item"], command("ctrl+f5")),
+                (TEXT["stop_tip"], command("shift+f5")),
+                (TEXT["restart_tip"], command("ctrl+shift+f5")),
+                (TEXT["pause_tip"], command("f6")),
+                (TEXT["step_over_item"], command("f10")),
+                (TEXT["step_into_item"], command("f11")),
+                (TEXT["step_out_item"], command("shift+f11")),
+                (TEXT["last_error"], command("f4")),
+                (TEXT["edit_configs"], edit_configs),
+                (TEXT["toggle_breakpoint"], lambda e: editor.toggle_breakpoint()),
+                (TEXT["clear_breakpoints"], lambda e: editor.clear_breakpoints()),
+            ],
+        ),
+        menu(
+            TEXT["menu_view"],
+            [
+                (TEXT["explorer"], toggle_explorer),
+                (TEXT["designer"], on_show_designer),
+                (TEXT["console"], lambda e: bottom.expand()),
+                theme_menu(studio),
+            ],
+        ),
+    ]
     toolbar = ft.Container(
         ft.Row(
             [
@@ -803,7 +754,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
     page.add(
         ft.Column(
             [
-                title_bar,
+                title_bar(page, studio, menus),
                 toolbar,
                 ft.Row(
                     [activity_bar, side_panel, ft.VerticalDivider(width=1), center],

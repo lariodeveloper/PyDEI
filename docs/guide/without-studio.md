@@ -19,8 +19,9 @@ uv creates the environment the first time.
 | `pyproject.toml` | Dependencies and settings. The PyDEI settings are in `[tool.pydei]` |
 | `src/main.py` | Starts the app with its main form |
 | `src/forms/` | The forms |
-| `src/assets/`, `src/models/`, `src/services/` | Empty folders for your images, data classes and logic |
-| `tests/` | Empty folder for your tests |
+| `.gitignore` | What Git leaves out. Only in projects created with **Use Git** |
+
+A blank project starts with only these. Add folders as you need them. The Designer creates `src/assets/` when you add the first image.
 
 ## The files of a form
 

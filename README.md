@@ -75,10 +75,10 @@ uv run python scripts/build_client.py  # compile the Studio's client (about 5 mi
 uv run pydei-studio examples/hello     # open the example project in the Studio
 ```
 
-The [installation guide](https://lariodeveloper.github.io/PyDEI/guide/installation/) explains each step. To start a new project, point the Studio at an empty folder. It offers to create the project there:
+The [installation guide](https://lariodeveloper.github.io/PyDEI/guide/installation/) explains each step. To start a new project, open the Studio with no folder and click **New Project**:
 
 ```bash
-uv run pydei-studio path/to/my_app
+uv run pydei-studio
 ```
 
 Press **Run** in the Studio, or run the app yourself:

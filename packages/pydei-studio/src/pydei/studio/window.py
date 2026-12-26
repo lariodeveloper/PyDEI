@@ -28,10 +28,14 @@ from .theme import MODES, apply_theme, is_dark
 
 class Studio:
     """What both windows share. `state` and `runner` exist once the main window loaded the
-    project; then `ready` is set (also when loading failed, with `failed` True)."""
+    project; then `ready` is set (also when loading failed, with `failed` True).
 
-    def __init__(self, project_path: Path) -> None:
+    Without a `project_path` the main window shows the start screen first; `new_project` starts
+    it at New Project."""
+
+    def __init__(self, project_path: Path | None, new_project: bool = False) -> None:
         self.project_path = project_path
+        self.new_project = new_project
         self.state: StudioState | None = None
         self.runner: AppRunner | None = None
         self.lsp: LanguageServer | None = None
@@ -49,6 +53,7 @@ class Studio:
         self.form_renamed: Callable[[Path, Path], None] = lambda old, new: None
         self.event_lock = asyncio.Lock()  # one event flow at a time: no double insert
         self.sync = CodeSync(self)
+        self.request_close: Callable = lambda e=None: None  # set by the main window
         self.theme_mode = ft.ThemeMode.SYSTEM  # read from the preferences by the main window
         self.prefs: Preferences | None = None  # set by the main window
         self.on_theme: Callable[[], None] = lambda: None  # set by the main window: swaps the logo
@@ -192,10 +197,10 @@ class Studio:
                 pass
 
 
-async def run_studio(project_path: Path) -> None:
+async def run_studio(project_path: Path | None, new_project: bool = False) -> None:
     from . import designer_window, main_window  # they import this module
 
-    studio = Studio(project_path)
+    studio = Studio(project_path, new_project)
 
     async def main_app(page: ft.Page) -> None:
         await main_window.main(page, studio)
@@ -203,4 +208,9 @@ async def run_studio(project_path: Path) -> None:
     async def designer_app(page: ft.Page) -> None:
         await designer_window.main(page, studio)
 
-    await asyncio.gather(ft.run_async(main_app), ft.run_async(designer_app))
+    async def open_designer() -> None:
+        await studio.ready.wait()  # no designer window without a project
+        if not studio.failed:
+            await ft.run_async(designer_app)
+
+    await asyncio.gather(ft.run_async(main_app), open_designer())

@@ -61,7 +61,10 @@ def test_load_ignore_bom_crlf_and_bad_bytes(tmp_path):  # Review focus 3
 
 @pytest.fixture
 def project(tmp_path, runtime):
-    return create_project(tmp_path / "p", "app", runtime)
+    project = create_project(tmp_path / "p", "app", runtime)
+    (project.root / "README.md").write_text("# app\n", encoding="utf-8")
+    (project.root / "src" / "models").mkdir()
+    return project
 
 
 def _names(entries):
@@ -231,7 +234,7 @@ def test_rename_case_only(project):  # Review focus 1
     folder = project.root / "src" / "models"
     (folder / "a.py").write_text("x = 1\n")
     rename(project, folder / "a.py", "A.py")
-    assert _names_on_disk(folder) == [".gitkeep", "A.py"]
+    assert _names_on_disk(folder) == ["A.py"]
 
 
 def test_rename_refuses_form_members(project):

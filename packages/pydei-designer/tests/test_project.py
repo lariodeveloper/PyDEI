@@ -19,19 +19,19 @@ def test_create_and_load_project_with_spaces_and_accents(tmp_path, runtime):  # 
     project = create_project(root, "cadastro", runtime)
     assert load_project(root) == project
     assert project.main_form == root / "src" / "forms" / "main_window.pydeiform"
-    for rel in [
+    files = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
+    assert files == {  # only what an app needs to run
         "pyproject.toml",
-        ".gitignore",
-        "README.md",
         "src/main.py",
-        "src/assets",
-        "src/models",
-        "src/services",
-        "tests",
+        "src/forms/main_window.pydeiform",
         "src/forms/main_window.py",
         "src/forms/main_window_ui.py",
-    ]:
-        assert (root / rel).exists(), rel
+    }
+
+
+def test_the_gitignore_is_optional(tmp_path, runtime):
+    root = create_project(tmp_path / "app", "app", runtime, gitignore=True).root
+    assert ".venv/" in (root / ".gitignore").read_text(encoding="utf-8").splitlines()
 
 
 def test_new_form_is_valid_and_has_root_column(tmp_path):

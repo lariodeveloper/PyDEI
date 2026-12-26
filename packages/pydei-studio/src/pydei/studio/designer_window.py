@@ -48,6 +48,10 @@ def panel(
 
 
 async def main(page: ft.Page, studio: Studio) -> None:
+    """Runs once the main window has loaded the project."""
+    if studio.closing:  # closed while this window was opening: close() did not know it
+        await page.window.destroy()
+        return
     page.title = TEXT["designer_title"]
     page.window.icon = str(LOGO_ICO)
     page.bgcolor = ft.Colors.SURFACE
@@ -61,16 +65,10 @@ async def main(page: ft.Page, studio: Studio) -> None:
         elif e.type == ft.WindowEventType.FOCUS and studio.designer_built:
             page.run_task(studio.sync.refresh)  # the code may have changed in the editor
 
-    # Installed before any await. The window is not hidden while the project loads: the Flet
-    # client ignored a later `visible = True` for a window hidden before it first showed.
     page.window.prevent_close = True
     page.window.on_event = on_window_event
     page.update()
-    await studio.ready.wait()
-    if studio.failed:
-        return  # Studio.close() destroys this window
     state = studio.state
-    apply_theme(page, studio.theme_mode)  # the main window has read the saved choice by now
 
     state.on_error = lambda text: show_message(page, text)
     tree = Tree(state, studio.open_event_method)

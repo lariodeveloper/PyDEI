@@ -23,6 +23,10 @@ _ICONS = {
     "Label": ft.Icons.TITLE,
     "Button": ft.Icons.CROP_7_5,
     "TextField": ft.Icons.DRIVE_FILE_RENAME_OUTLINE,
+    "TextArea": ft.Icons.NOTES,
+    "CheckBox": ft.Icons.CHECK_BOX_OUTLINED,
+    "Select": ft.Icons.ARROW_DROP_DOWN_CIRCLE_OUTLINED,
+    "Image": ft.Icons.IMAGE_OUTLINED,
 }
 
 

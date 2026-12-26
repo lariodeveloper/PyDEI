@@ -5,7 +5,7 @@ from collections.abc import Callable
 import flet as ft
 
 from pydei.core import Node, get_spec
-from pydei.designer import OperationError, ops
+from pydei.designer import OperationError, image_path, ops
 from pydei.runtime.renderer import build_control, flet_color
 
 from .clicks import DoubleClick
@@ -32,18 +32,52 @@ def feedback(text: str) -> ft.Control:
 def _take_no_focus(control: ft.Control) -> None:
     """Keep the keyboard focus out of the canvas: each change redraws it, and Tab in the Inspector
     would land on a control about to be destroyed."""
-    if isinstance(control, ft.TextField | ft.Button):
+    disabled = ft.ControlState.DISABLED
+    if isinstance(control, ft.TextField | ft.Button | ft.Checkbox | ft.DropdownM2):
         control.autofocus = False
     if isinstance(control, ft.TextField):
         control.can_request_focus = False
     elif isinstance(control, ft.Button) and not control.disabled:
         # Flet cannot exclude a Button from the focus; a disabled one is, so draw it as enabled.
-        disabled = ft.ControlState.DISABLED
         control.disabled = True
         control.style = control.style or ft.ButtonStyle()
         control.style.color = {disabled: control.color or ft.Colors.PRIMARY}
         control.style.bgcolor = {disabled: control.bgcolor or ft.Colors.SURFACE_CONTAINER_LOW}
         control.style.elevation = {disabled: 1}
+    elif isinstance(control, ft.Checkbox) and not control.disabled:  # the same
+        control.disabled = True
+        fill = ft.Colors.PRIMARY if control.value else ft.Colors.TRANSPARENT
+        border = ft.Colors.PRIMARY if control.value else ft.Colors.ON_SURFACE_VARIANT
+        control.fill_color = {disabled: fill}
+        control.border_side = {disabled: ft.BorderSide(2, border)}
+        control.check_color = ft.Colors.ON_PRIMARY
+    elif isinstance(control, ft.DropdownM2):  # without options it takes no focus
+        control.options = []
+        if not control.disabled:
+            control.select_icon_disabled_color = ft.Colors.ON_SURFACE_VARIANT
+
+
+def _chosen_option(select: ft.DropdownM2) -> ft.Control:
+    """A Select with a value: without its options it would show none, and with them it takes the
+    focus. A text field has the same look."""
+    names = ("value", "label", "disabled", "color", "bgcolor", "border", "content_padding")
+    same = {name: getattr(select, name) for name in (*names, "text_size", "text_style")}
+    arrow = ft.Icon(ft.Icons.ARROW_DROP_DOWN)
+    arrow.color = None if select.disabled else ft.Colors.ON_SURFACE_VARIANT
+    return ft.TextField(**same, suffix_icon=arrow, can_request_focus=False)
+
+
+def _no_image(src: str) -> ft.Control:
+    """What stands for an image that is not in the project's assets."""
+    muted = ft.Colors.ON_SURFACE_VARIANT
+    name = [ft.Text(src, size=11, color=muted)] if src else []
+    return ft.Column(
+        [ft.Icon(ft.Icons.IMAGE_OUTLINED, size=32, color=muted), *name],
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        alignment=ft.MainAxisAlignment.CENTER,
+        spacing=2,
+        tight=True,
+    )
 
 
 def build_design_area(
@@ -111,11 +145,12 @@ def build_design_area(
         height: bool = True,
         fill: bool = True,
         disabled: bool = False,
+        fills_height: bool = False,
     ) -> ft.Control:
         """`width` and `height`: whether the node has a limited size to share among its children;
         `fill`: whether its container can give it the free space. Where Flutter has no limit,
         `expand` would turn the area into a grey box, so the node keeps its natural size.
-        `disabled`: one of its containers is."""
+        `disabled`: one of its containers is; `fills_height`: it has the free height."""
         spec = get_spec(node.type)
         is_container = spec is not None and spec.is_container
         disabled = disabled or bool(node.props.get("disabled", False))
@@ -131,10 +166,16 @@ def build_design_area(
                 along = filled or bool(wrap)
                 w, h = (along, height) if horizontal else (width, filled)
                 children += [
-                    render(child, w, h, can_fill, disabled),
+                    render(child, w, h, can_fill, disabled, filled and not horizontal),
                     slot(node, i, horizontal, False),
                 ]
-        control, box = build_control(node, children)
+        control, box = build_control(node, children, fills_height)
+        if node.type == "Image":
+            path = image_path(state.project.root, control.src)
+            if path is None:  # an address outside the project is not opened here
+                box.content = _no_image(control.src)
+            else:
+                control.src = str(path)
         # Hidden or disabled in the app, but it must still be seen, selected and dragged here.
         box.visible, box.tooltip = True, None
         if is_container:
@@ -142,6 +183,8 @@ def build_design_area(
         else:
             control.disabled = disabled
             _take_no_focus(control)
+            if node.type == "Select" and control.value:
+                box.content.content.content.content = _chosen_option(control)
             box = ft.Container(content=box, ignore_interactions=True)
         selected = node.id in state.selected
         if selected:

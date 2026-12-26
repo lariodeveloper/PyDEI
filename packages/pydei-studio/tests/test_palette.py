@@ -8,7 +8,7 @@ import pytest
 from pydei.core import REGISTRY
 from pydei.studio.palette import Palette, component_icon
 
-ALL = ["Column", "Row", "Label", "Button", "TextField"]
+ALL = ["Column", "Row", "Label", "Button", "TextField", "TextArea", "CheckBox", "Select", "Image"]
 
 
 @pytest.fixture
@@ -50,7 +50,7 @@ def test_search_by_component_or_category(palette, text, found):
 
 def test_toggle_collapses_a_category(palette):
     palette.toggle("Layouts")
-    assert palette.shown == ["Label", "Button", "TextField"]
+    assert palette.shown == ALL[2:]
     palette.toggle("Layouts")
     assert palette.shown == ALL
 

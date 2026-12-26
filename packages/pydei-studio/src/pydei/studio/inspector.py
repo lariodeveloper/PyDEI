@@ -11,6 +11,7 @@ from pydei.core import (
     SIDES,
     Color,
     Node,
+    Options,
     PropSpec,
     Spacing,
     get_spec,
@@ -19,7 +20,7 @@ from pydei.core import (
 from pydei.designer import OperationError, default_handler_name, ops
 
 from .palette import SearchBox, component_icon, section_header
-from .pickers import color_square, pick_color, pick_font
+from .pickers import color_square, pick_color, pick_font, pick_image, pick_options
 from .state import StudioState
 from .strings import TEXT
 
@@ -95,6 +96,7 @@ class Inspector:
         self.state = state
         self.on_event_method = on_event_method
         self.on_renamed: Callable[[], None] = lambda: None  # Enter in the name
+        self.on_file_added: Callable[[], None] = lambda: None  # an image, maybe
         self.editors: dict[str, ft.Control] = {}  # by property; "name" is the component's name
         self.titles: dict[str, ft.Text] = {}
         self.restore: dict[str, ft.IconButton] = {}
@@ -375,7 +377,22 @@ class Inspector:
             head.controls.append(_labelled(prop.name, editor))
             self.editors[prop.name] = editor
             return head
-        if prop.choices:
+        if prop.type is Options:
+            editor = ft.OutlinedButton(
+                height=32, on_click=self._chooser(node_ids, pick_options, current, apply)
+            )
+
+            def sync_count() -> None:
+                value = current()
+                count = TEXT["option_count"].format(count=len(value)) if value != _MIXED else ""
+                editor.content = count or TEXT["mixed"]
+
+            self._syncs.append(sync_count)
+            self.editors[prop.name] = editor
+            return ft.Column([head, _labelled(prop.name, editor)], spacing=0)
+        nodes = self._nodes(node_ids)
+        one_select = prop.name == "value" and [n.type for n in nodes] == ["Select"]
+        if prop.choices or one_select:
             editor = line = ft.Dropdown(
                 dense=True,
                 height=36,
@@ -383,13 +400,16 @@ class Inspector:
                 selected_trailing_icon=ft.Icon(ft.Icons.EXPAND_LESS, size=12),
                 text_size=13,
                 content_padding=ft.Padding.symmetric(horizontal=8, vertical=10),
-                options=[ft.DropdownOption(key=c, text=c) for c in prop.choices],
                 on_select=lambda e: apply(editor.value),
                 expand=True,
             )
 
             def sync_choice() -> None:
                 value = current()
+                node = self._nodes(node_ids)[0]
+                choices = list(node.props.get("options", ()) if one_select else prop.choices)
+                if choices != [option.key for option in editor.options]:
+                    editor.options = [ft.DropdownOption(key=c, text=c) for c in choices]
                 editor.value = None if value is _MIXED else value
                 editor.hint_text = TEXT["mixed"] if value is _MIXED else None
 
@@ -406,6 +426,17 @@ class Inspector:
         elif prop.name == "font_family":
             line.expand = True
             picker = self._picker(node_ids, prop, pick_font, current, apply)
+            line = ft.Row([line, picker], spacing=4)
+        elif prop.name == "src":
+            line.expand = True
+
+            async def pick(page: ft.Page, src: str | None) -> str | None:
+                chosen = await pick_image(page, src, self.state.project.root)
+                if chosen:
+                    self.on_file_added()
+                return chosen
+
+            picker = self._picker(node_ids, prop, pick, current, apply)
             line = ft.Row([line, picker], spacing=4)
         elif prop.type is Spacing:
             line = self._spacing(node_ids, prop, line, values, current, change)
@@ -447,10 +478,8 @@ class Inspector:
         )
         return field
 
-    def _picker(
-        self, node_ids: tuple[str, ...], prop: PropSpec, pick, current, apply
-    ) -> ft.IconButton:
-        """A button that chooses the value in a dialog."""
+    def _chooser(self, node_ids: tuple[str, ...], pick, current, apply) -> Callable:
+        """What a button does to choose the value in a dialog."""
 
         async def choose(e: ft.Event) -> None:
             self.state.typing = True  # Delete is for the dialog
@@ -463,9 +492,17 @@ class Inspector:
             if value is not None and self._nodes(node_ids):
                 apply(value)
 
+        return choose
+
+    def _picker(
+        self, node_ids: tuple[str, ...], prop: PropSpec, pick, current, apply
+    ) -> ft.IconButton:
         is_color = prop.type is Color
-        tooltip = TEXT["choose_color"] if is_color else TEXT["choose_font"]
-        button = _small_button(ft.Icons.EXPAND_MORE, tooltip, choose)
+        tooltips = {"src": TEXT["choose_image"], "font_family": TEXT["choose_font"]}
+        choose = self._chooser(node_ids, pick, current, apply)
+        button = _small_button(
+            ft.Icons.EXPAND_MORE, tooltips.get(prop.name, TEXT["choose_color"]), choose
+        )
         if is_color:
 
             def sync_square() -> None:

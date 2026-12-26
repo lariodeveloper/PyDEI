@@ -1,5 +1,6 @@
 import asyncio
 import sys
+import uuid
 from pathlib import Path
 
 import pytest
@@ -55,3 +56,18 @@ def test_class_without_pydeiform_fails():
 
     with pytest.raises(TypeError):
         Form()
+
+
+def test_a_text_area_fills_the_height_only_in_a_column(tmp_path, monkeypatch):
+    from pydei.core import FormDocument, Node, save_form
+    from pydei.runtime import Form
+
+    def area(name):
+        return Node(id=str(uuid.uuid4()), type="TextArea", name=name, props={"expand": True})
+
+    row = Node(id=str(uuid.uuid4()), type="Row", name="row1", children=[area("wide")])
+    root = Node(id=str(uuid.uuid4()), type="Form", name="notes", children=[area("tall"), row])
+    save_form(FormDocument(schema_version=1, form=root), tmp_path / "notes.pydeiform")
+    monkeypatch.setattr("inspect.getfile", lambda cls: str(tmp_path / "notes.py"))
+    form = type("Notes", (Form,), {"__pydeiform__": "notes.pydeiform"})()
+    assert form.tall.control.fit_parent_size and not form.wide.control.fit_parent_size

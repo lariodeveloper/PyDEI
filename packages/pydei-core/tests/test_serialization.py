@@ -1,7 +1,9 @@
+import uuid
 from pathlib import Path
 
 import pytest
 
+from pydei.core import FormDocument, Node
 from pydei.core.serialization import FormError, dumps, loads
 
 DATA = Path(__file__).parent / "data"
@@ -77,3 +79,11 @@ def test_iter_nodes_depth_first():
 def test_invalid_input_raises_form_error(text):
     with pytest.raises(FormError):
         loads(text)
+
+
+def test_empty_options_are_omitted():
+    select = Node(id=str(uuid.uuid4()), type="Select", name="s", props={"options": []})
+    doc = FormDocument(schema_version=1, form=select)
+    assert '"options"' not in dumps(doc)
+    select.props["options"] = ["SP"]
+    assert loads(dumps(doc)).form.props == {"options": ["SP"]}

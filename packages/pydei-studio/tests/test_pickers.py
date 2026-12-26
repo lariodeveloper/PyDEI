@@ -3,6 +3,7 @@
 import asyncio
 import re
 import sys
+from types import SimpleNamespace
 
 import flet as ft
 import pytest
@@ -91,3 +92,51 @@ def test_installed_fonts():
     assert fonts["Wingdings"] is True
     assert "System" not in fonts  # a bitmap font
     assert "Arial Black" not in fonts  # a weight of Arial: Flutter knows no such family
+
+
+def write_options(text):
+    def act(dialog):
+        [field] = every(dialog.content, ft.TextField)
+        field.value = text
+        field.update = lambda: None
+        dialog.actions[0].on_click(None)
+        if field.error:
+            errors.append(field.error)
+            dialog.actions[-1].on_click(None)
+
+    errors = []
+    return act, errors
+
+
+def test_write_the_options():
+    act, errors = write_options("SP\n\n RJ \n")
+    assert answer(pickers.pick_options, ("MG",), act) == ["SP", "RJ"] and errors == []
+    act, errors = write_options("SP\nSP")
+    assert answer(pickers.pick_options, None, act) is None
+    assert errors == ["'SP' is repeated"]
+    act, _ = write_options("")
+    assert answer(pickers.pick_options, ("MG",), act) == []
+
+
+def test_choose_an_image(tmp_path, monkeypatch):
+    def pick(page, current):
+        return pickers.pick_image(page, current, tmp_path / "app")
+
+    photo = tmp_path / "photo.png"
+    photo.touch()
+    chosen = [SimpleNamespace(path=str(photo))]
+
+    class FakePicker:
+        async def pick_files(self, **kwargs):
+            return chosen
+
+    monkeypatch.setattr(ft, "FilePicker", FakePicker)
+
+    def add(dialog):
+        [button] = every(dialog.content, ft.OutlinedButton)
+        asyncio.get_running_loop().create_task(button.on_click(None))
+
+    assert answer(pick, "", add) == "photo.png"
+    assert (tmp_path / "app/src/assets/photo.png").is_file()
+    assert answer(pick, "photo.png", click(ft.TextButton, 0)) == "photo.png"
+    assert answer(pick, "photo.png", lambda d: d.actions[0].on_click(None)) == ""

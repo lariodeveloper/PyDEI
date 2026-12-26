@@ -2,8 +2,9 @@ from pydei.core import check_value
 from pydei.core.registry import CROSS_AXIS, MAIN_AXIS, PROP_CATEGORIES, REGISTRY, get_spec
 
 
-def test_registry_has_prototype_components():
-    assert set(REGISTRY) == {"Form", "Column", "Row", "Label", "Button", "TextField"}
+def test_registry_has_the_components():
+    fields = {"TextField", "TextArea", "CheckBox", "Select"}
+    assert set(REGISTRY) == {"Form", "Column", "Row", "Label", "Button", "Image"} | fields
 
 
 def test_containers():
@@ -49,10 +50,12 @@ def test_common_properties():
     common = {"width", "height", "min_width", "min_height", "max_width", "max_height"}
     common |= {"margin", "padding", "bgcolor", "border_radius", "visible", "disabled", "tooltip"}
     text = {"color", "font_family", "size", "bold", "italic", "semantics_label"}
-    for name in ("Column", "Row", "Button", "TextField"):
+    fields = ("TextField", "TextArea", "CheckBox", "Select")
+    for name in ("Column", "Row", "Button", *fields):
         assert common <= {p.name for p in get_spec(name).props}
-    assert common - {"disabled"} <= {p.name for p in get_spec("Label").props}
-    for name in ("Label", "Button", "TextField"):
+    for name in ("Label", "Image"):
+        assert common - {"disabled"} <= {p.name for p in get_spec(name).props}
+    for name in ("Label", "Button", *fields):
         assert text <= {p.name for p in get_spec(name).props}
     assert get_spec("Row").prop("padding").default == 0
     assert get_spec("Button").prop("padding").default is None  # the one Material gives it

@@ -61,6 +61,7 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Aba Problems redesenhada inteira | Cada mudança reconstrói todas as linhas e atualiza o painel todo. Atualizar só a lista e limitar o número de linhas (por exemplo 500). | Quando houver muitos problemas |
 | Teste de latência no CI | Mede cerca de 0,51 s contra o limite de 1 s; pode falhar num runner sobrecarregado. | Se falhar no CI |
 | Janelas do Studio sumiram num teste manual | Uma vez (2026-12-25), com o Studio dirigido por um script, as três janelas sumiram logo depois de uma captura de tela, com alterações por salvar. O Windows não registrou queda, a causa não foi encontrada e os mesmos passos não repetiram o caso. | Se acontecer de novo |
+| Janela do designer oculta na abertura | Uma vez (2026-12-25), com o Studio dirigido por um script, a janela do designer ficou oculta pouco depois de abrir, sem ninguém fechá-la. O estado é o mesmo de um clique no X ou de outro programa escondendo a janela. Em 18 aberturas, até quatro ao mesmo tempo e três com 55 s, não se repetiu. **View > Designer** traz a janela de volta, sem perder nada. Se repetir, registrar os eventos da janela e a posição do mouse. | Se acontecer de novo |
 | Teste do debugger instável | `test_debug_run_waits_for_the_debugger` falhou uma vez no 3.12, com três suítes ao mesmo tempo (2026-12-25), e passou nas repetições. Suspeita: o teste confere a porta conectando e desconectando, e o debugpy pode tratar isso como o fim do cliente. | Se falhar no CI |
 
 ### Studio: redesenho da interface
@@ -78,9 +79,13 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Seletor de cor completo | O diálogo tem as cores do tema e uma paleta de 72 cores fixas; outra cor precisa ser digitada. Faltam matiz e saturação. | Quando incomodar |
 | Aba Favorites no Inspector | As propriedades mais usadas numa aba, como no Lazarus. A busca de propriedades entrou no lugar. | Se a busca não bastar |
 | Fontes no pacote do app | `font_family` só usa fontes instaladas; não há como levar uma fonte junto com o app. | 0.5 (empacotamento) |
-| Componentes novos na biblioteca | Grid, Stack, CheckBox, ComboBox (`Select`), TabView e ScrollArea já estão no escopo da 1.0. Radio, Switch, Slider, Panel e DataGrid aparecem na proposta e estão fora dele: decidir. | 0.4 |
+| Componentes novos na biblioteca | Faltam Grid, Stack, TabView e ScrollView (0.4). Radio, Switch, Slider, Panel e DataGrid ficam fora da 1.0 (decidido em 2026-12-26). | Depois da 1.0 |
 | Canvas: aparência | Grid pontilhado (só como referência visual), moldura de janela em volta do form, limites de Rows e Columns, indicador de inserção mais claro e etiqueta com o nome do componente selecionado. | 0.4 |
-| Canvas: foco dos componentes novos | O canvas não pode receber foco, senão o Tab do inspetor cai num controle que será refeito. O Flet não tem como excluir uma área do foco, então `_take_no_focus` trata TextField e Button um a um. Cada componente novo que aceite foco precisa entrar ali. | 0.4, com os componentes novos |
+| Canvas: foco dos componentes novos | O canvas não pode receber foco, senão o Tab do inspetor cai num controle que será refeito. O Flet não tem como excluir uma área do foco, então `_take_no_focus` trata cada tipo de controle à parte. Cada componente novo que aceite foco precisa entrar ali. | 0.4, com os componentes novos |
+| Select: valor separado do texto | As opções são só texto, então dois registros com o mesmo nome não se distinguem. Um formato com valor e texto pode entrar sem quebrar os projetos. | Quando fizer falta |
+| CheckBox: rótulo longo | O Flet não quebra a linha do rótulo, e ele passa da borda. O guia ensina a pôr um Label ao lado. | Quando fizer falta |
+| CheckBox: rótulo desabilitado | Com `disabled`, a caixa fica cinza, mas o rótulo mantém a cor. | Quando fizer falta |
+| Image: arquivo trocado no disco | Uma imagem substituída por outra com o mesmo nome só aparece no designer depois de reabrir o Studio, porque o Flutter guarda a anterior. | Quando incomodar |
 | Grupo de foco emprestado | O Flet não tem grupo de foco, e o Tab misturaria os painéis do designer. Um `RadioGroup` sem opções faz esse papel. Na próxima mudança do cliente, um controle próprio com `FocusTraversalGroup` e `ExcludeFocus` substitui isso e o `_take_no_focus`. | Próxima mudança do cliente |
 | Canvas: navegação | Zoom de 25% a 400% e pan. | 0.4 |
 | Canvas: tema do app em desenho | O canvas não segue o tema da IDE, mas segue o do Windows. Falta escolher claro ou escuro para o app. | 0.4 |

@@ -433,3 +433,45 @@ def test_mixed_color_picker(state, inspector, monkeypatch):
     press(inspector.pickers["color"])
     assert asked == [None]
     assert label.props["color"] == button.props["color"] == "error"
+
+
+def test_options_and_value_of_a_select(state, inspector, monkeypatch):
+    asked = picked(monkeypatch, "pick_options", ["SP", "RJ"], None, ["RJ"], ["MG"])
+    select = add(state, "Select")
+    button, value = inspector.editors["options"], inspector.editors["value"]
+    assert button.content == "0 options" and value.options == []
+    press(button)
+    assert select.props["options"] == ["SP", "RJ"] and button.content == "2 options"
+    assert [o.key for o in value.options] == ["SP", "RJ"]
+    value.value = "RJ"
+    value.on_select(None)
+    assert select.props["value"] == "RJ"
+    press(button)  # cancelled
+    press(button)
+    assert value.value == "RJ"
+    press(button)
+    assert "value" not in select.props and value.value is None
+    assert asked == [(), ["SP", "RJ"], ["SP", "RJ"], ["RJ"]]
+
+
+def test_two_selects(state, inspector):
+    first, second = add_two(state, "Select", "Select")
+    state.apply(ops.set_prop, first.id, "options", ["SP"])
+    assert inspector.editors["options"].content == "mixed"
+    write(inspector.editors["value"], "SP")  # each one has its options
+    assert "not one of the options" in inspector.editors["value"].error
+    assert "value" not in first.props
+
+
+def test_image_picker(state, inspector, monkeypatch):
+    added = []
+    inspector.on_file_added = lambda: added.append(True)
+
+    async def pick(page, current, root):
+        assert root == state.project.root
+        return "logo.png"
+
+    monkeypatch.setattr("pydei.studio.inspector.pick_image", pick)
+    image = add(state, "Image")
+    press(inspector.pickers["src"])
+    assert image.props["src"] == "logo.png" and added

@@ -12,6 +12,7 @@ from pydei.core import (
     Node,
     PropSpec,
     Spacing,
+    check_props,
     check_value,
     get_spec,
     is_valid_method_name,
@@ -197,6 +198,11 @@ def set_side(value: int | dict[str, int] | None, side: str, text: str) -> int | 
     return {name: size for name, size in sides.items() if size}
 
 
+def parse_options(text: str) -> list[str]:
+    """One option in each line that is not empty."""
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+
 def set_prop(doc: FormDocument, node_id: str, name: str, value: object) -> None:
     set_props(doc, name, {node_id: value})
 
@@ -211,14 +217,23 @@ def set_props(doc: FormDocument, name: str, values: dict[str, object]) -> None:
             raise OperationError(f"{node.type} has no property {name!r}")
         if isinstance(value, str) and prop.type in (int, float, Color, Spacing):
             value = _parse(prop, value)
-        if message := check_value(prop, value):
+        if value == "" and prop.default is None:
+            value = None
+        if isinstance(value, tuple):  # as in the registry
+            value = list(value)
+        message = check_value(prop, value)
+        if not message and name == "value":
+            message = check_props(node.type, node.props | {name: value})
+        if message:
             raise OperationError(f"{name}: {message}")
         checked.append((node, prop, value))
     for node, prop, value in checked:
-        if value == prop.default:
+        if value == prop.default or value == []:
             node.props.pop(name, None)
         else:
             node.props[name] = value
+        if name == "options" and check_props(node.type, node.props):
+            node.props.pop("value")  # it was one of the old options
 
 
 def rename_component(doc: FormDocument, node_id: str, new_name: str) -> None:

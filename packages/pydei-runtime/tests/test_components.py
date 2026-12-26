@@ -2,7 +2,7 @@ import uuid
 
 import pytest
 
-from pydei.core import Node
+from pydei.core import REGISTRY, Node
 from pydei.runtime.components import COMPONENT_CLASSES, Component, Label
 from pydei.runtime.renderer import build_control
 
@@ -72,8 +72,6 @@ def test_wrong_values_say_why():
 
 def test_every_property_is_typed():
     """The editor completes `self.label1.` from these annotations."""
-    from pydei.core import REGISTRY
-
     for name, cls in COMPONENT_CLASSES.items():
         typed = {k for c in cls.__mro__ for k in getattr(c, "__annotations__", {})}
         assert {p.name for p in REGISTRY[name].props} <= typed
@@ -94,7 +92,7 @@ def test_unknown_type_component():
 
 
 def test_classes():
-    assert set(COMPONENT_CLASSES) == {"Column", "Row", "Label", "Button", "TextField"}
+    assert set(COMPONENT_CLASSES) == set(REGISTRY) - {"Form"}
 
 
 def test_textfield_value_reflects_typed_text():
@@ -126,3 +124,58 @@ def test_repr_shows_typed_text_but_not_a_password():
 def test_repr_of_an_unknown_type():
     node = Node(id=str(uuid.uuid4()), type="Chart", name="chart1", props={})
     assert repr(Component(node, None, None)) == "Chart(name='chart1')"
+
+
+def make(kind, **props):
+    node = Node(id=str(uuid.uuid4()), type=kind, name="c1", props=props)
+    return COMPONENT_CLASSES[kind](node, *build_control(node, []))
+
+
+@pytest.mark.parametrize(
+    ("kind", "props", "value", "empty"),
+    [
+        ("TextArea", {}, "a\nb", ""),
+        ("CheckBox", {}, True, False),
+        ("Select", {"options": ["SP"]}, "SP", None),
+    ],
+)
+def test_a_value_the_user_changed_is_read_back(kind, props, value, empty):
+    component = make(kind, **props)
+    assert component.value == empty
+    component.control.value = value
+    assert component.value == value
+    component.value = empty
+    assert component.control.value == empty
+    component.control.value = None
+    assert component.value == empty
+
+
+def test_options_of_a_select():
+    select = make("Select", options=["SP", "RJ"])
+    assert select.options == ("SP", "RJ")
+    select.value = "RJ"
+    with pytest.raises(ValueError, match="c1.value: 'MG' is not one of the options"):
+        select.value = "MG"
+    assert select.value == "RJ"
+    select.options = states = ["RJ", "MG"]
+    states.append("SP")
+    assert select.options == ("RJ", "MG") and select.value == "RJ"
+    select.options = ["SP"]
+    assert select.value is None
+    with pytest.raises(TypeError):
+        select.options = "SP"
+    assert repr(select) == "Select(name='c1', options=('SP',))"
+
+
+def test_height_of_a_text_area():
+    area = make("TextArea")
+    area.height = 200
+    assert area.control.fit_parent_size
+    area.height = None
+    assert not area.control.fit_parent_size
+
+
+def test_changing_an_image():
+    image = make("Image")
+    image.src = "photo.png"
+    assert image.control.visible and image.control.src == "photo.png"

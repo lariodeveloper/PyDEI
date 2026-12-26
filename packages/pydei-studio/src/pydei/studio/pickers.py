@@ -1,12 +1,14 @@
-"""Dialogs that choose a color or a font for the Object Inspector."""
+"""Dialogs that choose a value for the Object Inspector."""
 
 import asyncio
 import colorsys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from pathlib import Path
 
 import flet as ft
 
-from pydei.core import COLOR_ROLES
+from pydei.core import COLOR_ROLES, PropSpec, check_value, get_spec
+from pydei.designer import IMAGE_TYPES, FileOpError, add_image, assets_dir, list_images, ops
 from pydei.runtime.renderer import flet_color
 
 from .fonts import installed_fonts
@@ -48,23 +50,30 @@ def color_square(value: str | None, size: int = 16) -> ft.Control:
     )
 
 
-async def _choose(page: ft.Page, title: str, content: Callable) -> str | None:
-    """Show a dialog with `content(choose)`. "" is automatic, None is cancelled."""
-    future: asyncio.Future[str | None] = asyncio.get_running_loop().create_future()
+async def _choose(
+    page: ft.Page,
+    title: str,
+    content: Callable,
+    empty: str = TEXT["set_automatic"],
+    accept: Callable | None = None,
+) -> object | None:
+    """Show a dialog with `content(choose)`. None is cancelled. The first button is `empty`, for
+    "", or an OK that does `accept(choose)`."""
+    future: asyncio.Future[object | None] = asyncio.get_running_loop().create_future()
 
-    def close(value: str | None) -> None:
+    def close(value: object | None) -> None:
         if not future.done():
             future.set_result(value)
             page.pop_dialog()
 
+    first = ft.TextButton(empty, on_click=lambda e: close(""))
+    if accept is not None:
+        first = ft.TextButton(TEXT["ok"], on_click=lambda e: accept(close))
     page.show_dialog(
         ft.AlertDialog(
             title=ft.Text(title),
             content=content(close),
-            actions=[
-                ft.TextButton(TEXT["set_automatic"], on_click=lambda e: close("")),
-                ft.TextButton(TEXT["cancel"], on_click=lambda e: close(None)),
-            ],
+            actions=[first, ft.TextButton(TEXT["cancel"], on_click=lambda e: close(None))],
             # A click outside closes it without a button.
             on_dismiss=lambda e: future.done() or future.set_result(None),
         )
@@ -141,3 +150,70 @@ async def pick_font(page: ft.Page, current: str) -> str | None:
         return ft.Column([search, names], width=360, height=420, horizontal_alignment=stretch)
 
     return await _choose(page, TEXT["choose_font"], content)
+
+
+async def pick_image(page: ft.Page, current: str | None, root: Path) -> str | None:
+    """A file of src/assets, or one copied to it."""
+
+    def content(choose: Callable[[str], None]) -> ft.Control:
+        error = ft.Text(size=12, color=ft.Colors.ERROR)
+
+        def line(src: str) -> ft.Control:
+            text = ft.Text(src, size=13, no_wrap=True, color=ft.Colors.ON_SURFACE)
+            text.weight = ft.FontWeight.BOLD if src == current else None
+            # A small copy in memory, whatever the size of the photo.
+            picture = ft.Image(str(assets_dir(root) / src), width=40, height=40, cache_width=80)
+            picture.fit = ft.BoxFit.CONTAIN
+            picture.error_content = ft.Icon(ft.Icons.BROKEN_IMAGE_OUTLINED)
+            return ft.TextButton(ft.Row([picture, text]), on_click=lambda e: choose(src))
+
+        async def add(e: ft.Event) -> None:
+            files = await ft.FilePicker().pick_files(
+                dialog_title=TEXT["choose_image"],
+                file_type=ft.FilePickerFileType.CUSTOM,
+                allowed_extensions=list(IMAGE_TYPES),
+            )
+            if not files:
+                return
+            try:
+                choose(add_image(root, Path(files[0].path)))
+            except FileOpError as exc:
+                error.value = str(exc)
+                error.update()
+
+        lines = [line(src) for src in list_images(root)]
+        images = ft.ListView(lines or [ft.Text(TEXT["no_images"], size=13)], expand=True)
+        button = ft.OutlinedButton(TEXT["add_image"], icon=ft.Icons.ADD, on_click=add)
+        stretch = ft.CrossAxisAlignment.STRETCH
+        controls = [images, error, ft.Row([button])]
+        return ft.Column(controls, width=360, height=380, horizontal_alignment=stretch)
+
+    return await _choose(page, TEXT["choose_image"], content, TEXT["remove_image"])
+
+
+_OPTIONS: PropSpec = get_spec("Select").prop("options")
+
+
+async def pick_options(page: ft.Page, current: Sequence[str] | None) -> list[str] | None:
+    """The list, written with one option on each line."""
+    field = ft.TextField(
+        value="\n".join(current or ()),
+        helper=TEXT["one_per_line"],
+        multiline=True,
+        min_lines=8,
+        max_lines=12,
+        text_size=13,
+        width=360,
+        autofocus=True,
+    )
+
+    def accept(choose: Callable[[list[str]], None]) -> None:
+        options = ops.parse_options(field.value)
+        field.error = check_value(_OPTIONS, options)
+        if field.error:
+            field.update()
+        else:
+            choose(options)
+
+    title = TEXT["edit_options"]
+    return await _choose(page, title, lambda choose: field, accept=accept)

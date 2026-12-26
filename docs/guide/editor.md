@@ -7,7 +7,7 @@ The main window has the project's files on the left and the code editor on the r
 ## Explorer
 
 - Click a file to open it. Clicking a `.pydeiform` file opens the form in the Designer.
-- Right-click a file or folder to rename or delete it, or to create something inside a folder. Deleted files go to the Recycle Bin.
+- Right-click a file or folder to rename or delete it, or to create something inside a folder. Deleted files go to the Recycle Bin. Renaming a form [changes everything that uses it](designer.md#rename-a-form); renaming a folder does not change the imports in your code.
 - A ● marks a file with unsaved changes.
 - The generated `_ui.py` file is under its form. Click the arrow next to the form to see it. It is read only.
 

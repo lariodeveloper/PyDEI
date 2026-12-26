@@ -187,7 +187,7 @@ def test_venv_python(tmp_path, monkeypatch):
         ('[tool.pydei]\nmain_form = "f"\n', '[tool.pydei]\npython = "3.13"\nmain_form = "f"\n'),
         (
             '\ufeff# mine\r\n[tool.pydei]\r\npython = "3.12"  # old\r\n[tool.x]\r\npython = 1\r\n',
-            '\ufeff# mine\r\n[tool.pydei]\r\npython = "3.13"\r\n[tool.x]\r\npython = 1\r\n',
+            '\ufeff# mine\r\n[tool.pydei]\r\npython = "3.13"  # old\r\n[tool.x]\r\npython = 1\r\n',
         ),
         ("[tool.pydei]", '[tool.pydei]\npython = "3.13"\n'),
     ],

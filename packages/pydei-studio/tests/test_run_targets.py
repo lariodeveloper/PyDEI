@@ -97,3 +97,13 @@ def test_apply_a_file_clears_the_rest(root, open_targets):
     assert targets.apply(runner, root / "tools" / "t.py") == []
     assert (runner.script, runner.args, runner.env) == ("tools/t.py", [], {})
     assert runner.folder is None
+
+
+def test_a_renamed_file_stays_chosen(root, open_targets):
+    old, new = root / "src" / "a.py", root / "src" / "b.py"
+    targets = open_targets()
+    targets.choose(old)
+    targets.moved(root / "src" / "c.py", new)
+    assert targets.current([old, new]) == old
+    targets.moved(old, new)
+    assert open_targets().current([old, new]) == new

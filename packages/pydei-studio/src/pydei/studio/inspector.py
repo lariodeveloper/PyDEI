@@ -174,7 +174,7 @@ class Inspector:
 
     async def focus_name(self) -> None:
         """F2: show the name, whatever hides it."""
-        if len(self.state.selected) != 1 or self.state.selected_id == self.state.doc.form.id:
+        if len(self.state.selected) != 1:
             return
         self._tabs.selected_index = 0
         self.search.value = ""
@@ -288,7 +288,6 @@ class Inspector:
             return self._nodes([node_id])[0].name
 
         field = self._text((node_id,), current, lambda v: self.on_rename(node_id, v))
-        field.disabled = node is self.state.doc.form  # the form is named after its file
         self.editors["name"] = field
         commit = field.on_submit
 

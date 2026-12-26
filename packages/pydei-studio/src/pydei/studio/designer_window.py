@@ -4,7 +4,7 @@ import asyncio
 
 import flet as ft
 
-from pydei.designer import ops
+from pydei.designer import OperationError, ProjectError, check_form_name, ops
 
 from .assets import LOGO_ICO
 from .canvas_view import CanvasView
@@ -104,6 +104,13 @@ async def main(page: ft.Page, studio: Studio) -> None:
     sync = studio.sync
 
     def rename_component(node_id: str, name: str) -> None:
+        if node_id == state.doc.form.id:
+            try:
+                check_form_name(state.form_path.parent, name)
+            except ProjectError as exc:
+                raise OperationError(str(exc)) from exc
+            page.run_task(sync.rename_form, page, state.form_path, name)
+            return
         ops.check_component_name(state.doc, node_id, name)  # the field shows what is wrong
         page.run_task(sync.rename_component, node_id, name)
 

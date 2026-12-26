@@ -18,6 +18,7 @@ from pydei.core import (
 )
 from pydei.designer import (
     FileOpError,
+    PartialDelete,
     Project,
     create_form,
     delete,
@@ -108,9 +109,22 @@ class StudioState:
             self._notify()
         return new
 
+    def form_moved(self, path: Path) -> None:
+        """The open form has another name. The undo steps have the old one, so they go."""
+        if self._copied_from == self.form_path:
+            self._copied_from = path
+        self.open_form(path)
+        self.select(self.doc.form.id)
+        self.on_saved(path)
+
     def delete_path(self, path: Path, trash: Callable[[str], None] | None = None) -> list[Path]:
         """Move a project file or folder to the Recycle Bin; closes the open form if removed."""
-        deleted = delete(self.project, path) if trash is None else delete(self.project, path, trash)
+        try:
+            deleted = delete(self.project, path, *([trash] if trash else []))
+        except PartialDelete as exc:
+            if any(self._holds_form(p) for p in exc.deleted):
+                self.close_form()  # saving it would bring the files back
+            raise
         if any(self._holds_form(p) for p in deleted):
             self.close_form()
         return deleted

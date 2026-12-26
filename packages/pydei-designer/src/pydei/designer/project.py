@@ -9,7 +9,7 @@ from pathlib import Path
 
 from pydei.core import SCHEMA_VERSION, FormDocument, Node, save_form
 
-from .codegen import user_path, write_ui_module
+from .codegen import ui_path, user_path, write_ui_module
 from .names import is_valid_form_name, ui_class_name, user_class_name
 
 _PROJECT_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
@@ -116,14 +116,20 @@ def new_form_document(form_name: str, type_name: str = "Form") -> FormDocument:
     return FormDocument(schema_version=SCHEMA_VERSION, form=form)
 
 
-def create_form(folder: Path, form_name: str, type_name: str = "Form") -> Path:
-    """Create `<form>.pydeiform`, `<form>_ui.py` and `<form>.py` in `folder`."""
-    if not is_valid_form_name(form_name):
-        raise ProjectError(f"Invalid form name {form_name!r}: use snake_case, e.g. customer_form")
-    form_path = folder / f"{form_name}.pydeiform"
-    for path in (form_path, user_path(form_path), folder / f"{form_name}_ui.py"):
+def check_form_name(folder: Path, name: str) -> None:
+    """ProjectError unless a form of this name can be put in `folder`."""
+    if not is_valid_form_name(name):
+        raise ProjectError(f"Invalid form name {name!r}: use snake_case, e.g. customer_form")
+    form_path = folder / f"{name}.pydeiform"
+    for path in (form_path, user_path(form_path), ui_path(form_path)):
         if path.exists():
             raise ProjectError(f"{path.name} already exists")
+
+
+def create_form(folder: Path, form_name: str, type_name: str = "Form") -> Path:
+    """Create `<form>.pydeiform`, `<form>_ui.py` and `<form>.py` in `folder`."""
+    check_form_name(folder, form_name)
+    form_path = folder / f"{form_name}.pydeiform"
     folder.mkdir(parents=True, exist_ok=True)
     doc = new_form_document(form_name, type_name)
     save_form(doc, form_path)

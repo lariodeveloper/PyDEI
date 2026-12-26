@@ -191,7 +191,10 @@ def test_rename(state, inspector):
     write(inspector.editors["name"], "not valid")
     assert label.name == "title" and inspector.editors["name"].error
     state.select(state.doc.form.id)
-    assert inspector.editors["name"].disabled  # the form is named after its file
+    asked = []
+    inspector.on_rename = lambda *args: asked.append(args)
+    write(inspector.editors["name"], "home")
+    assert asked == [(state.doc.form.id, "home")]
 
 
 def test_collapsed_category_stays_collapsed(state, inspector):

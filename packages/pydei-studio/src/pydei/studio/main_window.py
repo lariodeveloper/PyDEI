@@ -17,6 +17,7 @@ from pydei.designer import (
     load_project,
     project_name_from_folder,
     set_project_python,
+    user_path,
     venv_python,
 )
 
@@ -433,7 +434,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
         except (ProjectError, OSError) as exc:
             await show_error(page, TEXT["error"], str(exc))
             return
-        project = state.project = replace(project, python=version)
+        project = state.project = replace(state.project, python=version)
         await editor.check_disk()  # pyproject.toml may be open in a tab
         await prepare_env(recreate)
 
@@ -641,6 +642,12 @@ async def main(page: ft.Page, studio: Studio) -> None:
     explorer.on_refreshed = on_refreshed
     editor.on_tabs = explorer.sync
     studio.files_changed = explorer.refresh
+
+    def form_renamed(old: Path, new: Path) -> None:
+        targets.moved(user_path(old), user_path(new))
+        explorer.form_renamed(old, new)
+
+    studio.form_renamed = form_renamed
     side_panel = ft.Container(
         content=explorer.control, width=260, padding=4, bgcolor=ft.Colors.SURFACE_CONTAINER_LOW
     )

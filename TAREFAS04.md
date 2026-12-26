@@ -36,7 +36,7 @@ Os passos da release estão na tarefa 18.
 | 10 | Canvas: aparência e navegação | RF-004, §7.2 | 1, 8 | Concluída |
 | 11 | Preview | RF-010 | 7, 8 | Concluída |
 | 12 | Eventos e métodos em sincronia | RF-013, RF-014, §10.1 | 4 | Concluída |
-| 13 | Renomear formulários | §7.5 | — | Pendente |
+| 13 | Renomear formulários | §7.5 | — | Concluída |
 | 14 | Abrir projetos e modo de confiança | RF-001, RF-002, RF-003, §16.1 | — | Pendente |
 | 15 | Busca, abas e janelas | RF-015 | — | Pendente |
 | 16 | Desempenho do designer e testes de interface | RNF-002, RNF-003, §19.5 | 5, 8, 10 | Pendente |
@@ -315,6 +315,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - Outros arquivos que importam o formulário: atualizar também, com confirmação, ou só listar?
 
 **Pronto quando:** o formulário principal de um projeto é renomeado e o app abre em seguida, sem edição manual.
+
+**Resultado:** o Explorer e o campo `name` do Inspector renomeiam o formulário, inclusive o principal, depois de mostrar as linhas de cada arquivo. Os três arquivos, as classes, os métodos de evento com o nome padrão, o `pyproject.toml` e os imports dos outros arquivos mudam juntos; se um não puder ser gravado, todos voltam. No Studio real, o formulário principal foi renomeado com uma aba não salva e um breakpoint, e o app abriu. Apagar pela metade fecha o formulário e diz o que sobrou. Imports ao renomear uma pasta ficaram como pendência.
 
 ## 14. Abrir projetos e modo de confiança
 

@@ -475,3 +475,19 @@ def test_image_picker(state, inspector, monkeypatch):
     image = add(state, "Image")
     press(inspector.pickers["src"])
     assert image.props["src"] == "logo.png" and added
+
+
+def test_properties_from_the_container(state, inspector):
+    label = add(state, "Label")
+    assert "column_span" not in inspector.editors
+    state.wrap("Grid")
+    state.select(label.id)
+    inspector.steps["column_span"][1].on_click(None)
+    assert label.props == {"column_span": 2} and bold(inspector, "column_span")
+    names = list(inspector.editors)
+    assert names.index("column_span") < names.index("width")
+    state.wrap("Stack")
+    state.select(label.id)
+    assert "column_span" not in inspector.editors
+    write(inspector.editors["left"], "0")
+    assert label.props == {"left": 0} and inspector.editors["top"].hint_text == "auto"

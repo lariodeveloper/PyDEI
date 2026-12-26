@@ -762,9 +762,9 @@ Layouts previstos:
 - Wrap.
 - Expanded.
 
-O posicionamento absoluto ficará restrito ao container `Canvas` (seção 7.3).
+O posicionamento absoluto ficará restrito ao container `Canvas` (seção 7.3). No `Stack`, um filho pode definir a distância até as bordas (`left`, `top`, `right`, `bottom`), para sobrepor componentes.
 
-O formato `.pydeiform` deverá representar o layout pela hierarquia de containers e por propriedades de layout (alinhamento, espaçamento, expansão, tamanhos mínimo e máximo). Coordenadas só deverão aparecer em componentes filhos de um `Canvas`.
+O formato `.pydeiform` deverá representar o layout pela hierarquia de containers e por propriedades de layout (alinhamento, espaçamento, expansão, tamanhos mínimo e máximo). Coordenadas só deverão aparecer em componentes filhos de um `Canvas`, e distâncias até as bordas nos de um `Stack`.
 
 O mesmo formulário deverá preservar, sempre que possível, sua organização em diferentes resoluções.
 
@@ -1331,7 +1331,7 @@ Tudo o que não for necessário para esse ciclo fica para depois da versão 1.0.
 | Idioma do Studio | Inglês (seção 21.6). |
 | Projetos | Assistente de criação com um template ("Desktop App"). Abrir e salvar. Modo de confiança do projeto. |
 | Designer | Layouts responsivos, indicador de inserção, reordenação, movimentação entre containers, árvore de componentes, Object Inspector, undo/redo, copy/paste, preview em diferentes tamanhos de janela. |
-| Componentes | Form, Column, Row, Grid, Stack, ScrollView, TabView, Label, Button, TextField, TextArea, CheckBox, Select, Image, Table e Dialog. |
+| Componentes | Form, Column, Row, Grid, Stack, TabView, Label, Button, TextField, TextArea, CheckBox, Select, Image, Table e Dialog. |
 | Eventos | Métodos síncronos e assíncronos. Criação automática de métodos preservando formatação e comentários. |
 | Editor de código | Destaque de sintaxe, autocomplete, diagnósticos, ir para definição, busca e substituição, múltiplas abas. |
 | Execução | Executar, parar e reiniciar. Console com logs e erros. |
@@ -1556,7 +1556,7 @@ Os principais resultados esperados são:
 | Telemetria | Nenhuma |
 | Atualizações do Studio | Apenas aviso de nova versão, desativável |
 | Requisitos da versão 1.0 | Identificados como RF-xxx e RNF-xxx (seção 21.12) |
-| Modelo de layout | Layouts responsivos como padrão; posicionamento absoluto apenas no container `Canvas` |
+| Modelo de layout | Layouts responsivos como padrão; posicionamento absoluto apenas no container `Canvas`, e distância até as bordas no `Stack`. Rolagem é a propriedade `scroll` de Column, Row e Tab, sem um componente ScrollView (spec `2026-12-26-layout-components-design.md`) |
 | Inteligência de código | python-lsp-server com Jedi e pyflakes (Python puro); Pyright descartado |
 | Edição automática de código | Preserva formatação e comentários; implementada com parso |
 | Ambiente do projeto | `.venv` próprio, sincronizado com `uv sync` pelo Studio ao abrir o projeto e antes do Run; `[tool.pydei] python` escolhe a versão; até a 0.5, o `pydei-runtime` vem do workspace como dependência editável (spec `2026-12-08-project-env-design.md`) |

@@ -8,7 +8,17 @@ from dataclasses import dataclass
 from typing import Literal
 
 from .model import SCHEMA_VERSION, FormDocument, Node
-from .registry import COLOR_ROLES, SIDES, Color, Options, PropSpec, Spacing, get_spec
+from .registry import (
+    COLOR_ROLES,
+    SIDES,
+    Color,
+    Options,
+    PropSpec,
+    Spacing,
+    can_contain,
+    get_spec,
+    node_props,
+)
 
 # Attributes and methods of pydei.runtime.Form that a component must not shadow.
 RESERVED_NAMES = frozenset({"components", "controls", "handler", "load_event", "page"})
@@ -126,7 +136,7 @@ def validate(doc: FormDocument, *, form_name: str | None = None) -> list[Issue]:
     ids: set[str] = set()
     names: set[str] = set()
 
-    def visit(node: Node, path: str) -> None:
+    def visit(node: Node, path: str, parent_type: str | None = None) -> None:
         try:
             uuid.UUID(node.id)
         except ValueError:
@@ -148,9 +158,12 @@ def validate(doc: FormDocument, *, form_name: str | None = None) -> list[Issue]:
         else:
             if node.children and not spec.is_container:
                 error(f"{path}.children", f"{node.type} cannot have children")
+            if parent_type and not can_contain(parent_type, node.type):
+                error(path, f"{node.type} cannot be in a {parent_type}")
             invalid = False
+            props = {p.name: p for p in node_props(node.type, parent_type)}
             for name, value in node.props.items():
-                prop = spec.prop(name)
+                prop = props.get(name)
                 if prop is None:
                     warning(f"{path}.props.{name}", f"Unknown property {name!r} for {node.type}")
                 elif message := check_value(prop, value):
@@ -166,7 +179,7 @@ def validate(doc: FormDocument, *, form_name: str | None = None) -> list[Issue]:
                 error(f"{path}.events.{event}", f"Invalid method name {method!r}")
 
         for i, child in enumerate(node.children):
-            visit(child, f"{path}.children[{i}]")
+            visit(child, f"{path}.children[{i}]", node.type)
 
     visit(doc.form, "form")
     return issues

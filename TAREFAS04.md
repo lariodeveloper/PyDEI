@@ -31,7 +31,7 @@ Os passos da release estão na tarefa 18.
 | 5 | Copy/paste e seleção múltipla | RF-009, §7.2 | 4 | Concluída |
 | 6 | Designer pelo teclado | RNF-011, §19.7 | 5 | Concluída |
 | 7 | Componentes simples | RF-011 | 2, 3 | Concluída |
-| 8 | Componentes de layout | RF-011, §9 | 1, 2, 3 | Pendente |
+| 8 | Componentes de layout | RF-011, §9 | 1, 2, 3 | Concluída |
 | 9 | Table e Dialog | RF-011 | 1, 2, 3 | Pendente |
 | 10 | Canvas: aparência e navegação | RF-004, §7.2 | 1, 8 | Pendente |
 | 11 | Preview | RF-010 | 7, 8 | Pendente |
@@ -213,6 +213,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - No Grid, a largura do filho muda com o tamanho da janela (`xs`, `md`) já na 0.4?
 
 **Pronto quando:** um formulário com abas, e uma grade dentro de uma delas, é montado só arrastando e aparece igual no app.
+
+**Resultado:** Grid, Stack e TabView na paleta, no Inspector e no runtime. O ScrollView não existe: a Row ganhou o `scroll` da Column. Uma linha sobreposta mostra onde o componente entra, e o canvas tem os tamanhos do app: de seis layouts comparados, cinco deram imagens idênticas, e no sexto só a seta do Select difere. Um formulário com abas, uma grade numa e um Stack na outra foi montado só arrastando no Studio real. A largura por tamanho de janela (`xs`, `md`) ficou como pendência. Detalhes em `docs/desenvolvimento/specs/2026-12-26-layout-components-design.md`.
 
 ## 9. Table e Dialog
 

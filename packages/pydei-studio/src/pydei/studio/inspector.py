@@ -15,6 +15,7 @@ from pydei.core import (
     PropSpec,
     Spacing,
     get_spec,
+    node_props,
     spacing_sides,
 )
 from pydei.designer import OperationError, default_handler_name, ops
@@ -27,16 +28,14 @@ from .strings import TEXT
 _MIXED = object()  # the value of a property that is not the same in every selected component
 
 
-def _common_props(nodes: list[Node]) -> list[PropSpec]:
+def _common_props(specs: list[dict[str, PropSpec]]) -> list[PropSpec]:
     """The properties of the first one that all have. The default can be another one."""
-    specs = [get_spec(node.type) for node in nodes]
-    if not specs or None in specs:
-        return []
 
     def same(prop: PropSpec, other: PropSpec | None) -> bool:
         return other is not None and (prop.type, prop.choices) == (other.type, other.choices)
 
-    return [p for p in specs[0].props if all(same(p, s.prop(p.name)) for s in specs[1:])]
+    first, *others = specs
+    return [p for p in first.values() if all(same(p, s.get(p.name)) for s in others)]
 
 
 async def ask_event_method(page: ft.Page, suggested: str) -> tuple[str, bool] | None:
@@ -122,9 +121,20 @@ class Inspector:
         found = [ops.find_node(self.state.doc, i) for i in node_ids] if self.state.doc else []
         return [] if None in found else found
 
+    def _parent_type(self, node: Node) -> str | None:
+        found = ops.find_parent(self.state.doc, node.id)
+        return found[0].type if found else None
+
+    def _props(self, node: Node) -> dict[str, PropSpec]:
+        """Its properties, by name. The ones its container gives it come first."""
+        props = node_props(node.type, self._parent_type(node))
+        own = len(node_props(node.type))
+        return {p.name: p for p in (*props[own:], *props[:own])}
+
     def refresh(self) -> None:
         nodes = self._nodes(self.state.selected)
-        shown = (self.state.form_path, self.state.revision, *((n.id, n.type) for n in nodes))
+        kinds = ((n.id, n.type, self._parent_type(n)) for n in nodes)
+        shown = (self.state.form_path, self.state.revision, *kinds)
         if not nodes or shown != self._built:
             self.state.typing = False  # the focused field, if any, is about to be replaced
             self._unapplied = None
@@ -220,7 +230,7 @@ class Inspector:
         self._properties.controls = []
         if not nodes:
             return
-        common = _common_props(nodes)
+        common = _common_props([self._props(node) for node in nodes])
         ids = tuple(node.id for node in nodes)
         text = self._box.text.replace(" ", "_")
         for category in PROP_CATEGORIES:
@@ -335,7 +345,7 @@ class Inspector:
             return {n.id: n.props.get(prop.name, default(n)) for n in self._nodes(node_ids)}
 
         def default(node: Node) -> object:
-            return get_spec(node.type).prop(prop.name).default
+            return self._props(node)[prop.name].default
 
         def current() -> object:
             first, *others = values().values()

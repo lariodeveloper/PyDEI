@@ -6,8 +6,10 @@ from pydei.designer.ops import (
     find_node,
     find_parent,
     move_components,
+    open_tab,
     parse_options,
     paste_components,
+    place_components,
     prop_text,
     remove_components,
     rename_component,
@@ -478,3 +480,138 @@ def test_a_file_with_a_wrong_value_can_still_be_edited(make_doc):
     select.props = {"options": ["SP"], "value": "RJ"}
     set_prop(doc, select.id, "label", "State")
     assert select.props["label"] == "State"
+
+
+# Layouts (spec 2026-12-26-layout-components)
+
+
+@pytest.fixture
+def tabs(make_doc):
+    """Column("column1") with button1 and TabView("tabview1"), which has tab1 and tab2."""
+    doc = make_doc(["button1"])
+    return doc, add_component(doc, "TabView", doc.form.children[0].id, 1)
+
+
+def test_a_new_tab_view_has_two_tabs(tabs):
+    doc, view = tabs
+    assert names(view) == ["tab1", "tab2"]
+    assert [t.props for t in view.children] == [{"label": "Tab 1"}, {"label": "Tab 2"}]
+    tab = add_component(doc, "Tab", view.id, 2)
+    assert (tab.name, tab.props) == ("tab3", {"label": "Tab 3"})
+
+
+def test_what_a_tab_view_takes(tabs):
+    doc, view = tabs
+    column = doc.form.children[0]
+    tab, button = view.children[0], column.children[0]
+    before = doc.model_copy(deep=True)
+    with pytest.raises(OperationError, match="Button cannot be in a TabView"):
+        add_component(doc, "Button", view.id, 0)
+    with pytest.raises(OperationError, match="Button cannot be in a TabView"):
+        move_components(doc, [button.id], view.id, 0)
+    with pytest.raises(OperationError, match="Tab cannot be in a Column"):
+        move_components(doc, [tab.id], column.id, 0)
+    with pytest.raises(OperationError, match="Tab cannot be in a Column"):
+        paste_components(doc, [tab], column.id, 0, keep_events=True)
+    with pytest.raises(OperationError):
+        wrap_components(doc, [tab.id], "Column")
+    assert doc == before
+
+
+def test_the_last_tab_stays(tabs):
+    doc, view = tabs
+    other = add_component(doc, "TabView", doc.form.id, 0)
+    both = [t.id for t in view.children]
+    with pytest.raises(OperationError, match="tabview1 must have a tab"):
+        remove_components(doc, both)
+    with pytest.raises(OperationError, match="tabview1 must have a tab"):
+        move_components(doc, both, other.id, 0)
+    move_components(doc, both, view.id, 0)  # the same place
+    move_components(doc, both[:1], view.id, 2)
+    assert names(view) == ["tab2", "tab1"]
+    remove_components(doc, both[:1])
+    assert names(view) == ["tab2"]
+    remove_components(doc, [view.id])
+    assert names(doc.form.children[1]) == ["button1"]
+
+
+def test_wrap_in_tabs(tabs):
+    doc, _ = tabs
+    column = doc.form.children[0]
+    view = wrap_components(doc, [column.children[0].id], "TabView")
+    assert [names(t) for t in view.children] == [["button1"], []]
+
+
+def test_properties_of_the_old_container_go_away(make_doc):
+    doc = make_doc(["button1", "button2"])
+    column = doc.form.children[0]
+    button = column.children[0]
+    with pytest.raises(OperationError, match="Button has no property 'column_span'"):
+        set_prop(doc, button.id, "column_span", 2)
+    grid = wrap_components(doc, [button.id], "Grid")
+    set_prop(doc, button.id, "column_span", "2")
+    set_prop(doc, button.id, "text", "OK")
+    row = wrap_components(doc, [button.id], "Row")
+    assert row.props == {"column_span": 2}  # it takes the place
+    assert button.props == {"text": "OK"}
+    (copy,) = paste_components(doc, [row], column.id, 0, keep_events=True)
+    assert copy.props == {} and row.props == {"column_span": 2}
+    move_components(doc, [row.id], grid.id, 0)
+    assert row.props == {"column_span": 2}
+    move_components(doc, [row.id], column.id, 0)
+    assert row.props == {}
+
+
+def test_add_at_a_point_of_a_stack(make_doc):
+    doc = make_doc([])
+    stack = add_component(doc, "Stack", doc.form.children[0].id, 0)
+    label = add_component(doc, "Label", stack.id, 0, at=(30, 0))
+    assert label.props == {"left": 30, "top": 0}  # 0 is not automatic
+
+
+def test_place_in_a_stack(make_doc):
+    doc = make_doc(["button1", "button2"])
+    column = doc.form.children[0]
+    first, second = column.children
+    stack = add_component(doc, "Stack", column.id, 2)
+    place_components(doc, [first.id, second.id], second.id, stack.id, (50, -9))
+    assert first.props == {"left": 50, "top": 0}
+    assert second.props == {"left": 70, "top": 20}
+    first.props = {"right": 5, "top": 10}
+    place_components(doc, [second.id, first.id], second.id, stack.id, (80, 40))  # 10, 20 more
+    assert first.props == {"left": 10, "top": 30}
+    assert second.props == {"left": 80, "top": 40}
+    assert names(stack) == ["button1", "button2"]
+
+
+@pytest.mark.parametrize(
+    ("wanted", "direction", "place"),
+    [
+        ("tab2", "up", ("tabview1", 0)),
+        ("tab2", "left", None),  # a tab only goes in a TabView
+        ("tab2", "right", None),
+        ("button1", "right", ("tab1", 0)),
+        ("label1", "left", ("column1", 2)),  # out of the TabView too
+    ],
+)
+def test_slot_towards_with_tabs(tabs, wanted, direction, place):
+    doc, view = tabs
+    add_component(doc, "Label", view.children[1].id, 0)
+    by_id = {n.id: n.name for n in doc.iter_nodes()}
+    found = slot_towards(doc, ids(doc, wanted), direction)
+    assert (found and (by_id[found[0]], found[1])) == place
+
+
+def test_open_tab(tabs):
+    doc, view = tabs
+    first, second = view.children
+    assert open_tab(view, {}) is first
+    set_prop(doc, view.id, "selected_index", 7)
+    assert open_tab(view, {}) is second
+    assert open_tab(view, {view.id: first.id}) is first
+    assert open_tab(view, {view.id: "gone"}) is second
+    found = slot_towards(doc, ids(doc, "button1"), "right", {view.id: first.id})
+    assert found == (first.id, 0)
+    view.children = []
+    assert open_tab(view, {}) is None
+    assert slot_towards(doc, ids(doc, "button1"), "right") is None

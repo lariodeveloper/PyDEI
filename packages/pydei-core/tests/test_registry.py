@@ -1,14 +1,31 @@
-from pydei.core import check_value
+from pydei.core import can_contain, check_value, node_props
 from pydei.core.registry import CROSS_AXIS, MAIN_AXIS, PROP_CATEGORIES, REGISTRY, get_spec
 
 
 def test_registry_has_the_components():
     fields = {"TextField", "TextArea", "CheckBox", "Select"}
-    assert set(REGISTRY) == {"Form", "Column", "Row", "Label", "Button", "Image"} | fields
+    layouts = {"Column", "Row", "Grid", "Stack", "TabView", "Tab"}
+    assert set(REGISTRY) == {"Form", "Label", "Button", "Image"} | layouts | fields
 
 
 def test_containers():
-    assert {t for t, s in REGISTRY.items() if s.is_container} == {"Form", "Column", "Row"}
+    layouts = {t for t, s in REGISTRY.items() if s.category == "Layouts"}
+    assert {t for t, s in REGISTRY.items() if s.is_container} == {"Form"} | layouts
+
+
+def test_a_container_gives_properties_to_its_children():
+    def given(parent):
+        return [p.name for p in node_props("Button", parent)[len(node_props("Button")) :]]
+
+    assert given("Grid") == ["column_span"]
+    assert given("Stack") == ["left", "top", "right", "bottom"]
+    assert given("Column") == given(None) == given("Slider") == []
+    assert node_props("Slider", "Column") == ()
+
+
+def test_only_tabs_in_a_tab_view():
+    assert can_contain("TabView", "Tab") and can_contain("Tab", "Grid")
+    assert not can_contain("TabView", "Button") and not can_contain("Column", "Tab")
 
 
 def test_button_spec():
@@ -31,7 +48,7 @@ def test_unknown_type():
 
 def test_defaults_are_valid_values():
     for spec in REGISTRY.values():
-        for p in spec.props:
+        for p in spec.props + spec.child_props:
             assert check_value(p, p.default) is None, (spec.type, p.name)
 
 
@@ -51,7 +68,7 @@ def test_common_properties():
     common |= {"margin", "padding", "bgcolor", "border_radius", "visible", "disabled", "tooltip"}
     text = {"color", "font_family", "size", "bold", "italic", "semantics_label"}
     fields = ("TextField", "TextArea", "CheckBox", "Select")
-    for name in ("Column", "Row", "Button", *fields):
+    for name in ("Column", "Row", "Grid", "Stack", "TabView", "Button", *fields):
         assert common <= {p.name for p in get_spec(name).props}
     for name in ("Label", "Image"):
         assert common - {"disabled"} <= {p.name for p in get_spec(name).props}

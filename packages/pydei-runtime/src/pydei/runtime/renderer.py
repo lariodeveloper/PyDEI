@@ -2,7 +2,9 @@
 
 import flet as ft
 
-from pydei.core import COLOR_ROLES, Node, check_props, get_spec, spacing_sides
+from pydei.core import COLOR_ROLES, SIDES, Node, check_props, node_props, spacing_sides
+
+from .updates import request_update
 
 EVENT_ATTRS: dict[tuple[str, str], str] = {
     ("Button", "on_click"): "on_click",
@@ -11,12 +13,50 @@ EVENT_ATTRS: dict[tuple[str, str], str] = {
     ("TextArea", "on_change"): "on_change",
     ("CheckBox", "on_change"): "on_change",
     ("Select", "on_change"): "on_change",
+    ("TabView", "on_change"): "on_change",
 }
+
+
+def show_tab(tabs: ft.Tabs, index: int) -> bool:
+    """Show the page of a tab. False: it was already on screen."""
+    pages = tabs.content.controls[1:]
+    tabs.selected_index = index = max(min(index, len(pages) - 1), 0)
+    changed = not any(page.visible for page in pages[index : index + 1])
+    for i, page in enumerate(pages):
+        page.visible = i == index
+    return changed
+
+
+def _tab_view(pages: list[ft.Control]) -> ft.Tabs:
+    """Not a TabBarView: that one needs a fixed height. The box of each Tab has its header in
+    `data`. Flutter needs one tab at least."""
+    bar = ft.TabBar(tabs=[page.data for page in pages] or [ft.Tab(label="")])
+    tabs = ft.Tabs(length=len(bar.tabs), content=ft.Column([bar, *pages], spacing=0))
+
+    def on_change(e: ft.Event) -> bool:
+        changed = show_tab(tabs, int(e.data))
+        request_update(tabs)
+        return changed
+
+    tabs.on_change = on_change
+    return tabs
+
+
+def _fill_page(tabs: ft.Tabs, fill: bool) -> None:
+    """Whether the pages take the height of the TabView, or it takes the one of its page."""
+    tabs.content.tight = not fill
+    for page in tabs.content.controls[1:]:
+        page.expand = fill or None
+
 
 _FACTORIES = {
     "Form": lambda children: ft.Column(controls=children, expand=True),
     "Column": lambda children: ft.Column(controls=children),
     "Row": lambda children: ft.Row(controls=children),
+    "Grid": lambda children: ft.ResponsiveRow(controls=children),
+    "Stack": lambda children: ft.Stack(controls=children),
+    "TabView": _tab_view,
+    "Tab": lambda children: ft.Column(controls=children),
     "Label": lambda children: ft.Text(),
     "Button": lambda children: ft.Button(),
     "TextField": lambda children: ft.TextField(),
@@ -44,11 +84,11 @@ _RENAMED = {
 # Set on the box around every component...
 _BOX = frozenset(
     {"width", "height", "min_width", "min_height", "max_width", "max_height"}
-    | {"margin", "expand", "visible", "tooltip"}
+    | {"margin", "expand", "visible", "tooltip", "col", *SIDES}
 )
 # ...and, where Material has no equivalent, these too.
 _BOX_LOOK = frozenset({"bgcolor", "padding", "border_radius"})
-_LOOK_IN_BOX = ("Column", "Row", "Label", "CheckBox", "Image")
+_LOOK_IN_BOX = ("Column", "Row", "Grid", "Stack", "TabView", "Tab", "Label", "CheckBox", "Image")
 _TEXT_STYLE = frozenset({"font_family", "bold", "italic"})
 _BUTTON_STYLE = _TEXT_STYLE | {"size", "padding", "border_radius"}
 _CHECK_LABEL = _TEXT_STYLE | {"label", "size", "color", "semantics_label"}
@@ -112,8 +152,8 @@ def apply_prop(
 ) -> None:
     """Set PyDEI property `name` on the Flet control or on its box, translating names and
     values. `values` has every property: some of them share one Flet property."""
-    if type_name == "Form" or get_spec(type_name) is None:
-        return  # Form props go to the window (run()); unknown types have no props
+    if type_name == "Form":
+        return  # its props go to the window (run())
     value = values[name]
     if type_name == "Button" and name in _BUTTON_STYLE:
         control.style = _button_style(values)
@@ -134,6 +174,16 @@ def apply_prop(
     if type_name in _FIELDS and name == "semantics_label":
         box.content.content.label = value or None
         return
+    if name == "selected_index":
+        show_tab(control, value)
+        return
+    if type_name == "Tab" and name == "label":
+        box.data.label = value
+        return
+    if type_name == "Row" and name in ("wrap", "scroll"):  # one that scrolls has no width to wrap
+        control.wrap = values["wrap"]
+        control.scroll = ft.ScrollMode.AUTO if values["scroll"] and not values["wrap"] else None
+        return
     if name == "options":
         control.options = [ft.dropdownm2.Option(option) for option in value]
         if control.value not in value:
@@ -145,6 +195,10 @@ def apply_prop(
         value = value or 16  # as in a TextField
     elif type_name == "TextArea" and name == "height":
         control.fit_parent_size = value is not None
+    elif type_name == "TabView" and name == "height":
+        _fill_page(control, value is not None)
+    elif name == "column_span":
+        name = "col"
     elif name == "lines":
         name = "min_lines"
     elif type_name == "Image" and name == "src":
@@ -184,14 +238,16 @@ def apply_prop(
 
 
 def build_control(
-    node: Node, children: list[ft.Control], fill_height: bool = False
+    node: Node,
+    children: list[ft.Control],
+    fill_height: bool = False,
+    parent_type: str | None = None,
 ) -> tuple[ft.Control, ft.Control]:
     """The Flet control, and the box around it: what goes in the container. The box is always
     there, so that the user's code can set a background without moving the component.
     `fill_height`: `expand` gives it the free height of its container."""
-    spec = get_spec(node.type)
     factory = _FACTORIES.get(node.type)
-    if spec is None or factory is None:
+    if factory is None:
         control = ft.Container(
             content=ft.Text(f"<{node.type}>"), border=ft.Border.all(1, ft.Colors.GREY)
         )
@@ -205,9 +261,14 @@ def build_control(
     if node.type in _FIELDS:  # Semantics alone does not reach the screen reader
         content = ft.MergeSemantics(ft.Semantics(content=content))
     box = ft.Container(content)
-    values = {p.name: node.props.get(p.name, p.default) for p in spec.props}
+    if node.type == "Tab":
+        box.data = ft.Tab(label="")
+    props = node_props(node.type, parent_type)
+    values = {p.name: node.props.get(p.name, p.default) for p in props}
     for name in values:
         apply_prop(control, box, node.type, name, values)
     if node.type == "TextArea" and fill_height:
         control.fit_parent_size = True
+    elif node.type == "TabView" and fill_height:
+        _fill_page(control, True)
     return control, box

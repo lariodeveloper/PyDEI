@@ -1,6 +1,7 @@
 """`expand` on the design canvas (spec 2026-12-24-inspector-redesign)."""
 
 import asyncio
+from types import SimpleNamespace
 
 import flet as ft
 import pytest
@@ -90,6 +91,18 @@ def ancestors(control, target):
     return []
 
 
+def test_a_size_is_also_a_limit(state):
+    column = state.doc.form.children[0]
+    for size, expected in ((None, None), (90, True)):
+        column.children.clear()
+        inner = ops.add_component(state.doc, "Column", column.id, 0)
+        column.props.pop("expand", None)
+        ops.set_prop(state.doc, inner.id, "height", size)
+        label = ops.add_component(state.doc, "Label", inner.id, 0)
+        ops.set_prop(state.doc, label.id, "expand", True)
+        assert frames(build_design_area(state, None), {})[label.id].expand is expected
+
+
 def test_canvas_controls_take_no_focus(state):
     """Tab in the Inspector must not go to a control that the next change redraws."""
     column = state.doc.form.children[0]
@@ -146,7 +159,7 @@ def test_background_of_the_form(state):
     ops.set_prop(state.doc, state.doc.form.id, "bgcolor", "primary_container")
     area = build_design_area(state, None)
     state.select(None)
-    assert area.content.controls[0].content.bgcolor == ft.Colors.PRIMARY_CONTAINER
+    assert drawn(area, ft.Stack).controls[0].bgcolor == ft.Colors.PRIMARY_CONTAINER
 
 
 def test_click_selects_at_once_and_a_second_one_opens_the_event(state):
@@ -224,3 +237,268 @@ def test_image_in_the_canvas(state):
     for src in ("", "gone.png", "https://example.com/a.png", str(logo)):
         assert draw(state, "Image", ft.Image, src=src) is None
         assert draw(state, "Image", ft.Icon, src=src).icon == ft.Icons.IMAGE_OUTLINED
+
+
+# Drop and layouts (spec 2026-12-26-layout-components)
+
+
+class Canvas:
+    """Drags over the canvas, with a size for each component."""
+
+    def __init__(self, state, **sizes):
+        self.state, self.names = state, {n.name: n for n in state.doc.iter_nodes()}
+        self.area = build_design_area(state, None)
+        for name, size in sizes.items():
+            self.stack(name).on_size_change(SimpleNamespace(width=size[0], height=size[1]))
+
+    def frame(self, name):
+        node = self.names[name]
+        if node is self.state.doc.form:
+            return drawn(self.area, ft.GestureDetector)
+        return frames(self.area, {})[node.id].content.content
+
+    def stack(self, name):
+        content = self.frame(name).content
+        return content.content if isinstance(content, ft.DragTarget) else content
+
+    def mark(self, name):
+        """The side of a component with the line, "all", or None."""
+        mark = self.stack(name).controls[-1]
+        if not mark.visible:
+            return None
+        sides = [s for s in ("left", "top", "right", "bottom") if getattr(mark, s) is None]
+        return (
+            {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}[sides[0]]
+            if sides
+            else "all"
+        )
+
+    def event(self, what, x, y):
+        data = f"move:{self.names[what].id}" if what in self.names else f"new:{what}"
+        src = SimpleNamespace(data=data)
+        return SimpleNamespace(src=src, local_position=ft.Offset(x, y))
+
+    def move(self, what, over, x=0, y=0):
+        self.frame(over).content.on_move(self.event(what, x, y))
+
+    def drop(self, what, over, x=0, y=0):
+        target = self.frame(over).content
+        target.on_move(self.event(what, x, y))
+        target.on_accept(self.event(what, x, y))
+
+
+@pytest.fixture(autouse=True)
+def no_screen(monkeypatch):
+    monkeypatch.setattr(ft.Control, "update", lambda self: None)
+    monkeypatch.setattr("pydei.studio.design_area._GRABBED", {})
+
+
+def fill(state, *types, parent=None):
+    """Put new components in a container, by default the first column without its own."""
+    parent = parent or state.doc.form.children[0]
+    parent.children.clear()
+    return [ops.add_component(state.doc, t, parent.id, i) for i, t in enumerate(types)]
+
+
+def names(node):
+    return [child.name for child in node.children]
+
+
+def test_the_half_under_the_mouse_decides(state):
+    fill(state, "Label", "Button")
+    column = state.doc.form.children[0]
+    canvas = Canvas(state, label1=(50, 20), button1=(60, 40))
+    canvas.move("Image", "button1", y=10)
+    assert canvas.mark("button1") == "top"
+    canvas.move("Image", "button1", y=30)
+    assert canvas.mark("button1") == "bottom"
+    canvas.move("Image", "label1", y=5)
+    assert (canvas.mark("button1"), canvas.mark("label1")) == (None, "top")
+    canvas.frame("label1").content.on_leave(None)
+    assert canvas.mark("label1") is None
+    canvas.drop("Image", "label1", y=15)
+    assert names(column) == ["label1", "image1", "button1"]
+    assert state.selected == [column.children[1].id]
+
+
+def test_the_mouse_and_not_the_corner(state):
+    fill(state, "Label", "Button")
+    canvas = Canvas(state, label1=(50, 20), button1=(60, 40))
+    hover = SimpleNamespace(local_position=ft.Offset(0, 30))
+    canvas.frame("button1").on_hover(hover)
+    canvas.move("button1", "label1", y=-15)  # held 30 pixels below its corner
+    assert canvas.mark("label1") == "bottom"
+
+
+def test_side_by_side_in_a_row_and_a_grid(state):
+    for kind in ("Row", "Grid"):
+        [box] = fill(state, kind)
+        fill(state, "Label", "Button", parent=box)
+        canvas = Canvas(state, label1=(50, 20), button1=(60, 40))
+        canvas.move("Image", "label1", x=10, y=19)
+        assert canvas.mark("label1") == "left"
+        canvas.drop("Image", "label1", x=40)
+        assert names(box) == ["label1", "image1", "button1"]
+
+
+def test_free_space(state):
+    fill(state, "Label", "Button")
+    column = state.doc.form.children[0]
+    canvas = Canvas(state, label1=(50, 20), button1=(60, 40), column1=(400, 300))
+    for y, name, side in (
+        (5, "label1", "top"),
+        (15, "label1", "bottom"),
+        (25, "button1", "top"),
+        (200, "button1", "bottom"),
+    ):
+        canvas.move("Image", "column1", x=300, y=y)
+        assert canvas.mark(name) == side
+    ops.set_prop(state.doc, column.id, "alignment", "center")  # only Flutter knows the places
+    canvas = Canvas(state, label1=(50, 20), button1=(60, 40), column1=(400, 300))
+    canvas.move("Image", "column1", y=200)
+    assert canvas.mark("button1") == "bottom"
+    canvas.move("Image", "button1", y=5)
+    canvas.move("Image", "column1", y=200)
+    assert canvas.mark("button1") == "top"  # the last one pointed at
+
+
+def test_beside_a_short_container(state):
+    row, _ = fill(state, "Row", "TabView")
+    canvas = Canvas(state, row1=(60, 40), tabview1=(60, 100))
+    canvas.move("Image", "column1", x=300, y=20)
+    assert canvas.mark("row1") == "all"
+    canvas.move("Image", "column1", x=300, y=3)
+    assert canvas.mark("row1") == "top"
+    canvas.move("Image", "column1", x=300, y=100)
+    assert canvas.mark("tab1") == "all"
+    canvas.drop("Image", "column1", x=300, y=20)
+    assert names(row) == ["image1"]
+
+
+def test_an_empty_container(state):
+    column = state.doc.form.children[0]
+    canvas = Canvas(state)
+    canvas.move("Image", "column1")
+    assert canvas.mark("column1") == "all"
+    canvas.drop("Image", "column1")
+    assert names(column) == ["image1"]
+
+
+def test_beside_a_full_container(state):
+    [row] = fill(state, "Row")
+    fill(state, "Label", parent=row)
+    canvas = Canvas(state)
+    top, bottom = [c for c in canvas.stack("row1").controls if isinstance(c.content, ft.DragTarget)]
+    assert (top.height, top.bottom, bottom.top) == (6, None, None)
+    top.content.on_move(canvas.event("Image", 0, 0))
+    assert canvas.mark("row1") == "top"
+    bottom.content.on_accept(canvas.event("Image", 0, 0))
+    assert names(state.doc.form.children[0]) == ["row1", "image1"]
+
+
+def test_nothing_changes_the_size(state):
+    fill(state, "Label", "Row")
+    canvas = Canvas(state)
+    state.select(canvas.names["row1"].id)
+    for name in ("label1", "row1"):
+        first, *over = canvas.stack(name).controls
+        assert first.left is None
+        assert all(None not in (c.left, c.right) or c.width for c in over)
+
+
+def test_drop_in_a_stack(state):
+    [stack] = fill(state, "Stack")
+    ops.set_props(state.doc, "padding", {stack.id: 5})
+    canvas = Canvas(state)
+    hover = SimpleNamespace(local_position=ft.Offset(8, 3))
+    canvas.frame("stack1").on_hover(hover)
+    canvas.drop("Label", "stack1", x=45, y=25.4)
+    [label] = stack.children
+    assert label.props == {"left": 40, "top": 20}
+    canvas = Canvas(state)
+    frame = frames(canvas.area, {})[label.id]
+    assert (frame.left, frame.top, frame.right) == (40, 20, None)
+    assert not isinstance(canvas.frame("label1").content, ft.DragTarget)  # the Stack takes it
+    canvas.drop("label1", "stack1", x=15, y=35)
+    assert label.props == {"left": 10, "top": 30}
+    state.undo()
+    assert state.doc.form.children[0].children[0].children[0].props["left"] == 40
+
+
+def test_a_container_in_a_stack_uncovers_it(state):
+    [stack] = fill(state, "Stack")
+    ops.add_component(state.doc, "Column", stack.id, 0, (5, 5))
+    canvas = Canvas(state, column2=(90, 30))
+    drag = frames(canvas.area, {})[canvas.names["column2"].id].content
+    drag.on_drag_start(None)
+    assert (drag.content_when_dragging.width, drag.content_when_dragging.height) == (90, 30)
+
+
+def test_drop_where_it_was(state):
+    fill(state, "Row")
+    errors = []
+    state.on_error = errors.append
+    canvas = Canvas(state)
+    canvas.drop("row1", "row1")
+    assert errors == [] and not state.dirty
+    [view] = fill(state, "TabView")
+    canvas = Canvas(state)
+    canvas.drop("tab1", "column1")
+    assert errors == ["Tab cannot be in a Column"]
+
+
+def test_tabs_in_the_canvas(state):
+    [view] = fill(state, "TabView")
+    first, second = view.children
+    canvas = Canvas(state)
+
+    def pages():
+        tabs = drawn(canvas.area, ft.Tabs)
+        assert tabs.selected_index == [p.visible for p in tabs.content.controls[1:]].index(True)
+        return tabs.content.controls
+
+    bar, *shown = pages()
+    assert [t.label for t in bar.tabs] == ["Tab 1", "Tab 2"]
+    asyncio.run(bar.on_click(SimpleNamespace(data=1)))
+    assert state.selected == [second.id] and [p.visible for p in pages()[1:]] == [False, True]
+    canvas.drop("Label", "tabview1")  # on the bar: it goes to the tab on screen
+    assert names(second) == ["label1"] and "selected_index" not in view.props
+    state.select(first.id)
+    assert pages()[1].visible
+    state.select(second.children[0].id)  # from the tree
+    assert pages()[2].visible
+
+
+def test_a_grid_needs_a_width(state):
+    [row] = fill(state, "Row")
+    [grid] = fill(state, "Grid", parent=row)
+    ops.add_component(state.doc, "Label", grid.id, 0)
+
+    def drawn_grid():
+        return drawn(build_design_area(state, None), ft.ResponsiveRow)
+
+    assert drawn_grid() is None
+    for name, value in (("width", 200), ("expand", True)):
+        ops.set_prop(state.doc, grid.id, name, value)
+        assert drawn_grid().controls[0].col == 1
+        ops.set_prop(state.doc, grid.id, name, None if name == "width" else False)
+
+
+@pytest.mark.parametrize(
+    ("props", "fits"),
+    [({}, True), ({"left": 5}, False), ({"left": 5, "right": 5}, True), ({"width": 90}, True)],
+)
+def test_the_width_of_a_grid_in_a_stack(state, props, fits):
+    [stack] = fill(state, "Stack")
+    [grid] = fill(state, "Grid", parent=stack)
+    grid.props.update(props)
+    assert (drawn(build_design_area(state, None), ft.ResponsiveRow) is not None) is fits
+
+
+def test_a_tab_fills_only_a_tab_view_with_a_height(state):
+    [view] = fill(state, "TabView")
+    [label] = fill(state, "Label", parent=view.children[0])
+    ops.set_prop(state.doc, label.id, "expand", True)
+    assert not frames(build_design_area(state, None), {})[label.id].expand
+    ops.set_prop(state.doc, view.id, "height", 200)
+    assert frames(build_design_area(state, None), {})[label.id].expand

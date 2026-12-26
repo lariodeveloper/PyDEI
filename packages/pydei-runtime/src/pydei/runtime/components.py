@@ -5,7 +5,7 @@ from typing import NoReturn
 
 import flet as ft
 
-from pydei.core import ComponentSpec, Node, check_props, check_value, get_spec
+from pydei.core import Node, PropSpec, check_props, check_value, node_props
 
 from .renderer import apply_prop
 from .updates import request_update
@@ -37,14 +37,17 @@ class Component:
     type: str
     control: ft.Control
     _box: ft.Control
-    _spec: ComponentSpec | None
+    _props: dict[str, PropSpec]
+    _parent_type: str | None
     _values: dict[str, object]
 
-    def __init__(self, node: Node, control: ft.Control, box: ft.Control) -> None:
-        spec = get_spec(node.type)
-        props = spec.props if spec else ()
+    def __init__(
+        self, node: Node, control: ft.Control, box: ft.Control, parent_type: str | None = None
+    ) -> None:
+        props = node_props(node.type, parent_type)
         values = {p.name: _frozen(node.props.get(p.name, p.default)) for p in props}
-        object.__setattr__(self, "_spec", spec)
+        object.__setattr__(self, "_props", {p.name: p for p in props})
+        object.__setattr__(self, "_parent_type", parent_type)
         object.__setattr__(self, "_values", values)
         object.__setattr__(self, "name", node.name)
         object.__setattr__(self, "type", node.type)
@@ -55,7 +58,9 @@ class Component:
         values = object.__getattribute__(self, "_values")
         if name == "value" and self.type in _EDITED_BY_USER:
             value = self.control.value
-            return self._spec.prop("value").default if value is None else value
+            return self._props["value"].default if value is None else value
+        if name == "selected_index" and name in values:
+            return self.control.selected_index
         if name in values:
             return values[name]
         raise AttributeError(f"{type(self).__name__} has no attribute {name!r}")
@@ -67,7 +72,7 @@ class Component:
     def __repr__(self) -> str:
         """The name and the properties that aren't the default ones."""
         shown = {"name": self.name}
-        for prop in self._spec.props if self._spec else ():
+        for prop in self._props.values():
             value = getattr(self, prop.name)
             if value != prop.default:
                 shown[prop.name] = value
@@ -79,8 +84,11 @@ class Component:
         if name in _OWN:
             object.__setattr__(self, name, value)
             return
-        prop = self._spec.prop(name) if self._spec else None
+        prop = self._props.get(name)
         if prop is None:
+            if name in _Visual.__annotations__ and self._parent_type:
+                where = f" in a {self._parent_type}"
+                raise AttributeError(f"{self.name} has no property {name!r}{where}")
             raise AttributeError(f"{self.type} has no property {name!r}")
         if message := check_value(prop, value):
             wrong_type = message.startswith("expected")
@@ -90,6 +98,8 @@ class Component:
         self._values[name] = _frozen(value)
         apply_prop(self.control, self._box, self.type, name, self._values)
         request_update(self._box)
+        if self.type == "Tab" and name == "label":
+            request_update(self._box.data)  # the header is not in the box
 
 
 class _Visual(Component):
@@ -108,6 +118,11 @@ class _Visual(Component):
     bgcolor: str | None
     border_radius: int | None
     visible: bool
+    column_span: int  # in a Grid
+    left: int | None  # and the next ones, in a Stack
+    top: int | None
+    right: int | None
+    bottom: int | None
 
 
 class _WithText(_Visual):
@@ -133,6 +148,36 @@ class Row(_Visual):
     vertical_alignment: str
     wrap: bool
     disabled: bool
+    scroll: bool
+
+
+class Grid(_Visual):
+    columns: int
+    spacing: int
+    run_spacing: int
+    disabled: bool
+
+
+class Stack(_Visual):
+    width: int
+    height: int
+    disabled: bool
+
+
+class TabView(_Visual):
+    selected_index: int
+    disabled: bool
+
+
+class Tab(Component):
+    label: str
+    spacing: int
+    alignment: str
+    horizontal_alignment: str
+    padding: int | dict[str, int]
+    bgcolor: str | None
+    disabled: bool
+    scroll: bool
 
 
 class Label(_WithText):
@@ -194,7 +239,6 @@ class Image(_Visual):
     semantics_label: str
 
 
-COMPONENT_CLASSES: dict[str, type[Component]] = {
-    c.__name__: c
-    for c in (Column, Row, Label, Button, TextField, TextArea, CheckBox, Select, Image)
-}
+_LAYOUTS = (Column, Row, Grid, Stack, TabView, Tab)
+_CONTROLS = (Label, Button, TextField, TextArea, CheckBox, Select, Image)
+COMPONENT_CLASSES: dict[str, type[Component]] = {c.__name__: c for c in _LAYOUTS + _CONTROLS}

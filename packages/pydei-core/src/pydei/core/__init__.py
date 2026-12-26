@@ -11,7 +11,9 @@ from .registry import (
     Options,
     PropSpec,
     Spacing,
+    can_contain,
     get_spec,
+    node_props,
 )
 from .serialization import FormError, dumps, load_form, loads, save_form
 from .validation import (
@@ -39,6 +41,7 @@ __all__ = [
     "Options",
     "PropSpec",
     "Spacing",
+    "can_contain",
     "check_props",
     "check_value",
     "dumps",
@@ -47,6 +50,7 @@ __all__ = [
     "is_valid_name",
     "load_form",
     "loads",
+    "node_props",
     "save_form",
     "spacing_sides",
     "validate",

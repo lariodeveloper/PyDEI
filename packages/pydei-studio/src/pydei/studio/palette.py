@@ -8,7 +8,7 @@ import flet as ft
 from pydei.core import REGISTRY
 
 from .clicks import DoubleClick
-from .design_area import GROUP, feedback
+from .design_area import draggable, feedback
 from .state import StudioState
 from .strings import TEXT
 
@@ -20,6 +20,10 @@ _ICONS = {
     "Form": ft.Icons.WEB_ASSET,
     "Column": ft.Icons.TABLE_ROWS_OUTLINED,  # its children are stacked
     "Row": ft.Icons.VIEW_COLUMN_OUTLINED,
+    "Grid": ft.Icons.GRID_VIEW,
+    "Stack": ft.Icons.LAYERS_OUTLINED,
+    "TabView": ft.Icons.TAB,
+    "Tab": ft.Icons.TAB_UNSELECTED,
     "Label": ft.Icons.TITLE,
     "Button": ft.Icons.CROP_7_5,
     "TextField": ft.Icons.DRIVE_FILE_RENAME_OUTLINE,
@@ -59,12 +63,8 @@ def _card(type_name: str, on_click: Callable[[str], None]) -> ft.Control:
         box.update()
 
     box.on_hover = on_hover
-    drag = ft.Draggable(
-        group=GROUP,
-        data=f"new:{type_name}",
-        content=box,
-        content_feedback=feedback(type_name),
-    )
+    detector = ft.GestureDetector(content=box)
+    drag = draggable(f"new:{type_name}", detector, feedback(type_name))
     # Read together with the text of the card: "Add, Button".
     return ft.Semantics(content=drag, label=TEXT["add"], button=True, expand=True)
 
@@ -171,7 +171,9 @@ class Palette:
         text = self._box.text
         categories: dict[str, list[str]] = {}
         for spec in REGISTRY.values():
-            if spec.type != "Form" and (text in spec.type.lower() or text in spec.category.lower()):
+            if spec.type in ("Form", "Tab"):  # a Tab is added from the menu of its TabView
+                continue
+            if text in spec.type.lower() or text in spec.category.lower():
                 categories.setdefault(spec.category, []).append(spec.type)
         self.shown = []
         lines: list[ft.Control] = []

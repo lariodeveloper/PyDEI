@@ -2,9 +2,10 @@
 
 import re
 import uuid
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Iterable, Iterator, Mapping
 
 from pydei.core import (
+    REGISTRY,
     SIDES,
     Color,
     ComponentSpec,
@@ -12,15 +13,20 @@ from pydei.core import (
     Node,
     PropSpec,
     Spacing,
+    can_contain,
     check_props,
     check_value,
     get_spec,
     is_valid_method_name,
     is_valid_name,
+    node_props,
     spacing_sides,
 )
 
 from .names import next_component_name, next_name
+
+_CHILD_PROPS = {p.name for spec in REGISTRY.values() for p in spec.child_props}
+_CASCADE = 20  # pixels between components that go to a Stack together
 
 
 class OperationError(ValueError):
@@ -53,23 +59,54 @@ def _spec(node: Node) -> ComponentSpec:
     return spec
 
 
-def _container(doc: FormDocument, node_id: str, index: int, size: int) -> Node:
+def _container(doc: FormDocument, node_id: str, index: int, types: Iterable[str]) -> Node:
+    """The container `node_id`, if it can have components of these types at `index`."""
     parent = _node(doc, node_id)
     if not _spec(parent).is_container:
         raise OperationError(f"{parent.name} cannot contain components")
-    if not 0 <= index <= size:
+    if not 0 <= index <= len(parent.children):
         raise OperationError(f"Invalid position {index} in {parent.name}")
+    for type_name in types:
+        if not can_contain(parent.type, type_name):
+            raise OperationError(f"{type_name} cannot be in a {parent.type}")
     return parent
 
 
-def add_component(doc: FormDocument, type_name: str, parent_id: str, index: int) -> Node:
+def _insert(parent: Node, index: int, nodes: list[Node]) -> None:
+    """The properties that only the old container gives are lost."""
+    parent.children[index:index] = nodes
+    for node in nodes:
+        for name in _CHILD_PROPS - {p.name for p in node_props(node.type, parent.type)}:
+            node.props.pop(name, None)
+
+
+def add_component(
+    doc: FormDocument,
+    type_name: str,
+    parent_id: str,
+    index: int,
+    at: tuple[int, int] | None = None,
+) -> Node:
+    """`at`: left and top, in a Stack."""
     if get_spec(type_name) is None or type_name == "Form":
         raise OperationError(f"Cannot add a component of type {type_name!r}")
-    parent = _node(doc, parent_id)
-    _container(doc, parent_id, index, len(parent.children))
+    parent = _container(doc, parent_id, index, [type_name])
     node = Node(id=str(uuid.uuid4()), type=type_name, name=next_component_name(doc, type_name))
-    parent.children.insert(index, node)
+    _insert(parent, index, [node])
+    if at is not None:
+        _set_place(node, *at)
+    if type_name == "Tab":
+        node.props["label"] = f"Tab {node.name.removeprefix('tab')}"
+    elif type_name == "TabView":
+        for i in range(2):
+            add_component(doc, "Tab", node.id, i)
     return node
+
+
+def _set_place(node: Node, left: int, top: int) -> None:
+    for side in SIDES:
+        node.props.pop(side, None)
+    node.props |= {"left": max(left, 0), "top": max(top, 0)}
 
 
 def _walk(node: Node) -> Iterator[Node]:
@@ -94,6 +131,20 @@ def _components(doc: FormDocument, node_ids: Collection[str]) -> list[Node]:
     return nodes
 
 
+def _keep_a_tab(doc: FormDocument, nodes: list[Node], target: Node | None = None) -> None:
+    """A TabView without tabs cannot be drawn. `target`: where the nodes go."""
+    going = {n.id for n in nodes}
+    for parent, _ in (find_parent(doc, n.id) for n in nodes if n.type == "Tab"):
+        if parent is not target and going.issuperset(child.id for child in parent.children):
+            raise OperationError(f"{parent.name} must have a tab")
+
+
+def _take_out(doc: FormDocument, nodes: list[Node]) -> None:
+    for node in nodes:
+        parent, index = find_parent(doc, node.id)
+        parent.children.pop(index)
+
+
 def move_components(
     doc: FormDocument, node_ids: Collection[str], new_parent_id: str, index: int
 ) -> None:
@@ -103,17 +154,41 @@ def move_components(
     for node in nodes:
         if any(n is target for n in _walk(node)):
             raise OperationError(f"Cannot move {node.name} into itself")
-    _container(doc, new_parent_id, index, len(target.children))
+    _container(doc, new_parent_id, index, [n.type for n in nodes])
+    _keep_a_tab(doc, nodes, target)
     moving = {n.id for n in nodes}
     index -= sum(child.id in moving for child in target.children[:index])
-    remove_components(doc, moving)
-    target.children[index:index] = nodes
+    _take_out(doc, nodes)
+    _insert(target, index, nodes)
+
+
+def place_components(
+    doc: FormDocument,
+    node_ids: Collection[str],
+    dragged_id: str,
+    stack_id: str,
+    at: tuple[int, int],
+) -> None:
+    """Put the components in a Stack, with the corner of the dragged one at `at`. The ones that
+    were already in it move by the same distance."""
+    stack, dragged = _node(doc, stack_id), _node(doc, dragged_id)
+    inside = [n for n in stack.children if n.id in node_ids]
+    if dragged in inside:
+        by = [at[i] - (dragged.props.get(side) or 0) for i, side in enumerate(SIDES[:2])]
+        for node in inside:
+            left, top = (node.props.get(side) or 0 for side in SIDES[:2])
+            _set_place(node, left + by[0], top + by[1])
+    new = [n for n in _components(doc, node_ids) if n not in inside]
+    if new:
+        move_components(doc, [n.id for n in new], stack_id, len(stack.children))
+    for i, node in enumerate(new):
+        _set_place(node, max(at[0], 0) + i * _CASCADE, max(at[1], 0) + i * _CASCADE)
 
 
 def remove_components(doc: FormDocument, node_ids: Collection[str]) -> None:
-    for node in _components(doc, node_ids):
-        parent, index = find_parent(doc, node.id)
-        parent.children.pop(index)
+    nodes = _components(doc, node_ids)
+    _keep_a_tab(doc, nodes)
+    _take_out(doc, nodes)
 
 
 def paste_components(
@@ -121,8 +196,7 @@ def paste_components(
 ) -> list[Node]:
     """Insert copies of `nodes`, which can be of another form. A name already used here gets
     another number."""
-    parent = _node(doc, parent_id)
-    _container(doc, parent_id, index, len(parent.children))
+    parent = _container(doc, parent_id, index, [n.type for n in nodes])
     copies = [node.model_copy(deep=True) for node in nodes]
     pasted = [n for copy in copies for n in _walk(copy)]
     here = {n.name for n in doc.iter_nodes()}
@@ -134,7 +208,7 @@ def paste_components(
             used.add(node.name)
         if not keep_events:
             node.events = {}
-    parent.children[index:index] = copies
+    _insert(parent, index, copies)
     return copies
 
 
@@ -154,7 +228,9 @@ def wrap_components(doc: FormDocument, node_ids: Collection[str], type_name: str
     if spec is None or not spec.is_container:
         raise OperationError(f"{type_name} cannot contain components")
     new = add_component(doc, type_name, parent.id, find_parent(doc, nodes[0].id)[1])
-    move_components(doc, node_ids, new.id, 0)
+    new.props |= {k: v for k, v in nodes[0].props.items() if k in _CHILD_PROPS}
+    inner = new.children[0] if type_name == "TabView" else new
+    move_components(doc, node_ids, inner.id, 0)
     return new
 
 
@@ -212,7 +288,9 @@ def set_props(doc: FormDocument, name: str, values: dict[str, object]) -> None:
     checked = []
     for node_id, value in values.items():
         node = _node(doc, node_id)
-        prop = _spec(node).prop(name)
+        found = find_parent(doc, node_id)
+        props = node_props(_spec(node).type, found[0].type if found else None)
+        prop = next((p for p in props if p.name == name), None)
         if prop is None:
             raise OperationError(f"{node.type} has no property {name!r}")
         if isinstance(value, str) and prop.type in (int, float, Color, Spacing):
@@ -259,26 +337,45 @@ def set_event(doc: FormDocument, node_id: str, event: str, method_name: str) -> 
         node.events[event] = method_name
 
 
+def open_tab(tab_view: Node, shown: Mapping[str, str]) -> Node | None:
+    """The tab the designer shows: the one in `shown`, by TabView, or the one of the app."""
+    tabs = tab_view.children
+    index = min(tab_view.props.get("selected_index", 0), len(tabs) - 1)
+    first = tabs[index] if tabs else None
+    return next((tab for tab in tabs if tab.id == shown.get(tab_view.id)), first)
+
+
 def slot_towards(
-    doc: FormDocument, node_ids: Collection[str], direction: str
+    doc: FormDocument,
+    node_ids: Collection[str],
+    direction: str,
+    shown: Mapping[str, str] | None = None,
 ) -> tuple[str, int] | None:
     """Where `move_components` puts the components to go one place "up" or "down" in their
-    container, out of it ("left") or into the one next to them ("right"). None: nowhere."""
+    container, out of it ("left") or into the one next to them ("right"). None: nowhere.
+    `shown`: as in `open_tab`."""
     parent = common_parent(doc, node_ids)
     if parent is None:
         return None
-    places = [find_parent(doc, n.id)[1] for n in top_nodes(doc, node_ids)]
+    nodes = top_nodes(doc, node_ids)
+    places = [find_parent(doc, n.id)[1] for n in nodes]
     before, after = places[0] - 1, places[-1] + 1
     if direction == "up":
         return (parent.id, before) if before >= 0 else None
     if direction == "down":
         return (parent.id, after + 1) if after < len(parent.children) else None
     if direction == "left":
-        outer = find_parent(doc, parent.id)
-        return (outer[0].id, outer[1] + 1) if outer else None
+        while outer := find_parent(doc, parent.id):
+            parent, index = outer
+            if can_contain(parent.type, nodes[0].type):
+                return parent.id, index + 1
+        return None
     for i in (before, after):
         if 0 <= i < len(parent.children):
-            spec = get_spec(parent.children[i].type)
-            if spec is not None and spec.is_container:
-                return parent.children[i].id, len(parent.children[i].children)
+            target = parent.children[i]
+            if target.type == "TabView":
+                target = open_tab(target, shown or {})
+            spec = get_spec(target.type) if target else None
+            if spec and spec.is_container and can_contain(target.type, nodes[0].type):
+                return target.id, len(target.children)
     return None

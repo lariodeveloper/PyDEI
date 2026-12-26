@@ -8,7 +8,8 @@ import pytest
 from pydei.core import REGISTRY
 from pydei.studio.palette import Palette, component_icon
 
-ALL = ["Column", "Row", "Label", "Button", "TextField", "TextArea", "CheckBox", "Select", "Image"]
+LAYOUTS = ["Column", "Row", "Grid", "Stack", "TabView"]
+ALL = LAYOUTS + ["Label", "Button", "TextField", "TextArea", "CheckBox", "Select", "Image"]
 
 
 @pytest.fixture
@@ -22,11 +23,11 @@ def search(palette, text):
 
 
 def test_shows_every_component_but_the_form(palette):
-    assert palette.shown == ALL == [t for t in REGISTRY if t != "Form"]
+    assert palette.shown == ALL == [t for t in REGISTRY if t not in ("Form", "Tab")]
 
 
 def test_every_component_has_its_own_icon():
-    assert len({component_icon(t) for t in ALL}) == len(ALL)
+    assert len({component_icon(t) for t in REGISTRY}) == len(REGISTRY)
 
 
 def test_unknown_component_has_a_generic_icon():
@@ -38,7 +39,7 @@ def test_unknown_component_has_a_generic_icon():
     [
         ("BUT", ["Button"]),
         (" field ", ["TextField"]),
-        ("layout", ["Column", "Row"]),
+        ("layout", LAYOUTS),
         ("  ", ALL),
         ("nothing", []),
     ],
@@ -50,7 +51,7 @@ def test_search_by_component_or_category(palette, text, found):
 
 def test_toggle_collapses_a_category(palette):
     palette.toggle("Layouts")
-    assert palette.shown == ALL[2:]
+    assert palette.shown == ALL[5:]
     palette.toggle("Layouts")
     assert palette.shown == ALL
 

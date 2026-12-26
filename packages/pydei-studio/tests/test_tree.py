@@ -120,7 +120,7 @@ def card(palette, type_name):
 
 def test_enter_on_a_card_adds_it(state, clock):
     palette = Palette(state)
-    click = card(palette, "Row").content.content.on_click
+    click = card(palette, "Row").content.content.content.on_click
     click(None)  # one mouse click only
     assert not state.selected
     clock[0] += 1
@@ -136,13 +136,13 @@ def test_enter_elsewhere_and_then_a_click_adds_nothing(state, clock):
     palette = Palette(state)
     palette.key_pressed()
     clock[0] += 1
-    card(palette, "Row").content.content.on_click(None)
+    card(palette, "Row").content.content.content.on_click(None)
     assert not state.selected
 
 
 def test_double_click_on_a_card_adds_it(state, clock):
     palette = Palette(state)
-    click = card(palette, "Row").content.content.on_click
+    click = card(palette, "Row").content.content.content.on_click
     click(None)
     clock[0] += 0.2
     click(None)

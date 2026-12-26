@@ -54,6 +54,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
     state = studio.state
     apply_theme(page, studio.theme_mode)  # the main window has read the saved choice by now
 
+    state.on_error = lambda text: show_message(page, text)
     tree = Tree(state, studio.open_event_method)
     no_form = ft.Text(TEXT["no_form"], color=ft.Colors.ON_SURFACE_VARIANT)
     # The form keeps the runtime's default look, whatever the Studio theme (as in Delphi). The

@@ -85,11 +85,14 @@ def test_select_in_the_design_area(state, held, key):
     assert state.selected == [buttons(state)[0].id]
 
 
-def drop(area, node_id, index):
-    """Drop a component on a slot of column1."""
-    slots = [c for c in walk(area) if isinstance(c, ft.DragTarget)][1:]  # 0 is of the form
-    event = SimpleNamespace(src=SimpleNamespace(data=f"move:{node_id}"), page=None)
-    slots[index].on_accept(event)
+def drop(area, node_id, on, after):
+    """Drop a component before or after the one with the id `on`, both 20 pixels high."""
+    frame = next(c for c in walk(area) if getattr(c, "data", None) == f"move:{on}")
+    target = frame.content.content
+    target.content.on_size_change(SimpleNamespace(width=90, height=20))
+    src = SimpleNamespace(data=f"move:{node_id}")
+    point = ft.Offset(1, 15 if after else 5)
+    target.on_accept(SimpleNamespace(src=src, local_position=point))
 
 
 def test_drag_one_of_the_selected(state, monkeypatch):
@@ -97,9 +100,9 @@ def test_drag_one_of_the_selected(state, monkeypatch):
     first, second, third = buttons(state)
     state.select(third.id)
     state.toggle(first.id)
-    drop(area, third.id, 2)
+    drop(area, third.id, second.id, True)
     assert [b.name for b in buttons(state)] == ["button2", "button1", "button3"]
-    drop(area, second.id, 3)  # not selected: it goes alone
+    drop(area, second.id, third.id, True)  # not selected: it goes alone
     assert [b.name for b in buttons(state)] == ["button1", "button3", "button2"]
     state.undo()
     state.undo()
@@ -142,6 +145,9 @@ def test_menu_items(state):
         "delete",
         "Column",
         "Row",
+        "Grid",
+        "Stack",
+        "TabView",
     ]
     assert [name for name, item in items.items() if item.disabled] == ["paste"]
     items["copy"].on_click(None)
@@ -155,6 +161,18 @@ def test_menu_items(state):
     state.toggle(row.id)
     items = open_menu(state, second)
     assert items["Row"].disabled and items["Column"].disabled
+
+
+def test_menu_of_a_tab_view(state):
+    state.add("TabView")
+    view = state.doc.form.children[-1]
+    open_menu(state, view)["add_tab"].on_click(None)
+    assert [t.props["label"] for t in view.children] == ["Tab 1", "Tab 2", "Tab 3"]
+    items = open_menu(state, view.children[0])
+    assert items["Column"].disabled  # it can only be in a TabView
+    items["add_tab"].on_click(None)
+    assert [t.name for t in view.children] == ["tab1", "tab4", "tab2", "tab3"]
+    assert "add_tab" not in open_menu(state, buttons(state)[0])
 
 
 def test_menu_of_the_form(state):

@@ -141,8 +141,9 @@ def create_form(folder: Path, form_name: str, type_name: str = "Form") -> Path:
     return form_path
 
 
-def create_project(path: Path, name: str, runtime_dir: Path) -> Project:
-    """Create a "Desktop App" project in `path`, which must be empty or not exist.
+def create_project(path: Path, name: str, runtime_dir: Path, gitignore: bool = False) -> Project:
+    """Create a blank project in `path`, which must be empty or not exist: only what an app
+    needs to run.
 
     `runtime_dir` is the pydei-runtime package folder the project depends on (editable).
     """
@@ -155,11 +156,9 @@ def create_project(path: Path, name: str, runtime_dir: Path) -> Project:
         raise ProjectError(f"Folder is not empty: {root}")
     _write(root / "pyproject.toml", _PYPROJECT.format(name=name, main_form=_DEFAULT_MAIN_FORM))
     ensure_runtime_source(root, runtime_dir)
-    _write(root / ".gitignore", ".venv/\n__pycache__/\ndist/\nbuild/\n")
-    _write(root / "README.md", f"# {name}\n")
+    if gitignore:
+        _write(root / ".gitignore", ".venv/\n__pycache__/\ndist/\nbuild/\n")
     _write(root / "src" / "main.py", _MAIN)
-    for keep in ("src/assets", "src/models", "src/services", "tests"):
-        _write(root / keep / ".gitkeep", "")
     create_form(root / "src" / "forms", "main_window")
     return Project(root, name, root / _DEFAULT_MAIN_FORM)
 

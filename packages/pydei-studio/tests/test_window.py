@@ -190,3 +190,38 @@ def test_event_before_the_main_window_is_ready_says_so():
     studio.designer_page = SimpleNamespace(show_dialog=shown.append)
     asyncio.run(studio.open_event_method("id", "on_click", "on_x_click", False))
     assert "still starting" in shown[0].content.value
+
+
+@pytest.mark.parametrize("failed, windows", [(False, ["main", "designer"]), (True, ["main"])])
+def test_the_designer_window_opens_only_with_a_project(monkeypatch, failed, windows):
+    from pydei.studio import designer_window, main_window
+
+    opened = []
+
+    async def main(page, studio):
+        await asyncio.sleep(0.01)
+        opened.append("main")
+        studio.failed = failed
+        studio.ready.set()
+
+    async def designer(page, studio):
+        opened.append("designer")
+
+    async def run_async(app):
+        await app(None)
+
+    monkeypatch.setattr(main_window, "main", main)
+    monkeypatch.setattr(designer_window, "main", designer)
+    monkeypatch.setattr(window.ft, "run_async", run_async)
+    asyncio.run(window.run_studio(None))
+    assert opened == windows
+
+
+def test_a_designer_window_that_opens_while_the_studio_closes_goes_away():
+    from pydei.studio import designer_window
+
+    log: list = []
+    studio = Studio(None)
+    studio.closing = True
+    asyncio.run(designer_window.main(_page(log, "designer"), studio))
+    assert log == ["designer"]

@@ -25,6 +25,7 @@ def test_delete_warns_about_unsaved_tabs(tmp_path, monkeypatch, target, dirty):
     monkeypatch.setattr(explorer, "ask", ask)
     project = create_project(tmp_path / "app", "app", find_runtime_dir())
     root = project.root
+    (root / "src" / "models").mkdir()
     (root / "src" / "models" / "a.py").write_text("x = 1\n", encoding="utf-8")
     page = SimpleNamespace(theme_mode=None, platform_brightness=None, update=lambda: None)
     editor = EditorArea(page)
@@ -46,6 +47,7 @@ def test_delete_warns_about_unsaved_tabs(tmp_path, monkeypatch, target, dirty):
 def tree(tmp_path):
     """An Explorer over a new project, with a real EditorArea that has no client."""
     project = create_project(tmp_path / "app", "app", find_runtime_dir())
+    (project.root / "src" / "services").mkdir()
     page = SimpleNamespace(
         theme_mode=None, platform_brightness=None, update=lambda: None, run_task=lambda *a: None
     )

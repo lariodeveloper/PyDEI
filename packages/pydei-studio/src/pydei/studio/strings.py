@@ -119,6 +119,33 @@ TEXT: dict[str, str] = {
     "method_name": "Method name",
     "sync": "sync",
     "async": "async",
+    "new_project": "New Project",
+    "existing_project": "Existing Project",
+    "recent_projects": "Recent Projects",
+    "choose_project": "Choose the project's folder",
+    "choose_new_folder": "Choose an empty folder for the project",
+    "not_a_project": "There is no PyDEI project in {path}",
+    "back": "Back",
+    "use_git": "Use Git",
+    "use_git_text": "Starts a repository in the project folder and adds a .gitignore.",
+    "no_git": "Git was not found on this computer.",
+    "git_failed": "The project was created, but Git could not start a repository: {error}",
+    "standard_project": "Standard project",
+    "standard_project_text": (
+        "The full folder structure for a Windows app, with PyDEI's standard libraries installed."
+    ),
+    "blank_project": "Blank project",
+    "blank_project_text": (
+        "Only what an app needs to run: pyproject.toml, main.py and one empty form."
+    ),
+    "custom_project": "Custom project",
+    "custom_project_text": "You choose which of the standard libraries to start with.",
+    "not_available": "Not available yet",
+    "folder_next": (
+        "After you pick one, choose an empty folder for it. The project takes the folder's name."
+    ),
+    "whats_new": "What's new in 0.4",
+    "all_releases": "All release notes",
     "create_project_prompt": "There is no PyDEI project in {path}. Create one here?",
     "create_project_title": "New project",
     "error": "Error",
@@ -273,6 +300,20 @@ TEXT: dict[str, str] = {
     "close_tab": "Close",
     "delete_folder": "Move {name} and its {count} files to the Recycle Bin?",
 }
+
+# The start screen, on the right: rewritten for each version
+RELEASES_URL = "https://github.com/lariodeveloper/PyDEI/releases"
+WHATS_NEW = [
+    ("Undo and redo", "Every change in the designer can be undone, with Ctrl+Z and Ctrl+Y."),
+    ("Copy, paste and select several", "Move, copy or change many components at once."),
+    (
+        "New components",
+        "TextArea, CheckBox, Select, Image, Table, Grid, Stack, TabView and dialogs.",
+    ),
+    ("Preview", "See a form working at any window size, without running the app."),
+    ("Rename forms", "The files, the class and the code that uses the form change together."),
+    ("Start screen", "Create and open projects without leaving the Studio."),
+]
 
 # Startup: compiled PyDEI client (task 4.1)
 CLIENT_MISSING = "PyDEI editor client not built. Run: uv run python scripts/build_client.py"

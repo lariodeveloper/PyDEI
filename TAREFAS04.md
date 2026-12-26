@@ -18,7 +18,7 @@ Este arquivo divide a 0.4 em partes menores, como o `TAREFAS03.md` fez com a 0.3
    - Marque a tarefa como concluída na tabela abaixo.
 7. **Pull request:** abra a PR para o `develop` (não para o `main`) e faça o merge depois da revisão.
 
-Os passos da release estão na tarefa 18.
+Os passos da release estão na tarefa 20.
 
 ## Situação
 
@@ -37,11 +37,13 @@ Os passos da release estão na tarefa 18.
 | 11 | Preview | RF-010 | 7, 8 | Concluída |
 | 12 | Eventos e métodos em sincronia | RF-013, RF-014, §10.1 | 4 | Concluída |
 | 13 | Renomear formulários | §7.5 | — | Concluída |
-| 14 | Abrir projetos e modo de confiança | RF-001, RF-002, RF-003, §16.1 | — | Pendente |
+| 14 | Abrir projetos e modo de confiança | RF-001, RF-002, RF-003, §16.1 | — | Em andamento (falta o modo de confiança) |
 | 15 | Busca, abas e janelas | RF-015 | — | Pendente |
 | 16 | Desempenho do designer e testes de interface | RNF-002, RNF-003, §19.5 | 5, 8, 10 | Pendente |
-| 17 | Guia: designer e componentes | §19.6 | 3–12 | Pendente |
-| 18 | Aceitação e release 0.4.0 | todos acima | 1–17 | Pendente |
+| 17 | Projeto padrão | RF-001, §5.1 | 14 | Pendente |
+| 18 | Projeto customizado | RF-001, §5.1 | 17 | Pendente |
+| 19 | Guia: designer e componentes | §19.6 | 3–12, 14, 17, 18 | Pendente |
+| 20 | Aceitação e release 0.4.0 | todos acima | 1–19 | Pendente |
 
 A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tarefas 2, 8, 9 e 10. As tarefas 4, 13, 14 e 15 não dependem dela e podem entrar a qualquer momento.
 
@@ -338,6 +340,10 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Pronto quando:** um teste abre um projeto com código malicioso no `.pth` e no `pyproject.toml`, sem confiar nele, e nada é executado.
 
+**Decisões (2026-12-26):** a tarefa sai em dois PRs. O primeiro tem a tela inicial, o projeto em branco e a caixa Use Git; o segundo, o modo de confiança. Os projetos padrão e customizado viraram as tarefas 17 e 18. Outro projeto abre em outro Studio, e no modo restrito o language server fica desligado.
+
+**Resultado do primeiro PR:** o Studio abre sem pasta, cria e abre projetos, e a janela do designer só aparece com um projeto.
+
 ## 15. Busca, abas e janelas
 
 **Objetivo:** resolver as pendências do editor e do Explorer marcadas para a 0.4.
@@ -347,7 +353,6 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - **Sessão:** lembrar as abas abertas, e a posição e o tamanho das duas janelas; abrir maximizado sempre que for o caso.
 - **Explorer:** ver mudanças feitas fora do Studio e arrastar arquivos para mover.
 - **Abas:** a marca "(deleted)" que não sai quando o arquivo volta, e a prévia substituída antes de o editor avisar da digitação.
-- **Abertura:** o designer não aparece vazio enquanto o projeto carrega.
 - **Cliente:** aviso de `build/windows` na pasta atual.
 
 **Perguntas para o brainstorming:**
@@ -372,7 +377,34 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Pronto quando:** as duas metas são medidas por testes e atendidas, e há uma decisão registrada sobre os testes de interface.
 
-## 17. Guia: designer e componentes
+## 17. Projeto padrão
+
+**Objetivo:** a opção "Standard project" da tela New project cria um projeto Windows completo, pronto para trabalhar.
+
+**O que já se sabe:** a tela e a opção existem desde a tarefa 14, com a opção desligada. O projeto em branco cria só o mínimo.
+
+**Escopo:**
+- Definir a estrutura de pastas e as bibliotecas padrão dos projetos Windows.
+- Criar a estrutura e instalar as bibliotecas ao criar o projeto, mostrando o andamento.
+- Ligar a opção "Standard project".
+
+**Perguntas para o brainstorming:**
+- Quais bibliotecas entram no padrão? Todas precisam de licença permissiva.
+- O que acontece se a instalação falhar, por exemplo sem internet?
+
+**Pronto quando:** um projeto padrão criado pelo Studio abre, roda e importa todas as bibliotecas padrão.
+
+## 18. Projeto customizado
+
+**Objetivo:** a opção "Custom project" deixa a pessoa escolher quais das bibliotecas padrão entram no projeto.
+
+**Escopo:**
+- Lista das bibliotecas da tarefa 17, com uma descrição curta de cada uma, para marcar.
+- Criar o projeto só com as escolhidas, pelo mesmo caminho do projeto padrão.
+
+**Pronto quando:** o projeto criado tem as bibliotecas marcadas e nenhuma das outras.
+
+## 19. Guia: designer e componentes
 
 **Objetivo:** ensinar o designer completo no guia do usuário, em inglês (§19.6).
 
@@ -385,7 +417,7 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Pronto quando:** `mkdocs build --strict` passa, e o exemplo da tabela com diálogo funciona seguindo só o texto.
 
-## 18. Aceitação e release 0.4.0
+## 20. Aceitação e release 0.4.0
 
 **Objetivo:** verificar a versão inteira e publicá-la no `main` pela release do git flow.
 
@@ -396,7 +428,7 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - Montar, usando apenas o PyDEI, um cadastro de contatos com SQLite. É a aplicação do critério de lançamento da 1.0 (§21.9), sem a parte do instalador.
 - Relatório `docs/desenvolvimento/aceitacao-0.4.md`.
 - Suíte completa em Python 3.12 e 3.14, cobertura e ruff.
-- Versão `0.4.0` nos `pyproject.toml` dos pacotes, no `pyproject.toml.in` do cliente, no About e no `README.md`.
+- Versão `0.4.0` nos `pyproject.toml` dos pacotes, no `pyproject.toml.in` do cliente, no About, nas novidades da tela inicial (`WHATS_NEW`) e no `README.md`.
 - Release, depois do merge da PR e do ok do dono:
 
 ```bash

@@ -6,13 +6,19 @@ In this tutorial you build a small app from scratch. It greets you while you typ
 
 ## 1. Create the project
 
-From the `PyDEI` folder, open the Studio on a folder that does not exist yet:
+From the `PyDEI` folder, open the Studio:
 
 ```bash
-uv run pydei-studio ../hello
+uv run pydei-studio
 ```
 
-The Studio asks whether to create a project there. Click **Yes**. The new project has one form, `main_window`, already open in the Designer.
+1. Click **New Project**.
+2. Leave **Use Git** on if you want a Git repository in the project folder.
+3. Click **Blank project** and choose an empty folder. Create one called `hello` next to the `PyDEI` folder: the project takes the folder's name.
+
+The new project has one form, `main_window`, already open in the Designer.
+
+To come back to a project later, click **Existing Project**, or use **File > Recent Projects**. With a project open, the same items in the File menu open the other project in a second Studio. You can also give the folder on the command line: `uv run pydei-studio ../hello`.
 
 ## 2. Draw the form
 

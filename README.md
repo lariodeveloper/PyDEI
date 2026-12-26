@@ -34,7 +34,7 @@ PyDEI (**Py**thon + **D**evelop, **E**mpacotar (package), **I**mplantar (deploy)
 - **Debugger:** breakpoints, stepping, variables, call stack and stop on errors, in sync and async event methods.
 - **Responsive layouts:** forms use Column and Row containers instead of fixed coordinates, so they adapt to the window size.
 - **Object Inspector:** edit properties and create event handlers, sync (`def`) or async (`async def`).
-- **Your code is safe:** the designer only *adds* event methods to your file and never changes any other byte of it.
+- **Your code is safe:** the designer only *adds* event methods to your file and, when you confirm it, replaces names. It never changes any other byte.
 - **Runs without the IDE:** a generated project is a normal Python app that runs with `python src/main.py`.
 - **Apps without strings attached:** everything shipped inside your app (core and runtime) is MIT-0, so your app does not have to carry a PyDEI notice.
 

@@ -17,6 +17,11 @@ EVENT_ATTRS: dict[tuple[str, str], str] = {
     ("TabView", "on_change"): "on_change",
     ("Table", "on_select"): "on_select",
     ("Table", "on_open"): "on_open",
+    **{
+        (type_name, event): event
+        for type_name in ("TextField", "TextArea", "CheckBox", "Select")
+        for event in ("on_focus", "on_blur")
+    },
 }
 open_menu: ft.Control | None = None  # the Select with its menu open: the Esc is for it
 
@@ -63,15 +68,18 @@ def _select() -> ft.DropdownM2:
         nonlocal clicked
         clicked = True
 
-    def on_blur(e: object) -> None:
+    def on_blur(e: object) -> bool:  # opening and closing the menu is not leaving the field
         nonlocal clicked
         global open_menu
-        if clicked:
-            open_menu, clicked = select, False
+        opens, clicked = clicked, False
+        if opens:
+            open_menu = select
+        return not opens
 
-    def on_focus(e: object) -> None:
+    def on_focus(e: object) -> bool:
         global open_menu
-        open_menu = None
+        closes, open_menu = open_menu is select, None
+        return not closes
 
     select.on_click, select.on_blur, select.on_focus = on_click, on_blur, on_focus
     return select

@@ -18,6 +18,18 @@ The **PyDEI Designer** window is where you draw a form. To open a form, click it
 !!! note
     Undoing a new event only unbinds it. Its method stays in your code, and the Designer tells you so.
 
+### Rename a component
+
+Select it, press ++f2++ and type the new name. When your code uses the component, the Designer shows each line before and after the change and asks what to do:
+
+- **Rename** changes the name in your code too: `self.save` becomes `self.confirm`, and `on_save_click` becomes `on_confirm_click`.
+- **Only in the form** leaves your code as it is. Lines that use the old name stop working until you change them.
+
+Undoing the change asks the same question the other way around.
+
+!!! warning
+    Only the form's own class changes. If another file uses the component, such as `dialog.name` in the form that opened a dialog, change that file yourself.
+
 ### Change the size
 
 Select one component and drag one of its small squares: the right one changes the width, the bottom one the height, and the corner both. The new size shows while you drag. Let go outside the **Design Area** to give up.
@@ -170,7 +182,7 @@ The window itself. Its name is the name of the file.
 | `resizable` | on | The user can change the size of the window |
 | `maximized` | off | The window opens maximized |
 
-Event: `on_load`.
+Events: `on_load` and `on_close` (the user closes the window; your method can [keep it open](events.md#ask-before-the-window-closes)).
 
 ### Dialog
 
@@ -304,7 +316,7 @@ Event: `on_click`.
 | `text_align` | `start` | Position of the text in the field: `start`, `center` or `end` |
 | `autofocus` | off | The field has the keyboard focus when the form opens |
 
-Events: `on_change` and `on_submit` (the user pressed ++enter++).
+Events: `on_change`, `on_submit` (the user pressed ++enter++), `on_focus` and `on_blur` (the field got or lost the keyboard focus).
 
 ### TextArea
 
@@ -324,7 +336,7 @@ A text with several lines: ++enter++ starts a new one.
 
 With a `height`, or with `expand` in a Column, it takes that height instead of `lines`, and a long text scrolls.
 
-Event: `on_change`.
+Events: `on_change`, `on_focus` and `on_blur`.
 
 ### CheckBox
 
@@ -337,7 +349,7 @@ Event: `on_change`.
 
 A long label stays on one line and can pass the edge. For a longer text, leave `label` empty and put a Label next to the CheckBox, in a Row.
 
-Event: `on_change`.
+Events: `on_change`, `on_focus` and `on_blur`.
 
 ### Select
 
@@ -359,7 +371,7 @@ self.state.options = ["SP", "RJ"]
 self.state.value = "SP"
 ```
 
-Event: `on_change`.
+Events: `on_change`, `on_focus` and `on_blur`.
 
 ### Image
 

@@ -424,6 +424,12 @@ class EditorArea:
         self.tabs.set_dirty(path, True)
         self._redraw()
 
+    async def edit(self, path: Path, edits: list[dict]) -> None:
+        """Replace ranges in the open tab of `path`; the file on disk is not touched."""
+        await self.editor.edit_text(path.as_uri(), edits)
+        self.tabs.set_dirty(path, True)
+        self._redraw()
+
     # Saving and closing
 
     async def save(self, tab: Tab | None = None) -> bool:

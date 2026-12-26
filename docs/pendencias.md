@@ -162,9 +162,11 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Renomear o método junto com o componente | Renomear um componente ou trocar o nome do handler não renomeia o método no `.py`; o form passa a apontar para o nome novo e o método antigo fica. | 0.4 |
-| Métodos órfãos | Não há como desvincular um evento pelo Inspector, e um método sem evento continua no `.py`. | 0.4 |
-| Método inexistente no Inspector | O Inspector não avisa quando o evento aponta para um método que não existe no código. | 0.4 |
+| Renomear só alcança a classe do formulário | Usos em outros arquivos (`dialog.name` em quem abriu o diálogo) e por `getattr` não mudam; o Studio não os lista. | Quando incomodar |
+| Aviso de método inexistente não é ao vivo | O Inspector relê o código ao abrir o formulário, quando a janela do designer ganha o foco e depois das operações dele, não a cada tecla no editor. | Quando incomodar |
+| `on_close` do Dialog | O diálogo só tem `on_load`; Esc e o botão de cancelar fecham sem perguntar. | Quando incomodar |
+| Fechar o formulário pelo código | Falta um `self.close()` no Form que passe pelo `on_close`; hoje é preciso usar `self.page.window`. | Quando incomodar |
+| Foco em Button, Table e TabView | `on_focus` e `on_blur` só existem nos campos (TextField, TextArea, Select, CheckBox). | Quando incomodar |
 
 ### Studio: busca (tarefa 7)
 
@@ -212,7 +214,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 | Pendência | Detalhe | Quando |
 |---|---|---|
 | Erro da tela sem o nome do componente | O Console mostra `Display error:` com a mensagem do Flutter, que não diz qual componente causou o erro. Alguns erros de layout nem chegam, porque o modo release não confere tudo (conteúdo que não cabe, por exemplo). | Quando incomodar |
-| Evento `on_close` do formulário | Previsto em §10.1, mas o formulário só tem `on_load`. Por enquanto, o que roda ao fechar vai depois do `run(...)` no `main.py`. | 0.4 |
 
 ### Qualidade e infraestrutura
 

@@ -4,7 +4,7 @@ import asyncio
 
 import flet as ft
 
-from pydei.designer import user_path
+from pydei.designer import ops
 
 from .assets import LOGO_ICO
 from .canvas_view import CanvasView
@@ -58,6 +58,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
         if e.type == ft.WindowEventType.CLOSE:  # closing the designer only hides it
             page.window.visible = False
             page.update()
+        elif e.type == ft.WindowEventType.FOCUS and studio.designer_built:
+            page.run_task(studio.sync.refresh)  # the code may have changed in the editor
 
     # Installed before any await. The window is not hidden while the project loads: the Flet
     # client ignored a later `visible = True` for a window hidden before it first showed.
@@ -82,13 +84,10 @@ async def main(page: ft.Page, studio: Studio) -> None:
     )
 
     def undo(e: ft.Event | None = None) -> None:
-        if methods := state.undo():
-            file = user_path(state.form_path).name
-            message = TEXT["methods_stay"].format(file=file, methods=", ".join(methods))
-            show_message(page, message)
+        page.run_task(studio.sync.undo)
 
     def redo(e: ft.Event | None = None) -> None:
-        state.redo()
+        page.run_task(studio.sync.redo)
 
     undo_button, redo_button = (
         ft.IconButton(
@@ -102,6 +101,29 @@ async def main(page: ft.Page, studio: Studio) -> None:
     palette = Palette(state)
     inspector = Inspector(state, studio.open_event_method)
     inspector.on_renamed = tree.focus
+    sync = studio.sync
+
+    def rename_component(node_id: str, name: str) -> None:
+        ops.check_component_name(state.doc, node_id, name)  # the field shows what is wrong
+        page.run_task(sync.rename_component, node_id, name)
+
+    def show_methods() -> None:
+        inspector.methods = sync.methods
+        inspector.refresh()
+
+    inspector.on_rename = rename_component
+    inspector.on_rename_method = lambda name: page.run_task(sync.rename_method, name)
+    inspector.on_unbind = sync.unbind
+    sync.on_methods = show_methods
+    read = None  # the form whose methods were read
+
+    def read_methods() -> None:
+        nonlocal read
+        if state.form_path != read:
+            read, inspector.methods = state.form_path, None
+            page.run_task(sync.refresh)
+
+    state.listeners.append(read_methods)
     inspector.on_file_added = lambda: studio.files_changed()
     preview = Preview(studio.prefs)
     previewed = None  # the file of the form in the preview

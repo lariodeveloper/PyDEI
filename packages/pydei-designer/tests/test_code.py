@@ -6,9 +6,14 @@ from parso.utils import split_lines
 from pydei.designer.code import (
     CodeEditError,
     MethodInsert,
+    apply_edits,
     ensure_method,
     find_method,
+    form_methods,
     plan_method,
+    plan_rename,
+    read_code,
+    rename_in_file,
 )
 
 CASES = Path(__file__).parent / "data" / "code"
@@ -127,3 +132,83 @@ def test_find_method():
     assert find_method(text, "A", "on_x") == (4, 15)
     assert find_method(text, "A", "missing") is None
     assert find_method(text, "B", "on_x") is None
+
+
+FORM = '''class MainWindow(MainWindowUI):
+    """on_save_click"""
+
+    def on_save_click(self, event):  # on_save_click
+        self.save.text = "é😀"; self . save.enabled = False
+        other.save.text = f"{self.save.text}"
+        x.self.save = self.save_all
+        self.on_save_click(None)
+
+    class Inner:
+        def on_save_click(self):
+            self.save
+
+
+class Other:
+    def on_save_click(self):
+        self.save
+'''
+NAMES_MAP = {"save": "confirm", "on_save_click": "on_confirm_click"}
+
+
+def test_rename_changes_only_the_names_of_the_class():
+    edits = plan_rename(FORM, "MainWindow", NAMES_MAP)
+    assert apply_edits(FORM, edits) == FORM.replace(
+        "    def on_save_click(self, event):", "    def on_confirm_click(self, event):", 1
+    ).replace(
+        'self.save.text = "é😀"; self . save.enabled',
+        'self.confirm.text = "é😀"; self . confirm.enabled',
+    ).replace("{self.save.text}", "{self.confirm.text}").replace(
+        "self.on_save_click(None)", "self.on_confirm_click(None)"
+    )
+    assert [(e.line, e.column) for e in edits] == [(4, 9), (5, 14), (5, 39), (6, 35), (8, 14)]
+
+
+def test_rename_without_uses_or_class():
+    assert plan_rename(FORM, "MainWindow", {"gone": "save"}) == []
+    assert plan_rename(FORM, "Missing", NAMES_MAP) == []
+
+
+@pytest.mark.parametrize(
+    "line", ["def confirm(self): ...", "confirm = 1", "def f(self): self.confirm"]
+)
+def test_rename_to_a_used_name(line):
+    text = f"class A(B):\n    {line}\n    def g(self): self.save\n"
+    with pytest.raises(CodeEditError, match="confirm"):
+        plan_rename(text, "A", {"save": "confirm"})
+
+
+def test_rename_in_file_keeps_bom_and_crlf(tmp_path):
+    target = tmp_path / "a.py"
+    raw = b"\xef\xbb\xbfclass A(B):\r\n\tdef f(self): self.save \r\n"
+    target.write_bytes(raw)
+    text = read_code(target)
+    rename_in_file(target, plan_rename(text, "A", {"save": "ok"}))
+    assert target.read_bytes() == raw.replace(b"save", b"ok")
+
+
+def test_form_methods():
+    text = """class A(AUI):
+    def ok(self, event): ...
+    async def also(self, event, more=1, *a, k=2, **b): ...
+    def any(self, *args): ...
+    def none(self): ...
+    def two(self, a, b): ...
+    def keyword(self, event, *, k): ...
+    @staticmethod
+    def decorated(event): ...
+    x = 1
+"""
+    found = form_methods(text, "A")
+    assert found.names == {
+        "ok", "also", "any", "none", "two", "keyword", "decorated",
+    }  # fmt: skip
+    assert found.handlers == ["ok", "also", "any"]
+    assert found.complete
+    assert not form_methods("class A(AUI, Mixin): ...", "A").complete
+    assert form_methods("class A: ...", "A").complete
+    assert form_methods("x = 1", "A") is None

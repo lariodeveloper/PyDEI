@@ -15,6 +15,7 @@ from pydei.core import FormError
 from pydei.designer import CodeEditError
 
 from .bottom_panel import BottomPanel
+from .code_sync import CodeSync
 from .dialogs import choose, show_error, show_message
 from .event_flow import open_event_method
 from .lsp import LanguageServer
@@ -46,6 +47,7 @@ class Studio:
         self.refresh_run_controls: Callable[[], None] = lambda: None
         self.files_changed: Callable[[], None] = lambda: None
         self.event_lock = asyncio.Lock()  # one event flow at a time: no double insert
+        self.sync = CodeSync(self)
         self.theme_mode = ft.ThemeMode.SYSTEM  # read from the preferences by the main window
         self.prefs: Preferences | None = None  # set by the main window
         self.on_theme: Callable[[], None] = lambda: None  # set by the main window: swaps the logo
@@ -126,6 +128,7 @@ class Studio:
             except (CodeEditError, OSError) as exc:
                 await show_error(self.designer_page, TEXT["error"], str(exc))
                 return
+        await self.sync.refresh()
         try:
             await self.main_page.window.to_front()
         except (RuntimeError, TimeoutError):  # the main client is gone

@@ -35,7 +35,7 @@ Os passos da release estão na tarefa 18.
 | 9 | Table e Dialog | RF-011 | 1, 2, 3 | Concluída |
 | 10 | Canvas: aparência e navegação | RF-004, §7.2 | 1, 8 | Concluída |
 | 11 | Preview | RF-010 | 7, 8 | Concluída |
-| 12 | Eventos e métodos em sincronia | RF-013, RF-014, §10.1 | 4 | Pendente |
+| 12 | Eventos e métodos em sincronia | RF-013, RF-014, §10.1 | 4 | Concluída |
 | 13 | Renomear formulários | §7.5 | — | Pendente |
 | 14 | Abrir projetos e modo de confiança | RF-001, RF-002, RF-003, §16.1 | — | Pendente |
 | 15 | Busca, abas e janelas | RF-015 | — | Pendente |
@@ -296,6 +296,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - O `on_close` pode impedir o fechamento da janela (por exemplo, "salvar antes de sair?")?
 
 **Pronto quando:** renomear um componente com evento mantém o app funcionando, e o `diff` do `.py` só mostra o nome trocado.
+
+**Resultado:** renomear um componente ou um método mostra as linhas do `.py` que mudam e, com confirmação, troca só os nomes, na aba aberta ou no disco; undo e redo fazem o mesmo no sentido inverso. A aba Events tem um menu para escolher um método, criar, renomear e desvincular, e avisa quando o método não existe. `on_close` mantém a janela aberta com `return False`, e os campos ganharam `on_focus` e `on_blur`. No Studio real, com um emoji na linha e CRLF no arquivo, só os nomes mudaram. Usos em outros arquivos ficaram como pendência.
 
 ## 13. Renomear formulários
 

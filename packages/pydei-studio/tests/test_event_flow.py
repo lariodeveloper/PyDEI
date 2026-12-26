@@ -8,10 +8,14 @@ import pytest
 from parso.utils import split_lines
 
 from pydei.designer import CodeEditError, create_project, ops
+from pydei.designer.code import NameEdit, apply_edits
+from pydei.studio import code_sync
+from pydei.studio.code_sync import CodeSync
 from pydei.studio.editor_area import EditorArea
 from pydei.studio.environment import find_runtime_dir
 from pydei.studio.event_flow import default_event, open_event_method
 from pydei.studio.state import StudioState
+from pydei.studio.strings import TEXT
 
 
 class FakeEditor:
@@ -241,3 +245,185 @@ def test_selects_the_body_after_a_form_feed(setup):
     _run(state, area, btn)
     [(_, line, column, length)] = area.editor.revealed
     assert _doc(area, py).split("\n")[line - 1][column - 1 :][:length] == "pass"
+
+
+# Names renamed in the form and in its code together (spec 2026-12-26-events-sync)
+
+CODE = """class MainWindow(MainWindowUI):
+    def on_button1_click(self, event):
+        print("😀"); self.button1.text = "x"  # button1
+
+    def other(self, event): ...
+"""
+RENAMED = CODE.replace("on_button1_click", "on_save_click").replace("self.button1", "self.save")
+
+
+class Editor(FakeEditor):
+    async def edit_text(self, uri, edits):
+        text = self.docs[uri]
+        lines = text.split("\n")
+        changes = []
+        for e in edits:
+            units = lines[e["line"] - 1].encode("utf-16-le")
+            at, end = (e["column"] - 1) * 2, (e["column"] - 1 + e["length"]) * 2
+            column = len(units[:at].decode("utf-16-le")) + 1
+            old = units[at:end].decode("utf-16-le")
+            changes.append(NameEdit(e["line"], column, old, e["text"]))
+        self.docs[uri] = apply_edits(text, changes)
+
+
+class Studio(SimpleNamespace):
+    def save(self):
+        self.state.save()
+
+
+@pytest.fixture
+def studio(setup, monkeypatch):
+    state, area, btn, py = setup
+    area.editor = Editor()
+    py.write_bytes(CODE.replace("\n", "\r\n").encode())
+    state.apply(ops.set_event, btn.id, "on_click", "on_button1_click")
+    state.save()
+    studio = Studio(state=state, editor=area, designer_page=None, event_lock=asyncio.Lock())
+    studio.sync, studio.btn, studio.py = CodeSync(studio), btn, py
+    studio.asked, studio.answers, studio.errors, studio.messages = [], [], [], []
+
+    async def choose(page, title, message, options):
+        assert state.typing  # Ctrl+Z and Delete are not for the form behind the question
+        studio.asked.append((message, options))
+        answer = studio.answers.pop(0)
+        if callable(answer):
+            answer()
+            answer = TEXT["rename"]
+        return options.index(answer)
+
+    async def show_error(page, title, text):
+        studio.errors.append(text)
+
+    monkeypatch.setattr(code_sync, "choose", choose)
+    monkeypatch.setattr(code_sync, "show_error", show_error)
+    monkeypatch.setattr(code_sync, "show_message", lambda page, text: studio.messages.append(text))
+    return studio
+
+
+def node(studio):
+    return ops.find_node(studio.state.doc, studio.btn.id)
+
+
+def disk(studio):
+    return studio.py.read_bytes().decode().replace("\r\n", "\n")
+
+
+def rename(studio, *answers, name="save"):
+    studio.answers += answers
+    asyncio.run(studio.sync.rename_component(studio.btn.id, name))
+
+
+def test_rename_a_component_in_a_closed_file(studio):
+    rename(studio, TEXT["rename"])
+    assert disk(studio) == RENAMED and b"\r\n" in studio.py.read_bytes()
+    assert (node(studio).name, node(studio).events) == ("save", {"on_click": "on_save_click"})
+    assert not studio.state.dirty and not studio.state.typing
+    assert len(studio.asked[0][0].content.controls) == 4  # two lines, before and after
+
+
+def test_rename_in_an_open_tab_leaves_the_disk(studio):
+    asyncio.run(studio.editor.open(studio.py))
+    rename(studio, TEXT["rename"])
+    assert studio.editor.editor.docs[studio.py.as_uri()] == RENAMED
+    assert studio.editor.tabs.find(studio.py).dirty and disk(studio) == CODE
+
+
+def test_rename_only_in_the_form_keeps_the_event(studio):
+    rename(studio, TEXT["only_form"])
+    assert disk(studio) == CODE
+    assert (node(studio).name, node(studio).events) == ("save", {"on_click": "on_button1_click"})
+
+
+def test_cancel_changes_nothing(studio):
+    rename(studio, TEXT["cancel"])
+    assert disk(studio) == CODE and node(studio).name == "button1"
+
+
+def test_no_question_when_the_code_does_not_use_the_name(studio):
+    studio.py.write_text("class MainWindow(MainWindowUI): ...\n")
+    rename(studio)
+    assert studio.asked == [] and node(studio).name == "save"
+    studio.py.unlink()
+    rename(studio, name="again")
+    assert studio.errors == [] and node(studio).name == "again"
+
+
+def test_a_name_the_code_uses_for_something_else(studio):
+    rename(studio, TEXT["only_form"], name="other")
+    assert TEXT["rename"] not in studio.asked[0][1]
+    assert disk(studio) == CODE and node(studio).name == "other"
+
+
+def test_code_changed_during_the_question(studio):
+    changed = CODE + "# more\n"
+    rename(studio, lambda: studio.py.write_text(changed, encoding="utf-8"))
+    assert disk(studio) == changed and node(studio).name == "button1"
+    assert studio.errors == [TEXT["changed_meanwhile"]]
+
+
+def test_another_form_opened_during_the_question(studio):
+    rename(studio, lambda: studio.state.open_form(studio.state.form_path))
+    assert disk(studio) == CODE and node(studio).name == "button1"
+    assert studio.errors == [TEXT["changed_meanwhile"]]
+
+
+def test_undo_and_redo_take_the_code_along(studio):
+    rename(studio, *[TEXT["rename"]] * 3)
+    asyncio.run(studio.sync.undo())
+    assert disk(studio) == CODE and node(studio).name == "button1"
+    assert node(studio).events == {"on_click": "on_button1_click"} and studio.messages == []
+    asyncio.run(studio.sync.redo())
+    assert disk(studio) == RENAMED and node(studio).name == "save"
+    studio.answers.append(TEXT["cancel"])
+    asyncio.run(studio.sync.undo())
+    assert disk(studio) == RENAMED and node(studio).name == "save"
+
+
+def test_undo_of_a_choice_of_method_is_not_a_rename(studio):
+    studio.state.bind_event(studio.btn.id, "on_click", "other")
+    asyncio.run(studio.sync.undo())
+    assert node(studio).events == {"on_click": "on_button1_click"}
+    assert studio.asked == [] and disk(studio) == CODE
+
+
+def rename_method(studio, monkeypatch, new, *answers):
+    async def ask_text(*args):
+        return new
+
+    monkeypatch.setattr(code_sync, "ask_text", ask_text)
+    studio.answers += answers
+    asyncio.run(studio.sync.rename_method("on_button1_click"))
+
+
+def test_rename_a_method(studio, monkeypatch):
+    rename_method(studio, monkeypatch, "go", TEXT["rename"])
+    assert disk(studio) == CODE.replace("on_button1_click", "go")
+    assert node(studio).events == {"on_click": "go"}
+    assert studio.asked[0][1] == [TEXT["rename"], TEXT["cancel"]]
+
+
+@pytest.mark.parametrize(("new", "errors"), [(None, 0), ("not valid", 1), ("other", 1)])
+def test_a_method_that_cannot_be_renamed(studio, monkeypatch, new, errors):
+    rename_method(studio, monkeypatch, new)
+    assert disk(studio) == CODE and len(studio.errors) == errors
+    assert node(studio).events == {"on_click": "on_button1_click"}
+
+
+def test_unbind_says_the_method_stays(studio):
+    asyncio.run(studio.sync.refresh())
+    assert studio.sync.methods.handlers == ["on_button1_click", "other"]
+    studio.sync.unbind(studio.btn.id, "on_click")
+    assert node(studio).events == {} and not studio.state.dirty
+    assert "on_button1_click" in studio.messages[0]
+
+
+def test_methods_are_unknown_when_the_code_cannot_be_read(studio):
+    studio.py.write_bytes(b"\xff")
+    asyncio.run(studio.sync.refresh())
+    assert studio.sync.methods is None

@@ -399,6 +399,14 @@ require(['vs/editor/editor.main'], function () {
       model.pushEditOperations([], [{ range: monaco.Range.fromPositions(pos), text: m.text }], () => null);
       model.pushStackElement();
     }
+    else if (m.type === 'edits') {  // names replaced by the designer, in one undo step
+      const model = docs[m.uri].model;
+      model.pushStackElement();
+      model.pushEditOperations([], m.edits.map(e => ({
+        range: new monaco.Range(e.line, e.column, e.line, e.column + e.length), text: e.text,
+      })), () => null);
+      model.pushStackElement();
+    }
     else if (m.type === 'reveal') {  // select a range; positions past the end are clamped
       if (current !== m.uri) show(m.uri);
       const model = docs[m.uri].model;

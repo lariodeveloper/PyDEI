@@ -7,10 +7,11 @@ import flet as ft
 import pytest
 
 from pydei.core import get_spec
-from pydei.designer import create_project, ops
+from pydei.designer import FormMethods, create_project, ops
 from pydei.studio.environment import find_runtime_dir
 from pydei.studio.inspector import Inspector
 from pydei.studio.state import StudioState
+from pydei.studio.strings import TEXT
 
 
 @pytest.fixture
@@ -500,3 +501,36 @@ def test_columns_of_a_table(state, inspector, monkeypatch):
     assert button.content == "0 columns"
     press(button)
     assert table.props["columns"] == [{"title": "Name"}] and button.content == "1 columns"
+
+
+def test_event_menu(state, inspector):
+    button = add(state, "Button")
+    calls = []
+    inspector.on_rename_method = calls.append
+    inspector.on_unbind = lambda *args: calls.append(args)
+    inspector.methods = FormMethods({"go", "helper"}, ["go"], True)
+    inspector.refresh()
+
+    def items():
+        found = inspector.event_menus["on_click"].items
+        return {i.content: i for i in found if i.content}
+
+    assert list(items()) == ["go", TEXT["new_method"], TEXT["rename_method"], TEXT["unbind"]]
+    assert items()[TEXT["unbind"]].disabled and items()[TEXT["rename_method"]].disabled
+    items()["go"].on_click(None)
+    assert button.events == {"on_click": "go"} and items()["go"].icon
+    items()[TEXT["rename_method"]].on_click(None)
+    items()[TEXT["unbind"]].on_click(None)
+    assert calls == ["go", (button.id, "on_click")]
+
+
+@pytest.mark.parametrize(("complete", "label"), [(True, "create"), (False, "open")])
+def test_event_with_a_missing_method(state, inspector, complete, label):
+    button = add(state, "Button")
+    state.apply(ops.set_event, button.id, "on_click", "gone")
+    assert inspector.event_buttons["on_click"].content == TEXT["open"]  # not known yet
+    inspector.methods = FormMethods(set(), [], complete)
+    inspector.refresh()
+    assert inspector.event_buttons["on_click"].content == TEXT[label]
+    missing = inspector.event_menus["on_click"].tooltip == TEXT["method_missing"]
+    assert missing is complete

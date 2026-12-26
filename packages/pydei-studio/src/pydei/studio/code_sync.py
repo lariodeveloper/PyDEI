@@ -1,0 +1,229 @@
+"""Names changed in the form and in its .py together (spec 2026-12-26-events-sync).
+
+The code changes first, and only after the user has seen the lines: a failed or refused edit
+leaves the form as it was. An open tab wins over the file on disk, as in `event_flow`.
+"""
+
+from collections.abc import Callable, Coroutine
+from pathlib import Path
+
+import flet as ft
+
+from pydei.core import is_valid_method_name
+from pydei.designer import (
+    CodeEditError,
+    FormMethods,
+    NameEdit,
+    OperationError,
+    default_handler_name,
+    form_methods,
+    ops,
+    plan_rename,
+    read_code,
+    rename_in_file,
+    user_class_name,
+    user_path,
+)
+
+from .dialogs import ask_text, choose, show_error, show_message
+from .strings import TEXT
+from .theme import CODE_FONT
+
+
+def _utf16(text: str) -> int:
+    return len(text.encode("utf-16-le")) // 2
+
+
+def _lines(text: str, edits: list[NameEdit]) -> ft.Control:
+    """Each line that changes, before and after."""
+    lines = text.split("\n")
+    rows = []
+    for number in dict.fromkeys(e.line for e in edits):
+        old = new = lines[number - 1]
+        for e in reversed([e for e in edits if e.line == number]):
+            new = new[: e.column - 1] + e.new + new[e.column - 1 + len(e.old) :]
+        for sign, line in (("-", old), ("+", new)):
+            muted = ft.Colors.ON_SURFACE_VARIANT if sign == "-" else None
+            shown = f"{number:>4} {sign} {line.strip()}"
+            rows.append(ft.Text(shown, size=12, font_family=CODE_FONT, color=muted))
+    return ft.Container(
+        ft.Column(rows, spacing=2, tight=True, scroll=ft.ScrollMode.AUTO),
+        width=640,
+        height=min(len(rows) * 20, 360),
+    )
+
+
+class CodeSync:
+    """`studio` gives the state, the editor, the designer's page and the lock of the events."""
+
+    def __init__(self, studio) -> None:
+        self.studio = studio
+        self.methods: FormMethods | None = None  # of the open form; None: not known
+        self.on_methods: Callable[[], None] = lambda: None
+
+    @property
+    def state(self):
+        return self.studio.state
+
+    async def _code(self) -> tuple[Path, str]:
+        """The form's .py and its text ("" when there is no file)."""
+        path = user_path(self.state.form_path)
+        editor = self.studio.editor
+        text = await editor.text_of(path) if editor is not None else None
+        if text is None:
+            text = read_code(path) if path.exists() else ""
+        return path, text
+
+    def _class_name(self) -> str:
+        return user_class_name(self.state.form_path.stem)
+
+    async def refresh(self) -> None:
+        """Read which methods the code has."""
+        methods = None
+        if self.state.form_path is not None:
+            class_name = self._class_name()
+            try:
+                methods = form_methods((await self._code())[1], class_name)
+            except (CodeEditError, OSError):  # shown when the user does something with the code
+                pass
+        if methods != self.methods:  # else a click on its way would lose its button
+            self.methods = methods
+            self.on_methods()
+
+    async def _run(self, action: Coroutine) -> None:
+        async with self.studio.event_lock:
+            try:
+                await action
+            except (CodeEditError, OperationError, OSError) as exc:
+                await show_error(self.studio.designer_page, TEXT["error"], str(exc))
+            finally:
+                self.state.typing = False
+        await self.refresh()
+
+    async def rename_component(self, node_id: str, new: str) -> None:
+        await self._run(self._rename_component(node_id, new))
+
+    async def rename_method(self, old: str) -> None:
+        await self._run(self._rename_method(old))
+
+    async def undo(self) -> None:
+        await self._run(self._step(back=True))
+
+    async def redo(self) -> None:
+        await self._run(self._step(back=False))
+
+    def unbind(self, node_id: str, event: str) -> None:
+        method = ops.find_node(self.state.doc, node_id).events[event]
+        self.state.bind_event(node_id, event, "")
+        written = self.methods is not None and method in self.methods.names
+        if written and method not in self.state.methods():
+            self.show_left([method])
+
+    def show_left(self, methods: list[str]) -> None:
+        """Methods that no event uses any more: they are the user's, so they stay."""
+        file = user_path(self.state.form_path).name
+        text = TEXT["methods_stay"].format(file=file, methods=", ".join(methods))
+        show_message(self.studio.designer_page, text)
+
+    async def _rename_component(self, node_id: str, new: str) -> None:
+        doc = self.state.doc
+        node = ops.find_node(doc, node_id) if doc else None
+        if node is None:
+            return
+        ops.check_component_name(doc, node_id, new)  # before the code changes
+        written = form_methods((await self._code())[1], self._class_name())
+        methods = {
+            method: default_handler_name(new, event)
+            for event, method in node.events.items()
+            if method == default_handler_name(node.name, event)
+            and written is not None
+            and method in written.names
+        }
+        names = {node.name: new}
+        renamed = await self._rename_code(names | methods)
+        if renamed is None:
+            return
+        if renamed:
+            names |= methods
+        self.state.apply(ops.rename_component, node_id, new, methods if renamed else {})
+        self.state.note_rename(names)
+        if renamed:
+            self.studio.save()
+
+    async def _rename_method(self, old: str) -> None:
+        self.state.typing = True
+        page, title = self.studio.designer_page, TEXT["rename_method_title"]
+        new = await ask_text(page, title, TEXT["method_name"], old, TEXT["rename"])
+        if not new or new == old:
+            return
+        if not is_valid_method_name(new):
+            raise CodeEditError(TEXT["invalid_method"].format(name=new))
+        if await self._rename_code({old: new}, form_only=False) is None:
+            return
+        self.state.apply(ops.rename_method, old, new)
+        self.state.note_rename({old: new})
+        self.studio.save()
+
+    async def _step(self, back: bool) -> None:
+        state = self.state
+        names = state.undo_names if back else state.redo_names
+        step, opposite = (state.undo, state.redo) if back else (state.redo, state.undo)
+        left = [m for m in step() or [] if m not in names]
+        if left:
+            self.show_left(left)
+        if names:
+            renamed = await self._rename_code(names)
+            if renamed is None:
+                opposite()
+            elif renamed:
+                self.studio.save()
+
+    async def _rename_code(self, names: dict[str, str], form_only: bool = True) -> bool | None:
+        """Show what changes in the code and change it. False: only the form changes, by choice
+        or because the code doesn't use the names. None: cancelled."""
+        page, doc = self.studio.designer_page, self.state.doc
+        if self.studio.editor is not None:
+            await self.studio.editor.check_disk()  # settle a change on disk before editing
+        path, text = await self._code()
+        title = TEXT["rename_in"].format(file=path.name)
+        options = [TEXT["rename"], TEXT["only_form"], TEXT["cancel"]]
+        try:
+            edits = plan_rename(text, self._class_name(), names)
+        except CodeEditError as exc:
+            if not form_only:
+                raise
+            edits, options = [], options[1:]
+            message = TEXT["code_stays"].format(reason=exc)
+        else:
+            if not edits:
+                return False
+            message = _lines(text, edits)
+            if not form_only:
+                options.remove(TEXT["only_form"])
+        self.state.typing = True  # the keys are not for the form
+        choice = await choose(page, title, message, options)
+        answer = options[choice] if choice is not None else TEXT["cancel"]
+        if self.state.doc is not doc:  # another form was opened from the main window
+            raise CodeEditError(TEXT["changed_meanwhile"])
+        if answer != TEXT["rename"]:
+            return None if answer == TEXT["cancel"] else False
+        if (await self._code())[1] != text:
+            raise CodeEditError(TEXT["changed_meanwhile"])
+        editor = self.studio.editor
+        if editor is not None and editor.tabs.find(path) is not None:
+            lines = text.split("\n")
+            await editor.edit(
+                path,
+                [
+                    {  # Monaco counts in UTF-16
+                        "line": e.line,
+                        "column": _utf16(lines[e.line - 1][: e.column - 1]) + 1,
+                        "length": _utf16(e.old),
+                        "text": e.new,
+                    }
+                    for e in edits
+                ],
+            )
+        else:
+            rename_in_file(path, edits)
+        return True

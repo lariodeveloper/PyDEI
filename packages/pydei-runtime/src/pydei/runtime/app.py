@@ -3,13 +3,14 @@
 import asyncio
 import os
 import sys
+from collections.abc import Callable
 
 import flet as ft
 
 from pydei.core import get_spec
 
 from .dialog import Dialog, on_key, set_page
-from .events import dispatch, report_error
+from .events import Event, dispatch, invoke, report_error
 from .form import Form
 from .renderer import flet_color
 from .updates import set_loop
@@ -47,6 +48,33 @@ def set_up_window(page: ft.Page, props: dict[str, object]) -> None:
         page.window.maximized = True
 
 
+def ask_before_closing(page: ft.Page, method: Callable) -> None:
+    """The window closes unless `method` returns False. After an error it stays open once, so
+    that nothing is lost; if closing fails again it closes, so that nobody is stuck."""
+    asking = failed = False
+
+    async def on_event(e: ft.WindowEvent) -> None:
+        nonlocal asking, failed
+        if e.type != ft.WindowEventType.CLOSE or asking:
+            return
+        asking = True
+        try:
+            if await invoke(method, Event("on_close", None, None)) is False:
+                failed = False
+                return
+        except Exception as exc:
+            report_error(page)(method.__name__, exc)
+            if not failed:
+                failed = True
+                return
+        finally:
+            asking = False
+        await page.window.destroy()
+
+    page.window.prevent_close = True
+    page.window.on_event = on_event
+
+
 def run(form_class: type[Form]) -> None:
     if issubclass(form_class, Dialog):
         name = form_class.__name__
@@ -65,6 +93,10 @@ def run(form_class: type[Form]) -> None:
             await on_key(e, form)
 
         page.on_keyboard_event = on_keyboard
+        closing = root.events.get("on_close")
+        on_close = form.handler(closing) if closing else None
+        if on_close is not None:
+            ask_before_closing(page, on_close)
         page.add(*form.controls)
         await bring_to_front(page)
         event = form.load_event()

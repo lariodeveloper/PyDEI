@@ -13,6 +13,7 @@ from pydei.designer.ops import (
     prop_text,
     remove_components,
     rename_component,
+    resize,
     set_event,
     set_prop,
     set_props,
@@ -638,3 +639,12 @@ def test_names_reserved_in_a_dialog(make_doc):
         rename_component(doc, button.id, "show")
     [pasted] = paste_components(doc, [copied], doc.form.children[0].id, 1, True)
     assert pasted.name == "close1"
+
+
+def test_resize_sets_both_sizes(make_doc):
+    doc = make_doc("a")
+    button = add_component(doc, "Button", doc.form.id, 0)
+    resize(doc, button.id, {"width": 120, "height": 40})
+    assert (button.props["width"], button.props["height"]) == (120, 40)
+    resize(doc, button.id, {"width": 90})
+    assert (button.props["width"], button.props["height"]) == (90, 40)

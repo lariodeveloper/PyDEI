@@ -33,7 +33,7 @@ Os passos da release estão na tarefa 18.
 | 7 | Componentes simples | RF-011 | 2, 3 | Concluída |
 | 8 | Componentes de layout | RF-011, §9 | 1, 2, 3 | Concluída |
 | 9 | Table e Dialog | RF-011 | 1, 2, 3 | Concluída |
-| 10 | Canvas: aparência e navegação | RF-004, §7.2 | 1, 8 | Pendente |
+| 10 | Canvas: aparência e navegação | RF-004, §7.2 | 1, 8 | Concluída |
 | 11 | Preview | RF-010 | 7, 8 | Pendente |
 | 12 | Eventos e métodos em sincronia | RF-013, RF-014, §10.1 | 4 | Pendente |
 | 13 | Renomear formulários | §7.5 | — | Pendente |
@@ -257,6 +257,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - Fazer mockups antes, a partir da proposta?
 
 **Pronto quando:** num formulário com containers aninhados, dá para ver onde cada componente começa e termina, e o arrasto continua certo em qualquer zoom.
+
+**Resultado:** o formulário aparece numa janela desenhada, no tamanho dele, sobre um fundo pontilhado, com zoom de 25% a 400% e pan. O componente selecionado mostra o nome e até três alças, só nos eixos que o layout obedece; soltar uma alça é um passo de undo. O tema do canvas é só uma visualização, e não houve mockups. No Studio real, mover, soltar da paleta e redimensionar deram a posição certa (diferença de até 1 px) de 50% a 200%, e as alças também a 400%. O conteúdo de seis layouts foi comparado com o do app: só a seta do Select difere. Detalhes em `docs/desenvolvimento/specs/2026-12-26-canvas-look-design.md`.
 
 ## 11. Preview
 

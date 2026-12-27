@@ -11,6 +11,7 @@ from pydei.designer.project import (
     create_form,
     create_project,
     list_forms,
+    list_screens,
     load_project,
 )
 
@@ -174,3 +175,11 @@ def test_a_new_dialog_has_ok_and_cancel(tmp_path):
         "cancel_button": {"text": "Cancel", "cancel": True},
     }
     assert "(Dialog)" in (tmp_path / "edit_customer_ui.py").read_text(encoding="utf-8")
+
+
+def test_the_forms_a_view_can_show(tmp_path):
+    for name in ("main", "people", "bills"):
+        create_form(tmp_path, name)
+    create_form(tmp_path, "ask", "Dialog")
+    (tmp_path / "broken.pydeiform").write_text("{", encoding="utf-8")
+    assert list_screens(tmp_path / "main.pydeiform") == ["bills", "people"]

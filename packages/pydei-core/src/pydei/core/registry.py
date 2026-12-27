@@ -72,6 +72,10 @@ class Number:
     decimal.Decimal."""
 
 
+class FormName:
+    """Property type: the name of a form in the same folder, without .pydeiform, or ""."""
+
+
 class Options:
     """Property type: a list of different texts, one line each."""
 
@@ -173,7 +177,7 @@ _SPECS = (
             PropSpec("resizable", bool, True, category="Behavior"),
             PropSpec("maximized", bool, False, category="Behavior"),
         ),
-        ("on_load", "on_close"),
+        ("on_load", "on_show", "on_close"),
     ),
     ComponentSpec(
         "Dialog",
@@ -245,6 +249,13 @@ _SPECS = (
         ),
         (),
         tuple(PropSpec(side, int, None, category="Layout", minimum=0) for side in SIDES),
+    ),
+    ComponentSpec(
+        "FormView",
+        "Layouts",
+        False,
+        (PropSpec("form", FormName, ""), _TOOLTIP, *_box(0), _DISABLED),
+        (),
     ),
     ComponentSpec(
         "TabView",

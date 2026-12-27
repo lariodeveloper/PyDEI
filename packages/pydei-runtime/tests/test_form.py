@@ -47,10 +47,6 @@ def test_missing_handler_warns():
         NoHandler()
 
 
-def test_no_load_event():
-    assert MainWindow().load_event() is None
-
-
 def test_class_without_pydeiform_fails():
     from pydei.runtime import Form
 

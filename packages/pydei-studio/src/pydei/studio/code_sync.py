@@ -266,8 +266,14 @@ class CodeSync:
             written.add(state.project.root / "pyproject.toml")
         tabs = [tab for tab in editor.tabs.dirty_tabs() if tab.path in written]
         saved = [tab.path.name for tab in tabs]
-        if state.form_path == form_path and state.dirty:
-            saved.append(form_path.name)
+        views = {*plan.views}
+        if state.form_path is not None and state.form_path.parent == form_path.parent:
+            nodes = state.doc.iter_nodes()  # it can have what is not in its file yet
+            if any(n.type == "FormView" and n.props.get("form") == plan.old.stem for n in nodes):
+                views.add(state.form_path)
+        shows_it = state.form_path in views
+        if (state.form_path == form_path or shows_it) and state.dirty:
+            saved.append(state.form_path.name)
 
         rows = []
         for file in plan.files:
@@ -277,13 +283,14 @@ class CodeSync:
         notes = [TEXT["config_changes"]] if plan.config else []
         if saved:
             notes.append(TEXT["saved_first"].format(names=", ".join(saved)))
+        notes += [TEXT["form_view_changes"].format(name=path.stem) for path in sorted(views)]
         rows += [ft.Text(note, size=13) for note in notes]
         state.typing = True
         title = TEXT["rename_form"].format(old=plan.old.stem, new=new)
         if await choose(page, title, _box(rows), [TEXT["rename"], TEXT["cancel"]]) != 0:
             return
 
-        if state.form_path == form_path and state.dirty:
+        if (state.form_path == form_path or shows_it) and state.dirty:
             state.save()
         for tab in tabs:
             if not await editor.save(tab):
@@ -297,4 +304,6 @@ class CodeSync:
         await editor.check_disk()  # the tabs show the new names
         if state.form_path == form_path:
             state.form_moved(plan.new)
+        elif shows_it:
+            state.open_form(state.form_path)
         self.studio.form_renamed(plan.old, plan.new)

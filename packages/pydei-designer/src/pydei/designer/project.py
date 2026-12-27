@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from pydei.core import SCHEMA_VERSION, FormDocument, Node, save_form
+from pydei.core import SCHEMA_VERSION, FormDocument, FormError, Node, load_form, save_form
 
 from .codegen import ui_path, user_path, write_ui_module
 from .libraries import project_files
@@ -183,6 +183,18 @@ def create_project(
         set_texts(root, {("tool.flet", "product"): app_name})
     create_form(root / "src" / "forms", "main_window", title=app_name or name)
     return Project(root, name, root / _DEFAULT_MAIN_FORM)
+
+
+def list_screens(form_path: Path) -> list[str]:
+    """The names of the forms that a FormView of this one can show."""
+    found = []
+    for path in sorted(form_path.parent.glob("*.pydeiform")):
+        try:
+            if path != form_path and load_form(path)[0].form.type == "Form":
+                found.append(path.stem)
+        except (FormError, OSError):
+            pass  # it says why when it is opened
+    return found
 
 
 def list_forms(project: Project) -> list[Path]:

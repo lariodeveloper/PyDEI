@@ -12,6 +12,7 @@ from pydei.core import (
     Color,
     Columns,
     Date,
+    FormName,
     Mask,
     Node,
     Options,
@@ -21,7 +22,7 @@ from pydei.core import (
     node_props,
     spacing_sides,
 )
-from pydei.designer import FormMethods, OperationError, default_handler_name, ops
+from pydei.designer import FormMethods, OperationError, default_handler_name, list_screens, ops
 
 from .palette import SearchBox, component_icon, section_header
 from .pickers import (
@@ -37,6 +38,7 @@ from .pickers import (
 from .state import StudioState
 from .strings import TEXT
 
+_NO_FORM = "."  # no form has this name, and a key of the list cannot be empty
 _MIXED = object()  # the value of a property that is not the same in every selected component
 
 
@@ -421,7 +423,8 @@ class Inspector:
             return ft.Column([head, _labelled(prop.name, editor)], spacing=0)
         nodes = self._nodes(node_ids)
         one_select = prop.name == "value" and [n.type for n in nodes] == ["Select"]
-        if prop.choices or one_select:
+        screens = ["", *list_screens(self.state.form_path)] if prop.type is FormName else []
+        if prop.choices or one_select or screens:
             editor = line = ft.Dropdown(
                 dense=True,
                 height=36,
@@ -429,16 +432,25 @@ class Inspector:
                 selected_trailing_icon=ft.Icon(ft.Icons.EXPAND_LESS, size=12),
                 text_size=13,
                 content_padding=ft.Padding.symmetric(horizontal=8, vertical=10),
-                on_select=lambda e: apply(editor.value),
+                on_select=lambda e: apply(editor.value if editor.value != _NO_FORM else ""),
                 expand=True,
             )
 
             def sync_choice() -> None:
                 value = current()
                 node = self._nodes(node_ids)[0]
-                choices = list(node.props.get("options", ()) if one_select else prop.choices)
+                choices = list(node.props.get("options", ()) if one_select else prop.choices or ())
+                if screens:
+                    gone = [value] if value is not _MIXED and value not in screens else []
+                    choices = [name or _NO_FORM for name in (*screens, *gone)]
+                    value = value or _NO_FORM
                 if choices != [option.key for option in editor.options]:
-                    editor.options = [ft.DropdownOption(key=c, text=c) for c in choices]
+                    editor.options = [
+                        ft.DropdownOption(
+                            key=c, text=TEXT["form_from_code"] if c == _NO_FORM else c
+                        )
+                        for c in choices
+                    ]
                 editor.value = None if value is _MIXED else value
                 editor.hint_text = TEXT["mixed"] if value is _MIXED else None
 

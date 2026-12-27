@@ -71,6 +71,7 @@ TEXT: dict[str, str] = {
     "rename_form_title": "Rename the form",
     "rename_form": "Rename {old} to {new}?",
     "config_changes": "pyproject.toml changes too.",
+    "form_view_changes": "The form {name} shows this one, and will show it with the new name.",
     "saved_first": "Saved first: {names}",
     "only_form": "Only in the form",
     "code_stays": "{reason}. The code stays as it is.",
@@ -224,6 +225,9 @@ TEXT: dict[str, str] = {
     "form_warnings": "Opened with warnings: {warnings}",
     "drop_here": "drop here",
     "add_tab": "Add tab",
+    "form_from_code": "(from the code)",
+    "form_view": "{name}: the form comes from the code",
+    "form_view_chosen": "{name}: {form}",
     "table_needs_columns": "{name}: add its columns in the Inspector",
     "needs_width": "{name}: set its width, or turn on expand",
     "preparing_env": "Preparing Python environment…",
@@ -409,6 +413,7 @@ WHATS_NEW = [
         "TextArea, CheckBox, Select, DatePicker, NumberField, Image, Table, Grid, Stack, TabView "
         "and dialogs.",
     ),
+    ("Screens in the same window", "A FormView shows other forms of your app inside a window."),
     (
         "Numbers, dates and masks",
         "Fields that check what the user types, such as an amount or a phone number.",

@@ -11,11 +11,12 @@ import flet as ft
 
 from pydei.core import get_spec
 
+from . import screens
 from .dialog import Dialog, on_key, set_page
-from .events import Event, dispatch, invoke, report_error
+from .events import Event, invoke, report_error
 from .form import Form
 from .renderer import flet_color
-from .updates import set_loop
+from .updates import request_update, set_loop
 
 
 async def bring_to_front(page: ft.Page) -> None:
@@ -54,9 +55,12 @@ def set_up_window(page: ft.Page, props: dict[str, object]) -> None:
         page.window.icon = str(icon)
 
 
-def ask_before_closing(page: ft.Page, method: Callable) -> Callable[[], Awaitable[None]]:
-    """The window closes unless `method` returns False. After an error it stays open once, so
-    that nothing is lost; if closing fails again it closes, so that nobody is stuck.
+def ask_before_closing(
+    page: ft.Page, asked: Callable[[], list[tuple[Form, Callable]]]
+) -> Callable[[], Awaitable[None]]:
+    """The window closes unless one of the methods returns False: its form comes into sight.
+    After an error it stays open once, so that nothing is lost; if closing fails again it closes,
+    so that nobody is stuck.
     Returns what does the same for the code: Flet's own close() does not ask."""
     asking = failed = False
 
@@ -66,14 +70,16 @@ def ask_before_closing(page: ft.Page, method: Callable) -> Callable[[], Awaitabl
             return
         asking = True
         try:
-            if await invoke(method, Event("on_close", None, None)) is False:
-                failed = False
-                return
-        except Exception as exc:
-            report_error(page)(method.__name__, exc)
-            if not failed:
-                failed = True
-                return
+            for form, method in asked():
+                try:
+                    stays = await invoke(method, Event("on_close", None, None)) is False
+                    failed = failed and not stays
+                except Exception as exc:
+                    report_error(page)(method.__name__, exc)
+                    stays, failed = not failed, True
+                if stays:
+                    screens.bring(form)
+                    return
         finally:
             asking = False
         with contextlib.suppress(RuntimeError):  # the window is gone before it can answer
@@ -100,8 +106,7 @@ def run(form_class: type[Form]) -> None:
         set_loop(asyncio.get_running_loop())
         set_page(page)
         form = form_class()
-        root = form._doc.form
-        set_up_window(page, root.props)
+        set_up_window(page, form._doc.form.props)
         form.page = page
         report_display_errors(page)
 
@@ -109,15 +114,18 @@ def run(form_class: type[Form]) -> None:
             await on_key(e, form)
 
         page.on_keyboard_event = on_keyboard
-        closing = root.events.get("on_close")
-        on_close = form.handler(closing) if closing else None
-        if on_close is not None:
-            form._close_window = ask_before_closing(page, on_close)
+
+        def ask() -> None:
+            """Only when a form needs it: a window that asks does not close if the code hangs."""
+            if form._close_window is None and screens.closing(form):
+                form._close_window = ask_before_closing(page, lambda: screens.closing(form))
+                request_update(page)
+
+        screens.start(ask)
+        ask()
+        screens.fill(form)
         page.add(*form.controls)
         await bring_to_front(page)
-        event = form.load_event()
-        method = form.handler(root.events["on_load"]) if event else None
-        if method is not None:
-            await dispatch(method, event, report_error(page))
+        await screens.open_root(form)
 
     ft.run(main)

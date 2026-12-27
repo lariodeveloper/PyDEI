@@ -3,19 +3,24 @@
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
 
 import flet as ft
 
 from pydei.core import Color, Node, PropSpec, check_props, check_value, node_props
 
+from . import screens
+from .events import report_error
 from .mask_edit import MaskEdit
 from .numbers import rounded
 from .renderer import apply_prop, flet_color
 from .select_field import SearchField, SelectField, has_option
 from .table import TableView
 from .typed_field import TypedField
-from .updates import is_enabled, reach, request_update, run_on_page
+from .updates import call_on_loop, is_enabled, reach, request_update, run_on_page
+
+if TYPE_CHECKING:
+    from .form import Form
 
 _OWN = frozenset({"name", "type"})
 # Properties the user changes on screen: read back from the Flet control.
@@ -117,6 +122,8 @@ class Component:
         request_update(apply_prop(self._control, self._box, self.type, name, self._values))
         if self.type == "Tab" and name == "label":
             request_update(self._box.data)  # the header is not in the box
+        if name in ("visible", "selected_index"):
+            call_on_loop(screens.sight_changed)
 
 
 class _Visual(Component):
@@ -207,6 +214,67 @@ class Tab(Component):
     bgcolor: str | None
     disabled: bool
     scroll: bool
+
+
+class FormView(_Visual):
+    """The place of another form of the app: self.screen.form = Customers()"""
+
+    _control: ft.Container
+    _owner: "Form"
+    _form: "Form | None" = None
+    _made = False  # the form chosen in the designer is made once, when it comes into sight
+    disabled: bool
+
+    @property
+    def form(self) -> "Form | None":
+        """The form it shows. One that your code keeps comes back as the user left it."""
+        return self._form
+
+    @form.setter
+    def form(self, value: "Form | None") -> None:
+        self._place(value)
+        call_on_loop(screens.sight_changed)
+
+    def _place(self, value: "Form | None") -> None:
+        from .dialog import Dialog  # they need this module
+        from .form import Form
+
+        where = f"{self.name}.form"
+        if isinstance(value, Dialog):
+            raise TypeError(f"{where}: {type(value).__name__} is a Dialog: open it with show()")
+        if value is not None and not isinstance(value, Form):
+            shown = f"the class: use {value.__name__}()" if isinstance(value, type) else repr(value)
+            raise TypeError(f"{where}: expected a form, got {shown}")
+        around = self._owner
+        while around is not None:
+            if around is value:
+                raise ValueError(f"{where}: {type(value).__name__} would be inside itself")
+            around = around.parent_form
+        object.__setattr__(self, "_made", True)
+        if value is self._form:
+            return
+        if self._form is not None:
+            self._form._view = None
+        if value is not None:
+            if value._view is not None:
+                value._view._place(None)
+            value._view, value._page = self, self._owner._page
+            screens.place(value, self)
+        object.__setattr__(self, "_form", value)
+        root = value._doc.form if value is not None else None
+        self._control.content = value.controls[0] if value is not None else None
+        self._control.bgcolor = flet_color(root.props.get("bgcolor")) if root else None
+        request_update(self._control)
+
+    def _make(self) -> None:
+        name = self._values["form"]
+        if self._made or not name:
+            return
+        object.__setattr__(self, "_made", True)
+        try:
+            self._place(screens.form_class(self._owner, name)())
+        except Exception as exc:
+            report_error(self._owner._page)(f"{self.name}.form", exc)
 
 
 class Label(_WithText):
@@ -527,7 +595,7 @@ class Table(_Visual):
         run_on_page(self._control, self._control.show_selected)
 
 
-_LAYOUTS = (Column, Row, Grid, Stack, TabView, Tab)
+_LAYOUTS = (Column, Row, Grid, Stack, FormView, TabView, Tab)
 _CONTROLS = (Label, Button, TextField, TextArea, CheckBox, Select, DatePicker, NumberField)
 _CONTROLS += (Image, Table)
 COMPONENT_CLASSES: dict[str, type[Component]] = {c.__name__: c for c in _LAYOUTS + _CONTROLS}

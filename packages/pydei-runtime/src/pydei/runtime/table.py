@@ -351,6 +351,8 @@ class TableView(ft.Container):
 
     async def _on_size(self, e: ft.LayoutSizeChangeEvent) -> None:
         self.set_viewport(e.height)
+        offset, self._offset = self._offset, 0
+        await self._scroll_to(offset)  # one that comes back to the screen is at the start
         await self.show_selected()
 
     def _on_width(self, e: ft.LayoutSizeChangeEvent) -> None:

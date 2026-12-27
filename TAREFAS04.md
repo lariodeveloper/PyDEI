@@ -48,7 +48,7 @@ Os passos da release estão na tarefa 30.
 | 22 | Máscara no TextField | RF-011 | 21 | Concluída |
 | 23 | Select com valor e busca | RF-011 | 7 | Concluída |
 | 24 | Table: ordenar, formatar, colorir e selecionar várias | RF-011 | 9, 20, 21 | Concluída |
-| 25 | Telas na mesma janela | RF-011, §23.2 | 9 | Pendente |
+| 25 | Telas na mesma janela | RF-011, §23.2 | 9 | Concluída |
 | 26 | Menu, barra de ferramentas e atalhos | RF-011, §8.1 | 24, 25 | Pendente |
 | 27 | Escolher arquivos e pastas | RF-011 | — | Pendente |
 | 28 | Componentes de apoio | RF-011, §8.1 | 7 | Pendente |
@@ -514,13 +514,15 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Objetivo:** dividir o aplicativo em vários formulários que se alternam na janela principal, em vez de um só com tudo dentro.
 
-**Perguntas abertas:**
-- Um componente em que o código põe um formulário, ou o formulário inteiro é trocado?
-- A tela que saiu continua viva, com o que foi digitado, ou é refeita?
-- Como ficam `on_load`, `on_close`, o título e os botões padrão e de cancelar?
-- Como o designer mostra a área onde a tela aparece?
+**Escopo:**
+- Componente `FormView`, a área em que outro formulário aparece, posto pelo código ou escolhido no Inspector.
+- Evento `on_show`, a cada vez que a tela aparece.
+- Ao fechar a janela, as telas guardadas também podem impedir.
+- Uma tela em cada aba.
 
 **Pronto quando:** um aplicativo com três formulários passa de um para o outro sem abrir janelas, e cada um tem o próprio arquivo.
+
+**Resultado:** a tela é um Form comum. Se o código guarda o objeto, ela volta como a pessoa deixou; se cria outro, começa do zero. Renomear um formulário muda também as áreas que o mostram, e o Preview mostra a tela escolhida.
 
 ## 26. Menu, barra de ferramentas e atalhos
 

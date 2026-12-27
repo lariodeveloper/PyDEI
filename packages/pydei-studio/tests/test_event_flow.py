@@ -7,7 +7,7 @@ import flet as ft
 import pytest
 from parso.utils import split_lines
 
-from pydei.designer import CodeEditError, create_project, ops
+from pydei.designer import CodeEditError, create_form, create_project, ops
 from pydei.designer.code import NameEdit, apply_edits
 from pydei.studio import code_sync
 from pydei.studio.code_sync import CodeSync
@@ -484,3 +484,17 @@ def test_a_form_that_cannot_be_renamed(forms):
     rename_form(forms, lambda: main.write_text("\n" + main.read_text()))
     assert "already exists" in forms.errors[0] and forms.errors[1] == TEXT["changed_meanwhile"]
     assert forms.py.exists() and forms.moved == []
+
+
+def test_rename_a_form_that_the_open_one_shows(forms):
+    state = forms.state
+    people = create_form(state.form_path.parent, "people")
+    state.apply(ops.add_component, "FormView", state.doc.form.id, 0)
+    state.apply(ops.set_prop, state.doc.form.children[0].id, "form", "people")
+    forms.answers.append(TEXT["rename"])
+    asyncio.run(forms.sync.rename_form(None, people, "customers"))
+    assert forms.errors == []
+    assert state.doc.form.children[0].props["form"] == "customers" and not state.dirty
+    saved, change = [text.value for text in forms.asked[0][0].content.controls[-2:]]
+    assert saved == TEXT["saved_first"].format(names="main_window.pydeiform")
+    assert change == TEXT["form_view_changes"].format(name="main_window")

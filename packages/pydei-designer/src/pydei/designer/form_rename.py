@@ -32,6 +32,7 @@ class FormRename:
     methods: dict[str, str]  # event methods of the form itself
     files: list[FileEdits]
     config: bool  # pyproject.toml changes too
+    views: list[Path]  # the forms with a FormView that shows it
 
 
 def _python_files(entries: tuple[Entry, ...] | list[Entry]) -> Iterator[Path]:
@@ -219,7 +220,12 @@ def plan_form_rename(
         if edits:
             files.append(FileEdits(path, text, edits))
     runs = any(c.file == _key(project.root, user) for c in load_run_configs(project.root))
-    return FormRename(old, new, methods, files, runs or project.main_form == old)
+    views = [
+        path
+        for path in sorted(old.parent.glob("*.pydeiform"))
+        if path != old and ops.rename_shown_form(load_form(path)[0], old.stem, new_name)
+    ]
+    return FormRename(old, new, methods, files, runs or project.main_form == old, views)
 
 
 def rename_form(project: Project, plan: FormRename) -> Project:
@@ -227,7 +233,9 @@ def rename_form(project: Project, plan: FormRename) -> Project:
     root, old, new = project.root, plan.old, plan.new
     config = root / "pyproject.toml"
     trio = form_files(old)
-    before = {p: p.read_bytes() for p in {config, *trio, *(f.path for f in plan.files)}}
+    before = {
+        p: p.read_bytes() for p in {config, *trio, *plan.views, *(f.path for f in plan.files)}
+    }
     texts = {f.path: apply_edits(read_code(f.path), f.edits) for f in plan.files}
     moved = {user_path(old): user_path(new)}
     try:
@@ -243,6 +251,10 @@ def rename_form(project: Project, plan: FormRename) -> Project:
             ops.rename_method(doc, method, name)
         save_form(doc, new)
         write_ui_module(new, doc)
+        for path in plan.views:
+            doc, _ = load_form(path)
+            ops.rename_shown_form(doc, old.stem, new.stem)
+            save_form(doc, path)
         if project.main_form == old:
             set_main_form(root, _key(root, new))
             project = replace(project, main_form=new)

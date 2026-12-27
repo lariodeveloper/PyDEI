@@ -3,14 +3,14 @@ ones of a Table."""
 
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine, Mapping
+from functools import partial
 
 import flet as ft
 
 from pydei.core import Node
 
-from . import date_field, select_field, table, updates
+from . import date_field, screens, select_field, table, updates
 from .components import Button
-from .events import dispatch, report_error
 from .form import Form
 from .renderer import apply_prop, dialog_box, flet_color
 from .search_window import SearchWindow
@@ -108,19 +108,18 @@ class Dialog(Form):
         if self._modal is not None:
             raise RuntimeError(f"{type(self).__name__} is already open")
         self.page = _page
-        self._modal = modal = _Modal(self.controls[0], self._press)
+        self._modal = modal = _Modal(self.controls[0], partial(screens.press, self))
         try:
             if self._last is not None:  # the same controls cannot be in two boxes
                 await self._last.gone()
             self._set_first_focus()
-            root = self._doc.form
-            event = self.load_event()
-            method = self.handler(root.events["on_load"]) if event else None
-            if method is not None:  # kept, so that it is not thrown away while it runs
-                self._loading = asyncio.create_task(dispatch(method, event, report_error(_page)))
-            result = await modal.show(flet_color(root.props.get("bgcolor")))
+            screens.fill(self)
+            self._opening = asyncio.create_task(screens.open_root(self))  # kept while it runs
+            result = await modal.show(flet_color(self._doc.form.props.get("bgcolor")))
         finally:
             self._modal = None
+            if self in screens.roots:
+                screens.close_root(self)
         self._last = modal
         await modal.take_away()
         return result
@@ -246,7 +245,7 @@ async def on_key(e: ft.KeyboardEvent, form: Form) -> None:
     focused = table.focused
     if focused is not None and await focused.press(e.key):
         return
-    press = _open[-1].press if _open else form._press
+    press = _open[-1].press if _open else partial(screens.press, form)
     if e.key == "Escape" and select_field.open_menu is None and date_field.open_calendar is None:
         await press("cancel")
     elif e.key == "Enter" and focused is not None:  # a text field does it by itself

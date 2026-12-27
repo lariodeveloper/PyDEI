@@ -187,8 +187,8 @@ def test_every_property_assigned_reaches_the_screen(app, type_name):
     async def assign(app):
         component = app.form.it
         for name, prop in component._props.items():
-            if (type_name, name) == ("Select", "search"):
-                continue  # only the designer sets it
+            if (type_name, name) in (("Select", "search"), ("FormView", "form")):
+                continue  # only the designer sets it, or it is not a value
             choices = [c for c in prop.choices or () if c != prop.default]
             value = choices[0] if choices else not prop.default if prop.type is bool else None
             setattr(component, name, values[prop.type] if value is None else value)

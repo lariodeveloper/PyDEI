@@ -6,12 +6,12 @@ from types import SimpleNamespace
 
 import flet as ft
 
-from pydei.core import FormDocument, Node, dumps, loads
+from pydei.core import FormDocument, FormError, Node, dumps, load_form, loads
 from pydei.runtime import dialog, table
 from pydei.runtime.form import Form
 
 from .canvas_view import CanvasView, refresh
-from .design_area import find_image, root_box, sample_rows
+from .design_area import find_image, root_box, sample_rows, show_place
 from .preferences import Preferences
 from .strings import TEXT
 
@@ -24,7 +24,8 @@ _GRIP = 10
 class PreviewForm(Form):
     """A form of the runtime from an open document, without its class: no method runs."""
 
-    def __init__(self, doc: FormDocument, project: Path) -> None:
+    def __init__(self, doc: FormDocument, project: Path, path: Path, around: tuple = ()) -> None:
+        """`path`: of its file. `around`: the ones of the forms it is inside of."""
         self._doc = doc
         self.page = None
         self.components = {}
@@ -34,6 +35,16 @@ class PreviewForm(Form):
                 find_image(project, component.control, component._box)
             elif component.type == "Table":  # the real ones come from the code
                 sample_rows(component.control)
+            elif component.type == "FormView":
+                name = component._values["form"]
+                screen = path.with_name(f"{name}.pydeiform")
+                try:
+                    if not name or screen in (path, *around):
+                        raise FormError("There is nothing to show")
+                    inner = load_form(screen)[0]
+                    component._place(PreviewForm(inner, project, screen, (path, *around)))
+                except (FormError, OSError):
+                    show_place(component.name, name, component.control)
 
     def handler(self, name: str) -> None:
         return None
@@ -80,9 +91,9 @@ class Preview:
             return props.get("width", 400), props.get("height")
         return props.get("width", 800), props.get("height", 600)
 
-    def open(self, doc: FormDocument, project: Path) -> None:
-        """Start again from `doc`, which is only read."""
-        self._project = project
+    def open(self, doc: FormDocument, project: Path, path: Path) -> None:
+        """Start again from `doc`, which is only read. `path`: of its file."""
+        self._project, self._path = project, path
         table.focused = None  # it could be a control of the last one
         self._build(loads(dumps(doc)))
         is_form = self._root.type == "Form"
@@ -102,7 +113,7 @@ class Preview:
         await dialog.on_key(SimpleNamespace(key=key), self.form)
 
     def _build(self, doc: FormDocument) -> None:
-        self.form = PreviewForm(doc, self._project)
+        self.form = PreviewForm(doc, self._project, self._path)
         self.box = root_box(doc.form, self.form.controls[0])
         movable = doc.form.props.get("resizable", True)
         ways = ((1, 0), (0, 1), (1, 1)) if movable else ()

@@ -762,3 +762,37 @@ if confirm("Delete Ana?", "Customers"):
 ```
 
 The second text is the title. `confirm` returns `True` for OK, and `False` for Cancel or Esc. In an `async def` method, use `await show_message_async(...)` and `await confirm_async(...)`.
+
+### Files and folders
+
+These functions open the windows of Windows and return a `Path`, or `None` when the user cancels:
+
+```python
+from pydei.runtime import choose_folder, open_file, open_files, save_file
+
+
+def on_attach_button_click(self, event):
+    path = open_file("Attach a bill", types=["pdf", "png"])
+    if path is not None:
+        self.path_field.value = str(path)
+
+
+def on_save_button_click(self, event):
+    path = save_file("bill.pdf", title="Save the bill")
+    if path is not None:
+        path.write_bytes(self.make_pdf())
+```
+
+| Function | What it asks for |
+|---|---|
+| `open_file(title, types, folder)` | A file that exists |
+| `open_files(title, types, folder)` | One or more files. It returns a list, which is empty when the user cancels |
+| `save_file(name, title, folder)` | Where to save a file. `name` is the suggestion |
+| `choose_folder(title, folder)` | A folder |
+
+- All the arguments are optional. Give a `title`: without one, some of the windows have a title in English.
+- `types` are the extensions to show. `folder` is where the window starts.
+- `save_file` only returns the path, and your code writes the file. It asks before replacing one, and adds the extension of `name` when the user types none.
+- In an `async def` method, use `await open_file_async(...)`, and the same for the others.
+
+To open the file in its own program, use `os.startfile(path)`.

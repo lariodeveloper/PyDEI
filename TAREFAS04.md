@@ -50,7 +50,7 @@ Os passos da release estão na tarefa 30.
 | 24 | Table: ordenar, formatar, colorir e selecionar várias | RF-011 | 9, 20, 21 | Concluída |
 | 25 | Telas na mesma janela | RF-011, §23.2 | 9 | Concluída |
 | 26 | Menu, barra de ferramentas e atalhos | RF-011, §8.1 | 24, 25 | Concluída |
-| 27 | Escolher arquivos e pastas | RF-011 | — | Pendente |
+| 27 | Escolher arquivos e pastas | RF-011 | — | Concluída |
 | 28 | Componentes de apoio | RF-011, §8.1 | 7 | Pendente |
 | 29 | Guia: designer e componentes | §19.6 | 3–12, 14, 17–28 | Pendente |
 | 30 | Aceitação e release 0.4.0 | todos acima | 1–29 | Pendente |
@@ -547,6 +547,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 **Escopo:** funções no runtime para abrir um ou vários arquivos, salvar e escolher uma pasta, em versões comum e `async`, no molde de `show_message`.
 
 **Pronto quando:** o código recebe um `Path`, ou `None` se a pessoa cancelar, sem usar o Flet.
+
+**Resultado:** `open_file`, `open_files`, `save_file` e `choose_folder`, com versões `_async`. A janela de salvar é a do próprio Windows: a do Flet esvaziava o arquivo existente antes de o aplicativo gravar o novo.
 
 ## 28. Componentes de apoio
 

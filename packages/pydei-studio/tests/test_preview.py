@@ -123,6 +123,11 @@ def test_a_table_has_sample_rows(state):
     assert len(table.control.rows) == 3 and table.control.list.opacity != 0.5
 
 
+def test_a_chart_has_sample_data(state):
+    add(state, "Chart", series=["A", "B"])
+    assert len(opened(state).form.chart1.control.plot.content.groups) == 4
+
+
 def test_the_keys_go_to_the_form(state):
     add(state, "Select", search=True)
     preview = opened(state)

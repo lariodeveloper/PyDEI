@@ -9,7 +9,7 @@ from pathlib import Path
 import flet as ft
 import flet.canvas as cv
 
-from pydei.designer import LIBRARIES, Project, with_needed
+from pydei.designer import STANDARD, Project, with_needed
 
 from . import projects
 from .library_list import library_boxes, library_list
@@ -76,7 +76,7 @@ class StartScreen:
             self._option("custom_project", ft.Icons.CHECKLIST, self.show_custom),
         ]
         self.picked: set[str] = set()  # by the person; what those need is marked too
-        self.libraries = library_boxes(self.pick_library)
+        self.libraries = library_boxes(self.pick_library, STANDARD)
         self.body = ft.Container(expand=True)
         self._start, self._new = self._start_view(), self._new_view()
         self._custom = self._custom_view()
@@ -143,7 +143,7 @@ class StartScreen:
         await self._open(None, self._find, root)
 
     async def standard(self, e: ft.Event | None = None) -> None:
-        await self._create(LIBRARIES)
+        await self._create(STANDARD)
 
     async def blank(self, e: ft.Event | None = None) -> None:
         await self._create(None)

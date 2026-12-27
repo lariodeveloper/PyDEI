@@ -24,11 +24,14 @@ from pydei.designer import (
     create_form,
     delete,
     form_files,
+    libraries_in,
     move,
     ops,
     rename,
     write_ui_module,
 )
+
+from .strings import TEXT
 
 _MAX_STEPS = 100
 _JOIN_SECONDS = 1.0  # quick changes of a number (the - and + buttons) are one step
@@ -397,6 +400,8 @@ class StudioState:
             place = ops.home(self.doc, type_name)
         if node := self.attempt(ops.add_component, type_name, *place):
             self.select(node.id)
+            if type_name == "Chart" and "charts" not in libraries_in(self.project.root):
+                self.on_error(TEXT["chart_needs_library"])
 
     @property
     def can_add(self) -> tuple[str, ...]:

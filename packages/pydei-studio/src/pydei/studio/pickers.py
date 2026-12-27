@@ -329,11 +329,13 @@ async def pick_shortcut(page: ft.Page, current: str | None) -> str | None:
         page.on_keyboard_event = before
 
 
-async def pick_options(page: ft.Page, current: Sequence[str] | None) -> list[str] | None:
-    """The list, written with one option on each line."""
+async def pick_options(
+    page: ft.Page, current: Sequence[str] | None, series: bool = False
+) -> list[str] | None:
+    """The list, written with one option, or one series of a Chart, on each line."""
     field = ft.TextField(
         value="\n".join(current or ()),
-        helper=TEXT["one_per_line"],
+        helper=TEXT["one_series_per_line" if series else "one_per_line"],
         multiline=True,
         min_lines=8,
         max_lines=12,
@@ -350,7 +352,7 @@ async def pick_options(page: ft.Page, current: Sequence[str] | None) -> list[str
         else:
             choose(options)
 
-    title = TEXT["edit_options"]
+    title = TEXT["edit_series" if series else "edit_options"]
     return await _choose(page, title, lambda choose: field, accept=accept)
 
 

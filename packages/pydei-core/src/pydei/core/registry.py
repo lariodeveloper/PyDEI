@@ -523,6 +523,21 @@ _SPECS = (
         ),
         (),
     ),
+    ComponentSpec(
+        "Chart",
+        "Data Display",
+        False,
+        (
+            PropSpec("kind", str, "bar", ("bar", "line", "pie")),
+            PropSpec("series", Options, ()),
+            PropSpec("legend", bool, True),
+            _TOOLTIP,
+            *(replace(p, default=_TABLE_SIZE.get(p.name, p.default)) for p in _box(0)),
+            PropSpec("semantics_label", str, "", category="Accessibility"),
+            _CONTEXT_MENU,
+        ),
+        (),
+    ),
     ComponentSpec("MenuBar", "Menus", True, (_BGCOLOR, _DISABLED, _VISIBLE), ()),
     ComponentSpec(
         "ToolBar",

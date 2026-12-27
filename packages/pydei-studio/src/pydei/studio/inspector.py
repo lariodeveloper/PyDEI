@@ -3,6 +3,7 @@ component."""
 
 import asyncio
 from collections.abc import Callable, Iterable
+from functools import partial
 
 import flet as ft
 
@@ -412,7 +413,9 @@ class Inspector:
             return head
         if prop.type in (Options, Columns):
             pick, text = pick_options, TEXT["option_count"]
-            if prop.type is Columns:
+            if prop.name == "series":
+                pick, text = partial(pick_options, series=True), TEXT["series_count"]
+            elif prop.type is Columns:
                 pick, text = pick_columns, TEXT["column_count"]
             editor = ft.OutlinedButton(
                 height=32, on_click=self._chooser(node_ids, pick, current, apply)

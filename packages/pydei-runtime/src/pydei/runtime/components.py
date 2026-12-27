@@ -3,6 +3,7 @@
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from math import isfinite
 from typing import TYPE_CHECKING, NoReturn
 
 import flet as ft
@@ -10,6 +11,7 @@ import flet as ft
 from pydei.core import Color, Node, PropSpec, check_props, check_value, node_props
 
 from . import screens
+from .cells import cell_text
 from .events import report_error
 from .mask_edit import MaskEdit
 from .numbers import rounded
@@ -21,6 +23,7 @@ from .typed_field import TypedField
 from .updates import call_on_loop, is_enabled, reach, request_update, run_on_page
 
 if TYPE_CHECKING:
+    from .chart import ChartView
     from .form import Form
 
 _OWN = frozenset({"name", "type"})
@@ -553,6 +556,17 @@ class Image(_Visual):
     context_menu: str
 
 
+def _list_of_rows(name: str, value: object) -> list[tuple[object, ...]]:
+    if not isinstance(value, Iterable) or isinstance(value, str | bytes | Mapping):
+        raise TypeError(f"{name}.rows: expected a list of rows, got {type(value).__name__}")
+    rows = []
+    for row in value:
+        if not isinstance(row, Iterable) or isinstance(row, str | bytes | Mapping):
+            raise TypeError(f"{name}.rows: each row must be a list of values, not {row!r}")
+        rows.append(tuple(row))
+    return rows
+
+
 class Table(_Visual):
     """Rows of values in `columns`. Put the data in `rows`; the row chosen is in `selected_index`.
     The number of a row is always the one it has in `rows`, in any order on screen."""
@@ -577,15 +591,9 @@ class Table(_Visual):
 
     @rows.setter
     def rows(self, value: Iterable[Sequence[object]]) -> None:
-        if not isinstance(value, Iterable) or isinstance(value, str | bytes | Mapping):
-            kind = type(value).__name__
-            raise TypeError(f"{self.name}.rows: expected a list of rows, got {kind}")
-        rows = []
-        for i, row in enumerate(value):
-            if not isinstance(row, Iterable) or isinstance(row, str | bytes | Mapping):
-                raise TypeError(f"{self.name}.rows: each row must be a list of values, not {row!r}")
-            rows.append(tuple(row))
-            count, columns = len(rows[-1]), len(self.columns)
+        rows = _list_of_rows(self.name, value)
+        for i, row in enumerate(rows):
+            count, columns = len(row), len(self.columns)
             if count > columns:
                 message = f"row {i} has {count} values, for {columns} columns"
                 raise ValueError(f"{self.name}.rows: {message}")
@@ -650,6 +658,66 @@ class Table(_Visual):
             self._control.open_page_of(value)
         self._control.select(value)
         run_on_page(self._control, self._control.show_selected)
+
+
+class Chart(_Visual):
+    """Bars, lines or a pie. Put the data in `rows`: a label, and a number for each of the
+    `series`. A pie shows the first number, with a slice for each row."""
+
+    _control: "ChartView"
+    _rows: tuple[tuple[object, ...], ...] = ()
+    kind: str
+    series: Sequence[str]
+    legend: bool
+    height: int
+    semantics_label: str
+    context_menu: str
+
+    def __dir__(self) -> list[str]:
+        return [*super().__dir__(), "rows"]
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if name == "kind" and value == "pie":
+            self._check_pie(self._rows)
+        super().__setattr__(name, value)
+
+    @property
+    def rows(self) -> Sequence[Sequence[object]]:
+        """What the chart shows. Assign the whole list: chart.rows = [["Jan", 1200, 800]]"""
+        return self._rows
+
+    @rows.setter
+    def rows(self, value: Iterable[Sequence[object]]) -> None:
+        rows = _list_of_rows(self.name, value)
+        most = max(len(self.series), 1)
+        for i, row in enumerate(rows):
+            if not row:
+                raise ValueError(f"{self.name}.rows: row {i} is empty")
+            if len(row) - 1 > most:
+                message = f"row {i} has {len(row) - 1} numbers, for {most} series"
+                raise ValueError(f"{self.name}.rows: {message}")
+            for number in row[1:]:
+                if number is None:
+                    continue
+                if not isinstance(number, int | float | Decimal) or isinstance(number, bool):
+                    raise TypeError(f"{self.name}.rows: expected a number, got {number!r}")
+                if not isfinite(number):
+                    raise ValueError(f"{self.name}.rows: {number} cannot be drawn")
+        if self.kind == "pie":
+            self._check_pie(rows)
+        object.__setattr__(self, "_rows", tuple(rows))
+        self._control.rows = tuple((_label(row[0]), row[1:]) for row in rows)
+        self._control.draw()
+        request_update(self._control)
+
+    def _check_pie(self, rows: Iterable[Sequence[object]]) -> None:
+        for label, *numbers in rows:
+            if numbers and (numbers[0] or 0) < 0:
+                raise ValueError(f"{self.name}: a pie cannot show {numbers[0]}, of {label!r}")
+
+
+def _label(value: object) -> str:
+    return cell_text(value, {"format": "date"})
 
 
 class ProgressBar(_Visual):
@@ -719,7 +787,7 @@ class StatusBar(_Visual):
 
 _LAYOUTS = (Column, Row, Grid, Stack, FormView, TabView, Tab)
 _CONTROLS = (Label, Button, TextField, TextArea, CheckBox, Select, DatePicker, NumberField)
-_CONTROLS += (RadioGroup, Image, Table, ProgressBar)
+_CONTROLS += (RadioGroup, Image, Table, ProgressBar, Chart)
 _MENUS = (MenuBar, Menu, MenuItem, Separator, ContextMenu, ToolBar, StatusBar)
 COMPONENT_CLASSES: dict[str, type[Component]] = {
     c.__name__: c for c in _LAYOUTS + _CONTROLS + _MENUS

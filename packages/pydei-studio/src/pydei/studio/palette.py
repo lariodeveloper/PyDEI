@@ -39,6 +39,7 @@ _ICONS = {
     "NumberField": ft.Icons.PIN_OUTLINED,
     "Image": ft.Icons.IMAGE_OUTLINED,
     "Table": ft.Icons.TABLE_CHART_OUTLINED,
+    "Chart": ft.Icons.BAR_CHART,
     "ProgressBar": ft.Icons.LINEAR_SCALE,
     "MenuBar": ft.Icons.MENU,
     "ToolBar": ft.Icons.CONSTRUCTION,

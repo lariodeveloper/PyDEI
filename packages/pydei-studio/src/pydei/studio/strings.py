@@ -108,6 +108,9 @@ TEXT: dict[str, str] = {
     "edit_options": "Options",
     "option_count": "{count} options",
     "one_per_line": "One option per line",
+    "edit_series": "Series",
+    "series_count": "{count} series",
+    "one_series_per_line": "One name per line, in the order of the numbers",
     "edit_columns": "Columns",
     "column_count": "{count} columns",
     "column_title": "Title",
@@ -192,7 +195,7 @@ TEXT: dict[str, str] = {
     "libraries_busy": "The environment is being prepared. Try again when it is ready.",
     "remove_libraries": "Remove the libraries",
     "remove": "Remove",
-    "still_imported": "These files import what you are removing and may stop working:\n{files}",
+    "still_imported": "These files use what you are removing and may stop working:\n{files}",
     "libraries_ready": "The libraries are ready",
     "libraries_failed": "The libraries did not change: the Console shows the error. The other "
     "settings were saved.",
@@ -217,6 +220,10 @@ TEXT: dict[str, str] = {
     "library_pdf_text": "reportlab: make reports",
     "library_images": "Images",
     "library_images_text": "Pillow: resize, crop and convert",
+    "library_charts": "Charts",
+    "library_charts_text": "flet-charts: draw the Chart component",
+    "chart_needs_library": "The app needs a library to draw the Chart: check Charts in Project > "
+    "Project Settings > Libraries",
     "library_tests": "Tests",
     "library_tests_text": "pytest: check your code",
     "folder_next": (
@@ -426,7 +433,7 @@ WHATS_NEW = [
     (
         "New components",
         "TextArea, CheckBox, RadioGroup, Select, DatePicker, NumberField, Image, Table, "
-        "ProgressBar, Grid, Stack, TabView and dialogs.",
+        "Chart, ProgressBar, Grid, Stack, TabView and dialogs.",
     ),
     (
         "Menus and shortcuts",

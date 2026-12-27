@@ -44,7 +44,7 @@ from .files import (
 )
 from .form_rename import FileEdits, FormRename, plan_form_rename, rename_form
 from .images import IMAGE_TYPES, add_image, assets_dir, image_path, list_images
-from .libraries import LIBRARIES, with_needed
+from .libraries import LIBRARIES, STANDARD, with_needed
 from .names import (
     default_handler_name,
     is_valid_form_name,
@@ -112,6 +112,7 @@ __all__ = [
     "write_app_info",
     "set_main_form",
     "LIBRARIES",
+    "STANDARD",
     "with_needed",
     "IMAGE_TYPES",
     "add_image",

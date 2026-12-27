@@ -256,7 +256,7 @@ def picked(monkeypatch, name, *answers):
     """Make a dialog give these answers. Before the editors are built. Returns what it showed."""
     asked, answers = [], list(answers)
 
-    async def pick(page, current):
+    async def pick(page, current, **kind):
         asked.append(current)
         return answers.pop(0)
 
@@ -457,6 +457,14 @@ def test_options_and_value(state, inspector, monkeypatch, kind):
     press(button)
     assert "value" not in select.props and value.value is None
     assert asked == [(), ["SP", "RJ"], ["SP", "RJ"], ["RJ"]]
+
+
+def test_series_of_a_chart(state, inspector, monkeypatch):
+    picked(monkeypatch, "pick_options", ["Income"])
+    chart = add(state, "Chart")
+    press(inspector.editors["series"])
+    assert chart.props["series"] == ["Income"]
+    assert inspector.editors["series"].content == "1 series"
 
 
 def test_two_selects(state, inspector):

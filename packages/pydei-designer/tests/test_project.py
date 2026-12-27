@@ -5,7 +5,7 @@ import pytest
 
 from pydei.core import load_form
 from pydei.designer.environment import SourceResult, ensure_runtime_source
-from pydei.designer.libraries import LIBRARIES
+from pydei.designer.libraries import STANDARD
 from pydei.designer.project import (
     ProjectError,
     create_form,
@@ -33,7 +33,7 @@ def test_create_and_load_project_with_spaces_and_accents(tmp_path, runtime):  # 
 
 def test_standard_project_has_the_folders_and_the_libraries(tmp_path, runtime):
     root = tmp_path / "Cadastro Ação"
-    project = create_project(root, "cadastro", runtime, libraries=LIBRARIES)
+    project = create_project(root, "cadastro", runtime, libraries=STANDARD)
     assert load_project(root) == project
     files = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
     assert files >= {

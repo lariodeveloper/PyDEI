@@ -13,7 +13,7 @@ from .project import Project, ProjectError
 
 _VERSION = re.compile(r"\d+(\.\d+)*((a|b|rc)\d+)?(\.post\d+)?(\.dev\d+)?")
 _PACKAGE = re.compile(r"[A-Za-z0-9._-]+")
-_MODULES = {"pillow": "PIL"}  # imported by another name
+_MODULES = {"pillow": "PIL", "flet-charts": "flet_charts"}  # imported by another name
 _PLACES = {
     "name": ("tool.flet", "product"),  # where `flet build` looks
     "version": ("project", "version"),
@@ -97,7 +97,8 @@ def library_commands(root: Path, add: Iterable[str], remove: Iterable[str]) -> l
 
 
 def importers(root: Path, keys: Iterable[str]) -> list[Path]:
-    """The .py files that import one of these libraries."""
+    """The .py files that import one of these libraries, and the forms with a Chart."""
+    keys = set(keys)
     modules = [_MODULES.get(name, name) for key in keys for name in LIBRARIES[key].packages]
     if not modules:
         return []
@@ -105,7 +106,11 @@ def importers(root: Path, keys: Iterable[str]) -> list[Path]:
     found = re.compile(
         rf"^[ \t]*(?:from[ \t]+{name}|import[ \t](?:.*[ ,])?{name})".encode(), re.MULTILINE
     )
-    return [path for path in _python_files(list_tree(root)) if found.search(path.read_bytes())]
+    users = [path for path in _python_files(list_tree(root)) if found.search(path.read_bytes())]
+    if "charts" in keys:
+        forms = sorted((root / "src").rglob("*.pydeiform"))
+        users += [path for path in forms if b'"type": "Chart"' in path.read_bytes()]
+    return users
 
 
 def plan_main_form(project: Project, form: Path, text: str) -> FileEdits | None:

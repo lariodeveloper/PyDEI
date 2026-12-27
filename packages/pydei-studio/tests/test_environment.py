@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from pydei.designer import LIBRARIES, Project, create_project, is_runtime_dir, venv_python
+from pydei.designer import STANDARD, Project, create_project, is_runtime_dir, venv_python
 from pydei.studio import environment
 from pydei.studio.environment import (
     SyncError,
@@ -101,7 +101,7 @@ def test_standard_project_works_and_takes_a_first_table(tmp_path, monkeypatch):
     """What its README says, with the database in a folder of the test."""
     monkeypatch.setenv("WIN_PD_OVERRIDE_LOCAL_APPDATA", str(tmp_path / "data"))
     root = tmp_path / "50% app"  # a % is special in Alembic's settings
-    project = create_project(root, "app", find_runtime_dir(), libraries=LIBRARIES)
+    project = create_project(root, "app", find_runtime_dir(), libraries=STANDARD)
     monkeypatch.setenv("VIRTUAL_ENV", str(tmp_path / "another"))
     lines = []
     run_sync(project, on_line=lines.append)

@@ -128,6 +128,19 @@ def page_padding(root: ft.Column, padding: int) -> int:
     return 0
 
 
+def _chart(children: list[ft.Control]) -> ft.Control:
+    try:
+        from .chart import ChartView
+    except ModuleNotFoundError as error:
+        if error.name != "flet_charts":
+            raise
+        raise RuntimeError(
+            "A Chart needs the flet-charts library. In PyDEI Studio, check Charts in "
+            "Project > Project Settings > Libraries"
+        ) from None
+    return ChartView()
+
+
 _FACTORIES = {
     "Dialog": lambda children: ft.Column(controls=children),
     "Column": lambda children: ft.Column(controls=children),
@@ -154,6 +167,7 @@ _FACTORIES = {
     "NumberField": lambda children: NumberEdit(),
     "Image": lambda children: ft.Image(src=""),
     "Table": lambda children: TableView(),
+    "Chart": _chart,
     "ProgressBar": lambda children: ft.ProgressBar(bar_height=6),
 }
 # A box with a label, drawn alike.
@@ -180,7 +194,7 @@ _BOX = frozenset(
 _BOX_LOOK = frozenset({"bgcolor", "padding", "border_radius"})
 _LAYOUTS = ("Column", "Row", "Grid", "Stack", "FormView", "TabView", "Tab")
 _LAYOUTS += ("ToolBar", "StatusBar")
-_LOOK_IN_BOX = (*_LAYOUTS, "Label", "CheckBox", "RadioGroup", "Image", "Table")
+_LOOK_IN_BOX = (*_LAYOUTS, "Label", "CheckBox", "RadioGroup", "Image", "Table", "Chart")
 _TEXT_STYLE = frozenset({"font_family", "bold", "italic"})
 _BUTTON_STYLE = _TEXT_STYLE | {"size", "padding", "border_radius"}
 _BUTTON_CONTENT = ("text", "icon", "semantics_label")
@@ -311,6 +325,13 @@ def apply_prop(
         _apply_radio_look(control, values)
         if name != "disabled":
             return box if name == "label" else control
+    if type_name == "Chart" and name in ("kind", "series", "legend"):
+        setattr(control, name, value)
+        control.draw()
+        return control
+    if type_name == "Chart" and name == "semantics_label":
+        control.label.label = value or None
+        return control
     if type_name == "ProgressBar" and name in ("value", "max", "indeterminate"):
         part = min(values["value"] / values["max"], 1)
         control.value = None if values["indeterminate"] else part

@@ -167,7 +167,7 @@ Every component has the ones marked *all*, except the Form, the Dialog, the Tab 
 | `bgcolor` | auto | all | Background color |
 | `border_radius` | `0`, auto in `Button`, `TextField`, `TextArea`, `Select`, `DatePicker` and `NumberField` | all | How round the corners are |
 | `visible` | on | all | Off hides the component, and the others take its place. The designer shows it faded |
-| `context_menu` | empty | `Column`, `Row`, `Grid`, `Stack`, `FormView`, `TabView`, `Label`, `Button`, `Image`, `Table`, `ToolBar`, `StatusBar` | The [ContextMenu](#contextmenu) that the right button opens |
+| `context_menu` | empty | `Column`, `Row`, `Grid`, `Stack`, `FormView`, `TabView`, `Label`, `Button`, `Image`, `Table`, `Chart`, `ToolBar`, `StatusBar` | The [ContextMenu](#contextmenu) that the right button opens |
 | `disabled` | off | `Column`, `Row`, `Grid`, `Stack`, `FormView`, `TabView`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `RadioGroup`, `DatePicker`, `NumberField`, `Table`, `ToolBar`, `StatusBar` | It cannot be used. In a container, neither can what is inside |
 | `color` | auto | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `RadioGroup`, `DatePicker`, `NumberField` | Color of the text |
 | `font_family` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `RadioGroup`, `DatePicker`, `NumberField` | Name of a font installed in Windows, such as `Consolas` |
@@ -602,6 +602,36 @@ def export_click(self, event):
         export(bill)
         self.progress.value = number
 ```
+
+### Chart
+
+Bars, lines or a pie, from the numbers of your code.
+
+| Property | Default | What it does |
+|---|---|---|
+| `kind` | `bar` | `bar`, `line` or `pie` |
+| `series` | empty | The names of what you compare, such as `Income` and `Expenses`. The button opens a box where you write one on each line |
+| `legend` | on | Shows the names and their colors below the chart |
+| `height` | `240` | Fixed height |
+| `semantics_label` | empty | What a screen reader says about the chart, such as `Income and expenses by month` |
+
+The app needs a library to draw it: open **Project > Project Settings…**, check **Charts** on the **Libraries** tab and save.
+
+Assign the data to `rows`. Each row has a label, and then a number for each of the series, in the same order:
+
+```python
+self.chart.rows = [
+    ["Jan", 1200, 800],
+    ["Feb", 1900, 950],
+    ["Mar", 900, None],
+]
+```
+
+`None` is a missing number: there is no bar, and a line goes on to the next point. With only one number in each row, `series` can be empty. A label can also be a date. The designer shows sample data.
+
+With the mouse over a bar or a point, the chart shows its value. In a pie, each row is a slice with its part of the total, and the mouse over it shows the value. A pie uses only the first number of each row, and none can be negative.
+
+When there are many rows, the chart shows only the labels that fit. The scale always includes zero. In a Row, a Chart needs a `width` or `expand`.
 
 ### MenuBar
 

@@ -352,7 +352,8 @@ class EditorArea:
             return
         self.problems.clear()
         for uri in uris:
-            if self._tab_of(uri) is not None:
+            # a new server may have said something while the others were cleared
+            if self._tab_of(uri) is not None and uri not in self.problems.uris():
                 await self.editor.set_markers(uri, [])
         self._redraw()
         self.on_problems()

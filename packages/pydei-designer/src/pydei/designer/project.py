@@ -86,7 +86,8 @@ def load_project(path: Path) -> Project | None:
         return None
     name = data.get("project", {}).get("name", root.name)
     python = config.get("python")
-    if python is not None and not isinstance(python, str):
+    # uv would take one that starts with - as an option
+    if python is not None and (not isinstance(python, str) or not python or python[0] == "-"):
         raise ProjectError('[tool.pydei] python must be a string, e.g. "3.12"')
     return Project(root, name, root / config.get("main_form", _DEFAULT_MAIN_FORM), python)
 

@@ -2,7 +2,7 @@
 
 import inspect
 import warnings
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import flet as ft
@@ -12,7 +12,7 @@ from pydei.core import Node, load_form
 from .components import COMPONENT_CLASSES, Button, Component
 from .events import Event, dispatch, report_error
 from .renderer import EVENT_ATTRS, build_control
-from .updates import reach
+from .updates import call_on_loop, reach
 
 
 class Form:
@@ -21,6 +21,7 @@ class Form:
     components: dict[str, Component]
     controls: list[ft.Control]
     _page: ft.Page | None
+    _close_window: Callable[[], Awaitable[None]] | None = None  # when `on_close` has a method
 
     def __init__(self) -> None:
         cls = next((c for c in type(self).__mro__ if "__pydeiform__" in c.__dict__), None)
@@ -46,6 +47,12 @@ class Form:
     @page.setter
     def page(self, page: ft.Page | None) -> None:
         self._page = page
+
+    def close(self) -> None:
+        """Close the window, like its X: the form's `on_close` can still keep it open."""
+        if self._page is not None:
+            close = self._close_window or self._page.window.close
+            call_on_loop(self._page.run_task, close)
 
     def _build(self, node: Node, parent: Node | None = None) -> ft.Control:
         parent_type = parent.type if parent else None

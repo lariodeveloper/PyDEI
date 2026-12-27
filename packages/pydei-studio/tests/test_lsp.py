@@ -385,6 +385,54 @@ def test_notifications_reach_on_notification(tmp_path):
         server.stop()
 
 
+def test_a_server_that_is_gone_says_nothing(tmp_path, quick):
+    seen: list = []
+    server, _ = _server(tmp_path, on_notification=lambda m, p: seen.append(m))
+    server.start()
+    _ready(server)
+    old = server._run
+    server.stop()
+    old.endpoint._dispatcher["textDocument/publishDiagnostics"]({})
+    assert seen == []
+
+
+def test_giving_up_leaves_a_newer_server_alone(tmp_path, quick):
+    status: list[str] = []
+    server, _ = _server(tmp_path, on_status=status.append)
+    server.start()
+    old = server._run
+    server.start()
+    try:
+        server._give_up(old, ValueError("late"))
+        assert server.is_running() and status == []
+    finally:
+        server.stop()
+
+
+def test_stop_during_a_restart_wins(tmp_path, quick):
+    """Closing the Studio while start() still waits for the old server to end."""
+    server, _ = _server(tmp_path)
+    server.start()
+    _ready(server)
+    server.on_reset = lambda: (setattr(server, "on_reset", lambda: None), server.stop())
+    server.start()
+    assert not server.is_running()
+
+
+def test_a_late_crash_does_not_fail_the_requests_of_the_new_server(tmp_path, quick):
+    server, _ = _server(tmp_path)
+    server.start()
+    _ready(server)
+    old = server._run
+    server.start()
+    try:
+        asked = server.request("test/hang", {})
+        server._fail_pending(old)
+        assert not asked.done()
+    finally:
+        server.stop()
+
+
 def test_on_reset_on_stop_and_crash(tmp_path, quick):
     events: list[str] = []
     server, _ = _server(

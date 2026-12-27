@@ -67,6 +67,8 @@ def on_main_window_close(self, event):
 
 `AskToLeave` is a [dialog](designer.md#dialogs) of yours. If the method fails, the window stays open and shows the error, so nothing is lost. If it fails again the next time, the window closes.
 
+To close the window from your code, such as in an **Exit** button, call `self.close()`. It asks `on_close` too, so the method above can keep the window open.
+
 When you stop the app from the Studio, it has 5 seconds to close, even if `on_close` returns `False`.
 
 ## Use the components

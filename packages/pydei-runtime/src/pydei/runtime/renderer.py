@@ -143,7 +143,7 @@ _LAYOUTS = ("Column", "Row", "Grid", "Stack", "TabView", "Tab")
 _LOOK_IN_BOX = (*_LAYOUTS, "Label", "CheckBox", "Image", "Table")
 _TEXT_STYLE = frozenset({"font_family", "bold", "italic"})
 _BUTTON_STYLE = _TEXT_STYLE | {"size", "padding", "border_radius"}
-_CHECK_LABEL = _TEXT_STYLE | {"label", "size", "color", "semantics_label"}
+_CHECK_LABEL = _TEXT_STYLE | {"label", "size", "color", "semantics_label", "disabled"}
 
 
 def flet_color(value: str | None) -> str | None:
@@ -187,12 +187,15 @@ def _apply_check_label(control: ft.Checkbox, values: dict[str, object]) -> None:
     label = values["semantics_label"] or None
     control.semantics_label = None if values["label"] else label
     control.label = None
+    color = flet_color(values["color"])
     if values["label"]:
         control.label = ft.Text(
             values["label"],
             semantics_label=label,
             size=values["size"],
-            color=flet_color(values["color"]),
+            color=ft.Colors.with_opacity(0.38, color or ft.Colors.ON_SURFACE)
+            if values["disabled"]
+            else color,
             weight=ft.FontWeight.BOLD if values["bold"] else None,
             italic=values["italic"],
             font_family=values["font_family"] or None,
@@ -217,7 +220,8 @@ def apply_prop(
         return control
     if type_name == "CheckBox" and name in _CHECK_LABEL:
         _apply_check_label(control, values)
-        return control
+        if name != "disabled":  # which the box has too
+            return control
     if type_name in _FIELDS and name in _TEXT_STYLE:
         control.text_style = _field_text_style(values)
         return control

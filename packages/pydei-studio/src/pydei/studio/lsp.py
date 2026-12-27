@@ -85,6 +85,7 @@ class _Run:
         self.ready = False
         self.stopping = False
         self.queued: list[tuple[str, dict, Future]] = []  # requests sent once ready
+        self.pending: set[Future] = set()  # requests without an answer
         self.stderr: deque[str] = deque(maxlen=STDERR_LINES)
         self.stderr_reader: threading.Thread | None = None
 
@@ -114,8 +115,8 @@ class LanguageServer:
         self._lock = threading.RLock()
         self._docs: dict[str, list] = {}  # uri -> [text, version]
         self._run: _Run | None = None
-        self._pending: set[Future] = set()
         self._wanted = False  # between start() and stop()
+        self._stops = 0  # how many times it was told to stop
         self._crashes: deque[float] = deque()
         self._timer: threading.Timer | None = None
         self._environment: object = None  # what ensure() last started with
@@ -124,8 +125,10 @@ class LanguageServer:
 
     def start(self) -> None:
         """Start pylsp (restart it when running); returns without waiting for it."""
-        self.stop()
+        stops = self._stop()
         with self._lock:
+            if self._stops != stops:  # told to stop, or started again, while the old one ended
+                return
             self._wanted = True
             self._crashes.clear()
         self._relaunch()
@@ -157,7 +160,12 @@ class LanguageServer:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
-        run = _Run(process, _Dispatcher(self.on_notification))
+
+        def notify(method: str, params: dict) -> None:
+            if run is self._run:  # not late news from a server that is gone
+                self.on_notification(method, params)
+
+        run = _Run(process, _Dispatcher(notify))
         self._run = run
         threading.Thread(target=self._write, args=(run,), daemon=True).start()
         reader = JsonRpcStreamReader(process.stdout)
@@ -228,10 +236,9 @@ class LanguageServer:
         run.endpoint.request("textDocument/completion", params).add_done_callback(close)
 
     def _give_up(self, run: _Run, error: BaseException) -> None:
-        if run is not self._run:  # restarted meanwhile: that one is not ours to stop
-            return
-        self.stop()  # also fails the queued requests; _wanted = False means no restart
-        self.on_status(f"{TEXT['lsp_gave_up']}\n{error}")
+        # also fails the queued requests; not wanted any more means no restart
+        if self._stop(only=run) is not None:
+            self.on_status(f"{TEXT['lsp_gave_up']}\n{error}")
 
     @staticmethod
     def _write(run: _Run) -> None:
@@ -258,7 +265,7 @@ class LanguageServer:
             return
         run.outbox.put(None)
         run.endpoint.shutdown()
-        self._fail_pending()
+        self._fail_pending(run)
         self.on_reset()
         now = time.monotonic()
         with self._lock:
@@ -278,16 +285,25 @@ class LanguageServer:
         else:
             self.on_status(TEXT["lsp_restarting"].format(code=code))
 
-    def _fail_pending(self) -> None:
+    def _fail_pending(self, run: _Run) -> None:
         with self._lock:
-            pending, self._pending = self._pending, set()
+            pending, run.pending = run.pending, set()
         for future in pending:
             if not future.done():
                 future.set_exception(ServerStopped())
 
     def stop(self) -> None:
         """Shut pylsp down: shutdown + exit, killed if it doesn't end in time. Never raises."""
+        self._stop()
+
+    def _stop(self, only: _Run | None = None) -> int | None:
+        """The number of this stop. With `only`, None and nothing done if another run took its
+        place: that one is not ours to stop."""
         with self._lock:
+            if only is not None and self._run is not only:
+                return None
+            self._stops += 1
+            stops = self._stops
             self._wanted = False
             if self._timer is not None:
                 self._timer.cancel()
@@ -296,7 +312,7 @@ class LanguageServer:
             if run is not None:
                 run.stopping = True
         if run is None:
-            return
+            return stops
         if run.ready and run.process.poll() is None:
             # in a thread with a deadline: a server that stopped reading never gets these
             polite = threading.Thread(target=self._shut_down, args=(run,), daemon=True)
@@ -310,8 +326,9 @@ class LanguageServer:
                 pass
         run.outbox.put(None)
         run.endpoint.shutdown()
-        self._fail_pending()
+        self._fail_pending(run)
         self.on_reset()
+        return stops
 
     @staticmethod
     def _shut_down(run: _Run) -> None:
@@ -341,7 +358,7 @@ class LanguageServer:
             if run is None:
                 result.set_exception(ServerStopped())
                 return result
-            self._pending.add(result)
+            run.pending.add(result)
             if run.ready:
                 self._send(run, method, params, result)
             else:
@@ -351,7 +368,7 @@ class LanguageServer:
     def _send(self, run: _Run, method: str, params: dict, result: Future) -> None:
         def copy(answer: Future) -> None:
             with self._lock:
-                self._pending.discard(result)
+                run.pending.discard(result)
             if result.done():
                 return
             if answer.cancelled():

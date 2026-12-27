@@ -73,7 +73,7 @@ def _environment_stamp(root: Path) -> tuple:
 
 def must_stop_before_sync(started: tuple | None, now: tuple) -> bool:
     """True when pyproject.toml or uv.lock changed since the language server started with
-    `started` (None: not running): the sync may replace packages that Jedi keeps open."""
+    `started` (None: never): the sync may replace packages that Jedi keeps open."""
     return started is not None and started[:2] != now[:2]
 
 
@@ -206,7 +206,9 @@ async def main(page: ft.Page, studio: Studio) -> None:
     runner = studio.runner = AppRunner(project.root, venv_python(project.root), on_output, on_exit)
 
     def on_notification(method: str, params: dict) -> None:  # on a client thread
-        if method == "textDocument/publishDiagnostics" and studio.editor is not None:
+        if studio.editor is None or studio.closing:
+            return
+        if method == "textDocument/publishDiagnostics":
             page.run_task(studio.editor.show_diagnostics, params["uri"], params["diagnostics"])
 
     def on_reset() -> None:  # on a client thread
@@ -436,8 +438,10 @@ async def main(page: ft.Page, studio: Studio) -> None:
         while True:
             bottom.write("info", TEXT["preparing_env"])
             lsp = studio.lsp
-            started = lsp.environment if lsp.is_running() else None
-            if sync is recreate or must_stop_before_sync(started, _environment_stamp(project.root)):
+            # also when it is down: after a crash it comes back by itself, maybe during the sync
+            if sync is recreate or must_stop_before_sync(
+                lsp.environment, _environment_stamp(project.root)
+            ):
                 await asyncio.to_thread(lsp.stop)
                 stopped = True
             try:
@@ -752,11 +756,22 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
         return run_command
 
-    others = [root for root in projects.recent(studio.prefs) if root != project.root]
+    def recent_projects() -> ft.SubmenuButton:
+        others = [root for root in projects.recent(studio.prefs) if root != project.root]
+        return recent_menu(others, recent_project)
+
+    recent = recent_projects()
+
+    def refresh_recent(e: ft.Event) -> None:
+        """Another Studio may have opened a project since."""
+        now = recent_projects()
+        recent.controls, recent.disabled = now.controls, now.disabled
+        recent.update()
+
     file_items: list = [
         (TEXT["new_project"], new_project),
         (TEXT["existing_project"], existing_project),
-        recent_menu(others, recent_project),
+        recent,
         stop_trusting,
         (TEXT["new_form"], on_new_form),
         (TEXT["new_dialog"], on_new_dialog),
@@ -766,8 +781,10 @@ async def main(page: ft.Page, studio: Studio) -> None:
         (TEXT["save_all"], save_all),
         (TEXT["exit"], request_close),
     ]
+    file_menu = menu(TEXT["menu_file"], file_items)
+    file_menu.on_open = refresh_recent
     menus = [
-        menu(TEXT["menu_file"], file_items),
+        file_menu,
         menu(
             TEXT["menu_edit"],
             [

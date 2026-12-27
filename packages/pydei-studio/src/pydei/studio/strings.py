@@ -19,6 +19,7 @@ TEXT: dict[str, str] = {
     "run_separator": "▶ Run {time}",
     "process_exited": "Process exited with code {code}",
     "problems": "Problems",
+    "more_problems": "And {count} more. Fix some of these to see them.",
     "problems_count": "Problems ({count})",
     "no_problems": "No problems in open files",
     "problem_error": "1 error",

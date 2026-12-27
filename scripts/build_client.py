@@ -4,6 +4,7 @@ Usage: uv run python scripts/build_client.py [--force] [--pin PATH]
 """
 
 import argparse
+import http.client
 import io
 import shutil
 import subprocess
@@ -40,6 +41,7 @@ PREREQUISITES = (
     "'Desktop development with C++' workload, and Windows Developer Mode turned on "
     "(Settings > System > For developers)."
 )
+IN_USE = "error: {out} is in use. Close the Studio and run this again."
 EXTRACT = {"package/LICENSE": "LICENSE", "package/ThirdPartyNotices.txt": "ThirdPartyNotices.txt"}
 
 
@@ -79,6 +81,21 @@ def write_client_pyproject() -> None:
     (CLIENT_PROJECT / "pyproject.toml").write_text(text, encoding="utf-8", newline="\n")
 
 
+def replace_folder(folder: Path, new: Path | None = None) -> None:
+    """Put `new` in the place of `folder`; without it, only check that this is possible.
+    Raises OSError, with `folder` still whole, when a program in it is running."""
+    old = folder.with_name(f"{folder.name}.old")
+    shutil.rmtree(old, ignore_errors=True)
+    if folder.exists():
+        folder.rename(old)
+    if new is None:
+        if old.exists():
+            old.rename(folder)
+        return
+    new.rename(folder)
+    shutil.rmtree(old, ignore_errors=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build the PyDEI Studio client.")
     parser.add_argument("--force", action="store_true", help="rebuild even if up to date")
@@ -89,7 +106,8 @@ def main(argv: list[str] | None = None) -> int:
         pin = read_pin(args.pin)
         if not monaco_installed(MONACO_DIR, pin):
             install_monaco(pin, MONACO_DIR)
-    except (ValueError, OSError) as error:  # IntegrityError is a ValueError
+    # IntegrityError is a ValueError
+    except (ValueError, OSError, http.client.HTTPException, tarfile.TarError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
 
@@ -108,6 +126,11 @@ def main(argv: list[str] | None = None) -> int:
         print("client up to date")
         return 0
 
+    try:
+        replace_folder(out)
+    except OSError:
+        print(IN_USE.format(out=out), file=sys.stderr)
+        return 1
     for stale in ("site-packages", "flutter-packages"):  # flet build reuses old Dart otherwise
         shutil.rmtree(CLIENT_PROJECT / "build" / stale, ignore_errors=True)
     started = time.monotonic()
@@ -115,10 +138,16 @@ def main(argv: list[str] | None = None) -> int:
         print(PREREQUISITES, file=sys.stderr)
         return 1
 
-    shutil.rmtree(out, ignore_errors=True)
-    shutil.copytree(CLIENT_PROJECT / "build" / "windows", out)
-    (out / "pydei-studio-client.exe").rename(out / "flet.exe")
-    stamp_file.write_text(stamp, encoding="utf-8")
+    new = out.with_name(f"{out.name}.new")
+    shutil.rmtree(new, ignore_errors=True)
+    shutil.copytree(CLIENT_PROJECT / "build" / "windows", new)
+    (new / "pydei-studio-client.exe").rename(new / "flet.exe")
+    (new / ".stamp").write_text(stamp, encoding="utf-8")
+    try:
+        replace_folder(out, new)
+    except OSError:  # opened during the build
+        print(IN_USE.format(out=out), file=sys.stderr)
+        return 1
     print(f"client built in {time.monotonic() - started:.0f} s: {out}")
     return 0
 

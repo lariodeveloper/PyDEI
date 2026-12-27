@@ -273,3 +273,13 @@ def test_the_menu_of_a_select_is_not_a_focus_change():
     assert not select.on_blur(None)  # the menu opened
     assert not select.on_focus(None)  # and closed
     assert select.on_blur(None)
+
+
+def test_a_disabled_check_box_has_a_faded_label():
+    check = build_control(n("CheckBox", label="News", disabled=True, color="error"), [])
+    assert check.disabled and check.label.color == ft.Colors.with_opacity(0.38, ft.Colors.ERROR)
+    box = build_control(n("CheckBox", label="News"), [])
+    values = {p.name: p.default for p in REGISTRY["CheckBox"].props} | {"label": "News"}
+    assert box.label.color is None
+    apply_prop(box, box, "CheckBox", "disabled", values | {"disabled": True})
+    assert box.disabled and box.label.color == ft.Colors.with_opacity(0.38, ft.Colors.ON_SURFACE)

@@ -733,3 +733,42 @@ def test_a_date_picker_in_the_canvas(state):
     field = draw(state, "DatePicker", ft.TextField, value="2026-12-31", label="Due")
     assert "2026" in field.value and field.label == "Due"
     assert not field.can_request_focus and isinstance(field.suffix_icon, ft.Icon)
+
+
+def test_bars_in_the_canvas(state):
+    column = state.doc.form.children[0]
+    area = build_design_area(state, None)
+
+    def pages():
+        """The boxes of the form around its column, from the outside."""
+        around = ancestors(area, frames(area, {})[column.id])
+        return [c for c in around if isinstance(c, ft.Container) and c.padding in (0, 10)]
+
+    state.select(None)
+    assert [page.padding for page in pages()] == [10]
+    for kind in ("ContextMenu", "MenuBar", "ToolBar"):
+        state.select(None)
+        state.add(kind)
+    bar, _, tools = state.doc.form.children[:3]
+    [menu] = bar.children
+    state.apply(ops.set_prop, menu.id, "text", "File")
+    state.apply(ops.set_prop, bar.id, "bgcolor", "#112233")
+    page, body = pages()
+    found = frames(area, {})
+    assert (page.padding, body.padding) == (0, 10)
+    assert page.content.controls == [found[bar.id], found[tools.id], body]
+    assert body.content.controls == [found[column.id]]
+    drawn = {key for key in found if not key.startswith("size:")}
+    assert drawn == {bar.id, menu.id, tools.id, column.id}  # the items are in the tree
+    assert "File" in texts(page) and "Item 1" not in texts(page)
+    assert "#112233" in [getattr(c, "bgcolor", None) for c in ancestors(area, found[menu.id])]
+    state.apply(ops.remove_components, [bar.id, tools.id])
+    assert [page.padding for page in pages()] == [10]
+
+
+def test_a_button_of_a_tool_bar_in_the_canvas(state):
+    state.add("ToolBar")
+    state.add("Button")
+    button = drawn(build_design_area(state, None), ft.Button)
+    assert button.style.elevation == {ft.ControlState.DISABLED: 0}
+    assert button.style.bgcolor == {ft.ControlState.DISABLED: ft.Colors.TRANSPARENT}

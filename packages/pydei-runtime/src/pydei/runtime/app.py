@@ -15,7 +15,7 @@ from . import screens
 from .dialog import Dialog, on_key, set_page
 from .events import Event, invoke, report_error
 from .form import Form
-from .renderer import flet_color
+from .renderer import flet_color, page_padding
 from .updates import request_update, set_loop
 
 
@@ -123,6 +123,7 @@ def run(form_class: type[Form]) -> None:
 
         screens.start(ask)
         ask()
+        page.padding = page_padding(form.controls[0], 10)
         screens.fill(form)
         page.add(*form.controls)
         await bring_to_front(page)

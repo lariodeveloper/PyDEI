@@ -119,7 +119,7 @@ async def later():
 
 async def key(name):
     form = SimpleNamespace(_press=None)
-    await dialog.on_key(SimpleNamespace(key=name), form)
+    await dialog.on_key(SimpleNamespace(key=name, ctrl=False, alt=False, shift=False), form)
     await later()
 
 

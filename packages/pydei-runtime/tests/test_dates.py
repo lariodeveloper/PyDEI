@@ -247,7 +247,7 @@ def test_choosing_in_the_calendar(form):
         picker = form.shown.picker
         await field.suffix_icon.on_click(None)
         assert form.shown.picker is picker  # one at a time
-        escape = SimpleNamespace(key="Escape")
+        escape = SimpleNamespace(key="Escape", ctrl=False, alt=False, shift=False)
         await dialog.on_key(escape, form)
         assert calls == []  # the Esc is for the calendar
         picker.on_dismiss(None)

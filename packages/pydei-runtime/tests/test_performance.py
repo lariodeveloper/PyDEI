@@ -18,7 +18,18 @@ from flet.controls.base_control import BaseControl
 from flet.messaging.protocol import configure_encode_object_for_msgpack
 from flet.messaging.session import Session
 
-from pydei.core import Color, Columns, Date, Mask, Number, Options, Spacing
+from pydei.core import (
+    Color,
+    Columns,
+    Date,
+    IconName,
+    Mask,
+    MenuName,
+    Number,
+    Options,
+    Shortcut,
+    Spacing,
+)
 from pydei.runtime import Form, run, updates
 from pydei.runtime.components import COMPONENT_CLASSES
 
@@ -177,12 +188,20 @@ def test_a_key_sends_nothing(app):
     assert made.sent == []
 
 
-@pytest.mark.parametrize("type_name", [t for t in COMPONENT_CLASSES if t != "Tab"])
+@pytest.mark.parametrize(
+    "type_name", [t for t in COMPONENT_CLASSES if t not in ("Tab", "ContextMenu")]
+)
 def test_every_property_assigned_reaches_the_screen(app, type_name):
     """After any assignment, comparing the whole page finds nothing left to send."""
     values = {bool: True, int: 7, str: "x", Color: "#112233", Spacing: 3, Options: ["a", "x"]}
     values |= {Columns: [{"title": "B"}], Date: date(2026, 12, 31), Number: 5, Mask: "00-00"}
+    values |= {IconName: "add", MenuName: "menu", Shortcut: "F2"}
     props = {"columns": [{"title": "A"}]} if type_name == "Table" else {}
+    shown = node(type_name, "it", **props)
+    if type_name in ("MenuItem", "Separator"):
+        shown = node("Menu", "menu1", [shown])
+    if type_name in ("Menu", "MenuItem", "Separator"):
+        shown = node("MenuBar", "bar", [shown])
 
     async def assign(app):
         component = app.form.it
@@ -200,7 +219,7 @@ def test_every_property_assigned_reaches_the_screen(app, type_name):
             app.page.update()  # Flet sends the style of a button each time
             assert left in (None, *app.messages), name
 
-    app({}, [node(type_name, "it", **props)]).run(assign)
+    app({}, [shown]).run(assign)
 
 
 def test_opening_the_menu_of_a_select_sends_nothing(app):

@@ -12,6 +12,8 @@ from .design_area import draggable, feedback
 from .state import StudioState
 from .strings import TEXT
 
+# These are added from the menu of what they are in.
+PARTS = ("Tab", "Menu", "MenuItem", "Separator")
 _COLUMNS = 2  # cards per line
 _GAP = 6
 _KEY_SECONDS = 0.3  # from Enter in a card to its click event
@@ -36,6 +38,12 @@ _ICONS = {
     "NumberField": ft.Icons.PIN_OUTLINED,
     "Image": ft.Icons.IMAGE_OUTLINED,
     "Table": ft.Icons.TABLE_CHART_OUTLINED,
+    "MenuBar": ft.Icons.MENU,
+    "ToolBar": ft.Icons.CONSTRUCTION,
+    "ContextMenu": ft.Icons.MOUSE_OUTLINED,
+    "Menu": ft.Icons.MENU_OPEN,
+    "MenuItem": ft.Icons.SMART_BUTTON,
+    "Separator": ft.Icons.HORIZONTAL_RULE,
 }
 
 
@@ -50,10 +58,10 @@ def _card(type_name: str, on_click: Callable[[str], None]) -> ft.Control:
                 ft.Icon(component_icon(type_name), size=16, color=ft.Colors.ON_SURFACE_VARIANT),
                 ft.Text(type_name, size=12, no_wrap=True),
             ],
-            spacing=6,
+            spacing=4,
         ),
         height=28,
-        padding=ft.Padding.symmetric(horizontal=8),
+        padding=ft.Padding.symmetric(horizontal=4),
         border_radius=4,
         border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
         bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
@@ -176,7 +184,7 @@ class Palette:
         text = self._box.text
         categories: dict[str, list[str]] = {}
         for spec in REGISTRY.values():
-            if spec.type in (*ROOTS, "Tab"):  # a Tab is added from the menu of its TabView
+            if spec.type in (*ROOTS, *PARTS):
                 continue
             if text in spec.type.lower() or text in spec.category.lower():
                 categories.setdefault(spec.category, []).append(spec.type)

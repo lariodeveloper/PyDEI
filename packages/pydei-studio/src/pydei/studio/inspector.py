@@ -13,10 +13,13 @@ from pydei.core import (
     Columns,
     Date,
     FormName,
+    IconName,
     Mask,
+    MenuName,
     Node,
     Options,
     PropSpec,
+    Shortcut,
     Spacing,
     get_spec,
     node_props,
@@ -31,14 +34,16 @@ from .pickers import (
     pick_columns,
     pick_date,
     pick_font,
+    pick_icon,
     pick_image,
     pick_mask,
     pick_options,
+    pick_shortcut,
 )
 from .state import StudioState
 from .strings import TEXT
 
-_NO_FORM = "."  # no form has this name, and a key of the list cannot be empty
+_NO_NAME = "."  # nothing has this name, and a key of the list cannot be empty
 _MIXED = object()  # the value of a property that is not the same in every selected component
 
 
@@ -423,8 +428,14 @@ class Inspector:
             return ft.Column([head, _labelled(prop.name, editor)], spacing=0)
         nodes = self._nodes(node_ids)
         one_select = prop.name == "value" and [n.type for n in nodes] == ["Select"]
-        screens = ["", *list_screens(self.state.form_path)] if prop.type is FormName else []
-        if prop.choices or one_select or screens:
+        names, nothing = [], TEXT["form_from_code"]
+        if prop.type is FormName:
+            names = ["", *list_screens(self.state.form_path)]
+        elif prop.type is MenuName:
+            all_nodes = self.state.doc.iter_nodes()
+            names = ["", *(n.name for n in all_nodes if n.type == "ContextMenu")]
+            nothing = TEXT["no_menu"]
+        if prop.choices or one_select or names:
             editor = line = ft.Dropdown(
                 dense=True,
                 height=36,
@@ -432,7 +443,7 @@ class Inspector:
                 selected_trailing_icon=ft.Icon(ft.Icons.EXPAND_LESS, size=12),
                 text_size=13,
                 content_padding=ft.Padding.symmetric(horizontal=8, vertical=10),
-                on_select=lambda e: apply(editor.value if editor.value != _NO_FORM else ""),
+                on_select=lambda e: apply(editor.value if editor.value != _NO_NAME else ""),
                 expand=True,
             )
 
@@ -440,15 +451,13 @@ class Inspector:
                 value = current()
                 node = self._nodes(node_ids)[0]
                 choices = list(node.props.get("options", ()) if one_select else prop.choices or ())
-                if screens:
-                    gone = [value] if value is not _MIXED and value not in screens else []
-                    choices = [name or _NO_FORM for name in (*screens, *gone)]
-                    value = value or _NO_FORM
+                if names:
+                    gone = [value] if value is not _MIXED and value not in names else []
+                    choices = [name or _NO_NAME for name in (*names, *gone)]
+                    value = value or _NO_NAME
                 if choices != [option.key for option in editor.options]:
                     editor.options = [
-                        ft.DropdownOption(
-                            key=c, text=TEXT["form_from_code"] if c == _NO_FORM else c
-                        )
+                        ft.DropdownOption(key=c, text=nothing if c == _NO_NAME else c)
                         for c in choices
                     ]
                 editor.value = None if value is _MIXED else value
@@ -480,6 +489,23 @@ class Inspector:
             line.expand = True
             picker = self._picker(node_ids, prop, pick_mask, current, apply)
             line = ft.Row([line, picker], spacing=4)
+        elif prop.type is IconName:
+            line.expand = True
+            picker = self._picker(node_ids, prop, pick_icon, current, apply)
+            line = ft.Row([line, picker], spacing=4)
+        elif prop.type is Shortcut:
+            line.expand = True
+            picker = self._picker(node_ids, prop, pick_shortcut, current, apply)
+            picker.icon = ft.Icons.KEYBOARD_OUTLINED
+            line = ft.Row([line, picker], spacing=4)
+
+            def sync_owner() -> None:
+                other = ops.shortcut_owner(self.state.doc, node_ids[0])
+                alone = len(node_ids) == 1 and other is not None
+                editor.helper = TEXT["shortcut_taken"].format(name=other.name) if alone else None
+                editor.helper_max_lines = 2
+
+            self._syncs.append(sync_owner)
         elif prop.name == "font_family":
             line.expand = True
             picker = self._picker(node_ids, prop, pick_font, current, apply)
@@ -560,6 +586,10 @@ class Inspector:
             tooltips[prop.name] = TEXT["choose_date"]
         elif prop.type is Mask:
             tooltips[prop.name] = TEXT["choose_mask"]
+        elif prop.type is IconName:
+            tooltips[prop.name] = TEXT["pick_icon"]
+        elif prop.type is Shortcut:
+            tooltips[prop.name] = TEXT["choose_shortcut"]
         choose = self._chooser(node_ids, pick, current, apply)
         button = _small_button(
             ft.Icons.EXPAND_MORE, tooltips.get(prop.name, TEXT["choose_color"]), choose

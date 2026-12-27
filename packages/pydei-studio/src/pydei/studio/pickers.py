@@ -8,7 +8,15 @@ from pathlib import Path
 
 import flet as ft
 
-from pydei.core import COLOR_ROLES, COLUMN_FORMATS, TEXT_ALIGN, PropSpec, check_value, get_spec
+from pydei.core import (
+    COLOR_ROLES,
+    COLUMN_FORMATS,
+    TEXT_ALIGN,
+    PropSpec,
+    check_value,
+    get_spec,
+    shortcut_text,
+)
 from pydei.designer import IMAGE_TYPES, FileOpError, add_image, assets_dir, list_images, ops
 from pydei.runtime.dates import calendar, chosen_date
 from pydei.runtime.renderer import flet_color
@@ -16,6 +24,21 @@ from pydei.runtime.renderer import flet_color
 from .fonts import installed_fonts
 from .strings import MASKS, TEXT
 
+_ICONS_SHOWN = 120
+# What the applications of Windows have most.
+COMMON_ICONS = (
+    *("add", "edit", "delete", "save", "close", "check", "cancel", "search", "refresh", "undo"),
+    *("redo", "content_copy", "content_cut", "content_paste", "print", "folder", "folder_open"),
+    *("description", "file_open", "note_add", "upload", "download", "attach_file", "share"),
+    *("home", "settings", "person", "group", "backup", "badge", "lock", "logout", "login"),
+    *("arrow_back", "arrow_forward", "arrow_upward", "arrow_downward", "menu", "more_vert"),
+    *("filter_alt", "sort", "list", "table_chart", "bar_chart", "pie_chart", "calendar_month"),
+    *("schedule", "email", "phone", "chat", "notifications", "star", "favorite", "bookmark"),
+    *("attach_money", "payments", "receipt_long", "account_balance", "credit_card", "savings"),
+    *("shopping_cart", "store", "inventory_2", "local_shipping", "qr_code", "calculate"),
+    *("info", "help", "warning", "error", "visibility", "visibility_off", "link", "image"),
+    *("play_arrow", "pause", "stop", "build", "cloud", "language", "location_on", "exit_to_app"),
+)
 _HUES = 12
 _LIGHTNESS = (0.9, 0.75, 0.6, 0.45, 0.3)
 
@@ -222,6 +245,88 @@ async def pick_mask(page: ft.Page, current: str | None) -> str | None:
         return ft.Column([line(*mask) for mask in MASKS], width=360, tight=True, spacing=0)
 
     return await _choose(page, TEXT["choose_mask"], content, TEXT["no_mask"])
+
+
+def _icon_names() -> list[str]:
+    """One of each: the other ones are the same icon with another drawing."""
+    names = (icon.name.lower() for icon in ft.Icons)
+    return [n for n in names if not n.endswith(("_outlined", "_rounded", "_sharp"))]
+
+
+async def pick_icon(page: ft.Page, current: str | None) -> str | None:
+    names = _icon_names()
+
+    def content(choose: Callable[[str], None]) -> ft.Control:
+        found = ft.GridView(expand=True, max_extent=44, spacing=2, run_spacing=2)
+        nothing = ft.Text(TEXT["no_icons"], size=13, visible=False)
+
+        def button(name: str) -> ft.Control:
+            return ft.IconButton(
+                getattr(ft.Icons, name.upper()),
+                tooltip=name,
+                icon_color=ft.Colors.PRIMARY if name == current else None,
+                on_click=lambda e: choose(name),
+            )
+
+        def show(e: ft.Event | None) -> None:
+            wanted = (search.value or "").strip().lower().replace(" ", "_")
+            # The ones that start with the text come first.
+            some = sorted((n for n in names if wanted in n), key=lambda n: not n.startswith(wanted))
+            some = some[:_ICONS_SHOWN] if wanted else list(COMMON_ICONS)
+            found.controls = [button(name) for name in some]
+            nothing.visible = not some
+            if e is not None:
+                column.update()
+
+        search = ft.TextField(
+            hint_text=TEXT["search_icons"],
+            prefix_icon=ft.Icons.SEARCH,
+            dense=True,
+            text_size=13,
+            autofocus=True,
+            on_change=show,
+        )
+        stretch = ft.CrossAxisAlignment.STRETCH
+        column = ft.Column([search, nothing, found], width=420, height=380)
+        column.horizontal_alignment = stretch
+        show(None)
+        return column
+
+    return await _choose(page, TEXT["pick_icon"], content, TEXT["no_icon"])
+
+
+_SHORTCUT: PropSpec = get_spec("MenuItem").prop("shortcut")
+
+
+async def pick_shortcut(page: ft.Page, current: str | None) -> str | None:
+    """The keys that the user presses. Meanwhile the ones of the Studio do nothing."""
+    before, chosen = page.on_keyboard_event, current or ""
+    shown = ft.Text(chosen or TEXT["press_keys"], size=16)
+    error = ft.Text(size=12, color=ft.Colors.ERROR)
+    column = ft.Column([shown, error], width=360, tight=True)
+
+    def on_key(e: ft.KeyboardEvent) -> None:
+        nonlocal chosen
+        held = e.key.split(" ")[0] in ("Control", "Shift", "Alt", "Meta")
+        if held or not (e.ctrl or e.alt) and e.key in ("Tab", "Enter", "Escape", " "):
+            return
+        text = shortcut_text(e.key, e.ctrl, e.alt, e.shift)
+        error.value = check_value(_SHORTCUT, text) or ""
+        if not error.value:
+            chosen = text
+        shown.value = text
+        column.update()
+
+    page.on_keyboard_event = on_key
+    try:
+        return await _choose(
+            page,
+            TEXT["choose_shortcut"],
+            lambda choose: column,
+            accept=lambda close: None if error.value else close(chosen),
+        )
+    finally:
+        page.on_keyboard_event = before
 
 
 async def pick_options(page: ft.Page, current: Sequence[str] | None) -> list[str] | None:

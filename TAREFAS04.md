@@ -49,7 +49,7 @@ Os passos da release estão na tarefa 30.
 | 23 | Select com valor e busca | RF-011 | 7 | Concluída |
 | 24 | Table: ordenar, formatar, colorir e selecionar várias | RF-011 | 9, 20, 21 | Concluída |
 | 25 | Telas na mesma janela | RF-011, §23.2 | 9 | Concluída |
-| 26 | Menu, barra de ferramentas e atalhos | RF-011, §8.1 | 24, 25 | Pendente |
+| 26 | Menu, barra de ferramentas e atalhos | RF-011, §8.1 | 24, 25 | Concluída |
 | 27 | Escolher arquivos e pastas | RF-011 | — | Pendente |
 | 28 | Componentes de apoio | RF-011, §8.1 | 7 | Pendente |
 | 29 | Guia: designer e componentes | §19.6 | 3–12, 14, 17–28 | Pendente |
@@ -534,11 +534,11 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - Menu de contexto, principalmente na Table.
 - Atalhos como F2 e Ctrl+N. As teclas do runtime (Esc, Enter e as setas da Table) continuam funcionando.
 
-**Perguntas abertas:**
-- O mesmo comando no menu, na barra e no atalho vira uma ação única, como no Delphi, ou cada um aponta para o mesmo método?
-- O menu é um componente do formulário ou uma parte da janela, que continua ao trocar de tela?
+**Decisões (2026-12-27):** cada item aponta para o mesmo método; a ação única do Delphi fica como pendência. O menu é um componente do formulário principal e continua no lugar quando a tela do FormView troca. O menu de contexto tem submenus.
 
 **Pronto quando:** o mesmo método roda pelo menu, pela barra, pelo atalho e pelo menu de contexto.
+
+**Resultado:** seis componentes na categoria Menus, `icon` e `shortcut` no Button e `context_menu` em onze componentes. Os itens entram pelo botão direito, e o Inspector tem uma janela de ícones e outra que lê as teclas. Na Table, o botão direito seleciona a linha antes de abrir o menu. O menu ainda não abre com Alt ou F10.
 
 ## 27. Escolher arquivos e pastas
 

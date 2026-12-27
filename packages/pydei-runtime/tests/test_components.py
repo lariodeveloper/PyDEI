@@ -2,7 +2,7 @@ import uuid
 
 import pytest
 
-from pydei.core import REGISTRY, ROOTS, Node
+from pydei.core import REGISTRY, ROOTS, Node, can_contain
 from pydei.runtime.components import COMPONENT_CLASSES, Component, Label
 from pydei.runtime.renderer import build_control
 
@@ -76,9 +76,9 @@ def test_every_property_is_typed():
         typed = {k for c in cls.__mro__ for k in getattr(c, "__annotations__", {})}
         typed |= {"form"} if name == "FormView" else set()  # it is a Python property
         assert {p.name for p in REGISTRY[name].props} <= typed
-        if name != "Tab":
-            given = {p.name for spec in REGISTRY.values() for p in spec.child_props}
-            assert given <= typed
+        for spec in REGISTRY.values():
+            if can_contain(spec.type, name):
+                assert {p.name for p in spec.child_props} <= typed
 
 
 def test_invalid_choice_is_value_error():

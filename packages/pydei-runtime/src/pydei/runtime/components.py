@@ -53,6 +53,7 @@ class Component:
     _props: dict[str, PropSpec]
     _parent_type: str | None
     _values: dict[str, object]
+    _owner: "Form"
 
     def __init__(
         self, node: Node, control: ft.Control, box: ft.Control, parent_type: str | None = None
@@ -88,6 +89,29 @@ class Component:
         """Whether the user can click it. Before it is on screen, its box is not its parent."""
         return is_enabled(self._control) and is_enabled(self._box)
 
+    def _give_menu(self) -> None:
+        """The right button opens the ContextMenu of `context_menu`."""
+        if not self._values.get("context_menu") or isinstance(self._box.data, _HasMenu):
+            return
+
+        async def on_up(e: ft.TapEvent) -> None:
+            menu = self._owner.components.get(self._values["context_menu"])
+            if not isinstance(menu, ContextMenu) or not is_enabled(self._box):
+                return
+            table = self._control if isinstance(self._control, TableView) else None
+            if table is not None:
+                await table.point(e.local_position.y)
+            at = e.global_position
+            await menu._control.show(self._box.page, at.x, at.y)
+            if table is not None:
+                await table.keys.focus()
+
+        self._box.data = _HasMenu()
+        # With no color, what is empty would not take the mouse.
+        inside = ft.Container(self._box.content, bgcolor=ft.Colors.TRANSPARENT)
+        self._box.content = ft.GestureDetector(inside, on_secondary_tap_up=on_up)
+        request_update(self._box)
+
     def __dir__(self) -> list[str]:
         """The name and the properties: what a debugger shows inside the component."""
         return ["name", *self._values]
@@ -122,8 +146,14 @@ class Component:
         request_update(apply_prop(self._control, self._box, self.type, name, self._values))
         if self.type == "Tab" and name == "label":
             request_update(self._box.data)  # the header is not in the box
+        if name == "context_menu":
+            self._give_menu()
         if name in ("visible", "selected_index"):
             call_on_loop(screens.sight_changed)
+
+
+class _HasMenu:
+    """In the data of a box whose right button opens a menu."""
 
 
 class _Visual(Component):
@@ -166,6 +196,7 @@ class Column(_Visual):
     horizontal_alignment: str
     disabled: bool
     scroll: bool
+    context_menu: str
 
 
 class Row(_Visual):
@@ -177,6 +208,7 @@ class Row(_Visual):
     wrap: bool
     disabled: bool
     scroll: bool
+    context_menu: str
 
 
 class Grid(_Visual):
@@ -186,6 +218,7 @@ class Grid(_Visual):
     spacing: int
     run_spacing: int
     disabled: bool
+    context_menu: str
 
 
 class Stack(_Visual):
@@ -194,6 +227,7 @@ class Stack(_Visual):
     width: int
     height: int
     disabled: bool
+    context_menu: str
 
 
 class TabView(_Visual):
@@ -201,6 +235,7 @@ class TabView(_Visual):
 
     selected_index: int
     disabled: bool
+    context_menu: str
 
 
 class Tab(Component):
@@ -220,10 +255,10 @@ class FormView(_Visual):
     """The place of another form of the app: self.screen.form = Customers()"""
 
     _control: ft.Container
-    _owner: "Form"
     _form: "Form | None" = None
     _made = False  # the form chosen in the designer is made once, when it comes into sight
     disabled: bool
+    context_menu: str
 
     @property
     def form(self) -> "Form | None":
@@ -284,17 +319,21 @@ class Label(_WithText):
     size: int
     text_align: str
     max_lines: int | None
+    context_menu: str
 
 
 class Button(_WithText):
     """A button. `on_click` runs when the user clicks it."""
 
     text: str
+    icon: str
     disabled: bool
     autofocus: bool
     default: bool
     cancel: bool
     result: str
+    shortcut: str
+    context_menu: str
 
 
 class TextField(_WithText):
@@ -495,6 +534,7 @@ class Image(_Visual):
     src: str
     fit: str
     semantics_label: str
+    context_menu: str
 
 
 class Table(_Visual):
@@ -509,6 +549,7 @@ class Table(_Visual):
     autofocus: bool
     multi_select: bool
     page_size: int
+    context_menu: str
 
     def __dir__(self) -> list[str]:
         return [*super().__dir__(), "rows", "selected_index", "checked_rows", "row_color"]
@@ -595,7 +636,56 @@ class Table(_Visual):
         run_on_page(self._control, self._control.show_selected)
 
 
+class MenuBar(Component):
+    """The menus of the form, side by side at its top."""
+
+    bgcolor: str | None
+    disabled: bool
+    visible: bool
+
+
+class Menu(Component):
+    """Items that open under a text of a MenuBar, or beside an item."""
+
+    text: str
+    icon: str
+    disabled: bool
+    visible: bool
+
+
+class MenuItem(Component):
+    """A command. `on_click` runs when the user clicks it, or types its `shortcut`."""
+
+    text: str
+    icon: str
+    shortcut: str
+    checked: bool
+    disabled: bool
+    visible: bool
+
+
+class Separator(Component):
+    """A line between the items of a menu, or between the buttons of a ToolBar."""
+
+    visible: bool
+
+
+class ContextMenu(Component):
+    """What the right button opens in the components with its name in `context_menu`."""
+
+
+class ToolBar(_Visual):
+    """Its components side by side. The buttons have no background."""
+
+    spacing: int
+    disabled: bool
+    context_menu: str
+
+
 _LAYOUTS = (Column, Row, Grid, Stack, FormView, TabView, Tab)
 _CONTROLS = (Label, Button, TextField, TextArea, CheckBox, Select, DatePicker, NumberField)
 _CONTROLS += (Image, Table)
-COMPONENT_CLASSES: dict[str, type[Component]] = {c.__name__: c for c in _LAYOUTS + _CONTROLS}
+_MENUS = (MenuBar, Menu, MenuItem, Separator, ContextMenu, ToolBar)
+COMPONENT_CLASSES: dict[str, type[Component]] = {
+    c.__name__: c for c in _LAYOUTS + _CONTROLS + _MENUS
+}

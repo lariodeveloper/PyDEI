@@ -8,10 +8,10 @@ from pathlib import Path
 
 import flet as ft
 
-from pydei.core import Node, load_form
+from pydei.core import FormDocument, Node, load_form
 
 from . import screens
-from .components import COMPONENT_CLASSES, Button, Component, FormView
+from .components import COMPONENT_CLASSES, Button, Component, FormView, MenuItem
 from .events import Event, dispatch, report_error
 from .renderer import EVENT_ATTRS, build_control
 from .typed_field import TypedField
@@ -87,9 +87,15 @@ class Form:
         component = COMPONENT_CLASSES.get(node.type, Component)(node, control, box, parent_type)
         setattr(self, node.name, component)
         self.components[node.name] = component
+        object.__setattr__(component, "_owner", self)
+        component._give_menu()
         if node.type == "FormView":
-            object.__setattr__(component, "_owner", self)
             self._has_views = True
+        elif node.type == "ContextMenu":
+            for item in FormDocument(schema_version=1, form=node).iter_nodes():
+                if item.type == "MenuItem":
+                    click = self.components[item.name]._control
+                    click.on_click = control.closes_first(click.on_click)
         elif node.type == "TabView":
             control.on_change = self._tab_opener(control.on_change)
         submits = False
@@ -135,9 +141,18 @@ class Form:
         buttons = (c for c in self.components.values() if isinstance(c, Button))
         return next((b for b in buttons if getattr(b, role)), None)
 
+    def _command(self, shortcut: str) -> Button | MenuItem | None:
+        """The first one with the shortcut, of the ones that the user could click."""
+        for each in self.components.values():
+            if isinstance(each, Button | MenuItem) and each.shortcut == shortcut:
+                if each._usable():
+                    return each
+        return None
+
     async def _press(self, role: str) -> bool:
-        """Click the button with this role, if the user could. False: there is none."""
-        button = self._button(role)
+        """Click the button with this role, or with this shortcut, if the user could. False:
+        there is none."""
+        button = self._button(role) if role in ("default", "cancel") else self._command(role)
         if button is None:
             return False
         if button._usable() and button._control.on_click is not None:

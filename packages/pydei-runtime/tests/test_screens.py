@@ -335,7 +335,9 @@ def test_the_buttons_of_the_screen_come_first(app):
 
     async def steps(app):
         async def key(name):
-            await app.page.on_keyboard_event(SimpleNamespace(key=name))
+            await app.page.on_keyboard_event(
+                SimpleNamespace(key=name, ctrl=False, alt=False, shift=False)
+            )
 
         main, people, bills = app.form, app.make("people")(), app.make("bills")()
         for form in (main, people, bills):

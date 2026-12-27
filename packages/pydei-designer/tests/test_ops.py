@@ -2,6 +2,7 @@ from copy import deepcopy
 
 import pytest
 
+from pydei.designer import ops
 from pydei.designer.ops import (
     OperationError,
     add_component,
@@ -694,3 +695,74 @@ def test_numbers_of_a_number_field(make_doc):
     set_prop(doc, price.id, "max_value", "9.99")  # and the value is out
     set_prop(doc, price.id, "min_value", "")
     assert price.props == {"max_value": "9.99"}
+
+
+def test_where_menus_and_tool_bars_go(make_doc):
+    doc = make_doc(["button1"])
+    column = doc.form.children[0]
+    menu = add_component(doc, "ContextMenu", column.id, 1, (3, 4))
+    bar = add_component(doc, "MenuBar", column.id, 1)
+    tools = add_component(doc, "ToolBar", *ops.home(doc, "ToolBar"))
+    assert doc.form.children == [bar, menu, tools, column] and menu.props == {}
+    with pytest.raises(OperationError, match="already has a MenuBar"):
+        add_component(doc, "MenuBar", doc.form.id, 0)
+    remove_components(doc, [column.id])
+    assert ops.home(doc, "ContextMenu") == (doc.form.id, 3)
+
+
+def test_a_new_menu_has_an_item(make_doc):
+    doc = make_doc([])
+    bar = add_component(doc, "MenuBar", doc.form.id, 0)
+    [menu] = bar.children
+    [item] = menu.children
+    assert (menu.type, menu.props) == ("Menu", {"text": "Menu 1"})
+    assert (item.type, item.props) == ("MenuItem", {"text": "Item 1"})
+
+
+def with_menu(doc):
+    menu = add_component(doc, "ContextMenu", doc.form.id, 0)
+    table = add_component(doc, "Table", doc.form.children[1].id, 0)
+    set_prop(doc, table.id, "context_menu", menu.name)
+    return menu, table
+
+
+def test_the_name_of_a_context_menu_follows_it(make_doc):
+    doc = make_doc(["button1"])
+    menu, table = with_menu(doc)
+    rename_component(doc, menu.id, "row_menu")
+    assert table.props["context_menu"] == "row_menu"
+    remove_components(doc, [menu.id])
+    assert "context_menu" not in table.props
+
+
+def test_paste_a_context_menu(make_doc):
+    doc = make_doc(["button1"])
+    menu, table = with_menu(doc)
+    [copy, copied] = paste_components(doc, [menu, table], doc.form.id, 0, True)
+    assert copied.props["context_menu"] == copy.name != menu.name
+    assert table.props["context_menu"] == menu.name
+    other = make_doc(["button1"])
+    [copied] = paste_components(other, [table], other.form.id, 0, True)
+    assert "context_menu" not in copied.props
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [("ctrl + shift+n", "Ctrl+Shift+N"), ("shift+ctrl+n", "Ctrl+Shift+N"), ("f2", "F2")],
+)
+def test_a_typed_shortcut(make_doc, text, value):
+    doc = make_doc(["button1"])
+    button = doc.form.children[0].children[0]
+    set_prop(doc, button.id, "shortcut", text)
+    assert button.props["shortcut"] == value
+    with pytest.raises(OperationError, match="'super.n' is not a shortcut"):
+        set_prop(doc, button.id, "shortcut", "super+n")
+
+
+def test_who_has_the_shortcut(make_doc):
+    doc = make_doc(["button1", "button2"])
+    first, second = doc.form.children[0].children
+    assert ops.shortcut_owner(doc, first.id) is None
+    for node in (first, second):
+        set_prop(doc, node.id, "shortcut", "F2")
+    assert ops.shortcut_owner(doc, first.id) is second

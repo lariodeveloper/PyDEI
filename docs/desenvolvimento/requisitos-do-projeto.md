@@ -1601,6 +1601,7 @@ Os principais resultados esperados são:
 | Valor e busca do Select (0.4) | `options` é uma lista de textos ou, só no código, um dicionário com o texto de cada valor. `search`, definida no designer, troca o menu por uma janela de busca (spec `2026-12-27-select-value-design.md`). |
 | Table como lista (0.4) | O número de uma linha é sempre o de `rows`, em qualquer ordem ou página. Ordenar pelo cabeçalho, formato por coluna, `row_color`, `multi_select` com caixas e `page_size` (spec `2026-12-27-table-list-design.md`). |
 | Telas na mesma janela (0.4) | `FormView` é a área em que outro `Form` aparece, posto pelo código ou escolhido no designer. Guardar o objeto mantém a tela viva. Evento `on_show`; ao fechar, as telas guardadas também são perguntadas (spec `2026-12-27-screens-design.md`). |
+| Menus e atalhos (0.4) | `MenuBar`, `Menu`, `MenuItem`, `Separator`, `ContextMenu` e `ToolBar` são componentes, e cada um aponta para o método; não há uma ação única. `Button` e `MenuItem` têm `shortcut`, e onze componentes têm `context_menu`. O menu de contexto aceita submenus (spec `2026-12-27-menus-design.md`). |
 | Modo de confiança (0.4) | A resposta fica por pasta nas preferências do Studio, inclusive a de abrir restrito. No modo restrito não há Run, Debug, `uv` nem language server; o designer e o preview funcionam, porque não importam código do projeto. File > Stop Trusting This Project revoga na hora. |
 
 ## 23.2. Pontos que precisam de validação

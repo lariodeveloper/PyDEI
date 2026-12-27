@@ -160,3 +160,11 @@ def test_a_form_inside_another(state):
     assert inner.formview1.control.content.value == "formview1: main_window"  # it has no end
     assert form.gone.control.content.value == "gone: gone"
     assert form.none.control.content.value == "none: the form comes from the code"
+
+
+def test_menus_in_the_preview(state):
+    for kind in ("MenuBar", "ContextMenu"):
+        state.add(kind)
+    preview = opened(state)
+    assert preview.box.padding == 0
+    assert isinstance(preview.form.menubar1.control, ft.MenuBar)

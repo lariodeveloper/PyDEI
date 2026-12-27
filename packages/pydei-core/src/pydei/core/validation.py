@@ -22,10 +22,13 @@ from .registry import (
     Columns,
     Date,
     FormName,
+    IconName,
     Mask,
+    MenuName,
     Number,
     Options,
     PropSpec,
+    Shortcut,
     Spacing,
     can_contain,
     get_spec,
@@ -111,6 +114,29 @@ def _check_number(value: object) -> str | None:
     return f"{value!r} is not a number: use a dot, such as 1234.50"
 
 
+def shortcut_text(key: str, ctrl: bool = False, alt: bool = False, shift: bool = False) -> str:
+    """The keys as a Shortcut has them, valid or not."""
+    held = [name for name, down in (("Ctrl", ctrl), ("Alt", alt), ("Shift", shift)) if down]
+    return "+".join([*held, key[:1].upper() + key[1:].lower()])
+
+
+def _check_shortcut(value: object) -> str | None:
+    if not isinstance(value, str):
+        return f"expected a shortcut, got {type(value).__name__}"
+    if value in ("", "Insert", "Delete"):
+        return None
+    # Ctrl and Alt together are AltGr, which writes characters.
+    if not re.fullmatch(
+        r"(Ctrl\+|Alt\+)(Shift\+)?[A-Z0-9]|(Ctrl\+|Alt\+)?(Shift\+)?F([1-9]|1[0-2])", value
+    ):
+        return (
+            f"{value!r} is not a shortcut: use Ctrl or Alt with a letter or a number, or F1 to F12"
+        )
+    if value == "Alt+F4" or re.fullmatch(r"Ctrl\+[ACVXYZ]", value):
+        return f"Windows already uses {value}"
+    return None
+
+
 def _check_options(value: object) -> str | None:
     if not isinstance(value, list | tuple):
         return f"expected a list of texts, got {type(value).__name__}"
@@ -164,6 +190,17 @@ def check_value(prop: PropSpec, value: object) -> str | None:
         if not isinstance(value, str):
             return f"expected the name of a form, got {type(value).__name__}"
         return f"{value!r} is not the name of a form" if value and not _is_name(value) else None
+    if prop.type is MenuName:
+        if not isinstance(value, str):
+            return f"expected the name of a menu, got {type(value).__name__}"
+        return f"{value!r} is not the name of a menu" if value and not _is_name(value) else None
+    if prop.type is IconName:
+        if not isinstance(value, str):
+            return f"expected the name of an icon, got {type(value).__name__}"
+        ok = re.fullmatch("[a-z0-9_]*", value)
+        return None if ok else f"{value!r} is not the name of an icon, such as add_circle"
+    if prop.type is Shortcut:
+        return _check_shortcut(value)
     if prop.type is Mask:
         return _check_mask(value)
     if prop.type is Number:
@@ -280,4 +317,9 @@ def validate(doc: FormDocument, *, form_name: str | None = None) -> list[Issue]:
             visit(child, f"{path}.children[{i}]", node.type)
 
     visit(doc.form, "form")
+    menus = {node.name for node in doc.iter_nodes() if node.type == "ContextMenu"}
+    for node in doc.iter_nodes():
+        menu = node.props.get("context_menu")
+        if menu and menu not in menus:
+            warning(f"{node.name}.context_menu", f"There is no ContextMenu {menu!r}")
     return issues

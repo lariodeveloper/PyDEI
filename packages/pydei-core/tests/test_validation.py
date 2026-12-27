@@ -9,16 +9,20 @@ from pydei.core import (
     FormDocument,
     FormError,
     FormName,
+    IconName,
     Mask,
+    MenuName,
     Node,
     Number,
     Options,
     PropSpec,
+    Shortcut,
     check_value,
     get_spec,
     is_valid_name,
     load_form,
     save_form,
+    shortcut_text,
     validate,
 )
 
@@ -419,3 +423,59 @@ def test_a_number_is_between_its_limits():
 )
 def test_masks(value, message):
     assert check_value(PropSpec("mask", Mask, ""), value) == message
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        *("", "F2", "F12", "Shift+F2", "Ctrl+N", "Ctrl+1", "Alt+N", "Ctrl+Shift+S", "Alt+Shift+F2"),
+        *("Insert", "Delete"),
+    ],
+)
+def test_shortcuts(value):
+    assert check_value(PropSpec("shortcut", Shortcut, ""), value) is None
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        *("N", "Shift+N", "ctrl+n", "Ctrl+Alt+N", "Shift+Ctrl+N", "F13", "F0", "Ctrl+", "Escape"),
+        *("Shift+Delete", "Ctrl+Insert"),
+    ],
+)
+def test_what_is_not_a_shortcut(value):
+    message = check_value(PropSpec("shortcut", Shortcut, ""), value)
+    assert message.startswith(f"{value!r} is not a shortcut")
+
+
+def test_shortcuts_of_windows():
+    prop = PropSpec("shortcut", Shortcut, "")
+    for value in ("Ctrl+C", "Ctrl+Z", "Alt+F4"):
+        assert check_value(prop, value) == f"Windows already uses {value}"
+    assert check_value(prop, 2) == "expected a shortcut, got int"
+
+
+def test_the_text_of_a_shortcut():
+    assert shortcut_text("n", ctrl=True, shift=True) == "Ctrl+Shift+N"
+    assert shortcut_text("F2", alt=True) == "Alt+F2"
+    assert shortcut_text("DELETE") == "Delete"
+    assert shortcut_text("") == ""
+
+
+def test_names_of_icons_and_menus():
+    icon, menu = PropSpec("icon", IconName, ""), PropSpec("context_menu", MenuName, "")
+    assert check_value(icon, "") is check_value(icon, "add_circle") is None
+    assert "is not the name of an icon" in check_value(icon, "Add Circle")
+    assert check_value(icon, 1) == "expected the name of an icon, got int"
+    assert check_value(menu, "") is check_value(menu, "row_menu") is None
+    assert check_value(menu, "row menu") == "'row menu' is not the name of a menu"
+    assert check_value(menu, 1) == "expected the name of a menu, got int"
+
+
+def test_a_menu_that_is_not_there():
+    doc = doc_with(node("Table", "table1", props={"context_menu": "row_menu"}))
+    [issue] = validate(doc)
+    assert issue.severity == "warning"
+    assert issue.message == "There is no ContextMenu 'row_menu'"
+    doc.form.children.append(node("ContextMenu", "row_menu"))
+    assert validate(doc) == []

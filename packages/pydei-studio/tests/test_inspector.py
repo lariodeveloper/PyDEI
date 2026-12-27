@@ -583,3 +583,30 @@ def test_choose_the_form_of_a_view(state, inspector):
     editor.value = editor.options[0].key
     editor.on_select(None)
     assert "form" not in view.props and editor.value == editor.options[0].key
+
+
+def test_choose_a_context_menu(state, inspector):
+    table = add(state, "Table")
+    state.add("ContextMenu")
+    state.select(table.id)
+    editor = inspector.editors["context_menu"]
+    assert [option.text for option in editor.options] == [TEXT["no_menu"], "contextmenu1"]
+    editor.value = "contextmenu1"
+    editor.on_select(None)
+    assert table.props["context_menu"] == "contextmenu1"
+
+
+def test_an_icon_and_a_shortcut(state, inspector, monkeypatch):
+    picked(monkeypatch, "pick_icon", "add")
+    picked(monkeypatch, "pick_shortcut", "Ctrl+N")
+    first = add(state, "Button")
+    press(inspector.pickers["icon"])
+    press(inspector.pickers["shortcut"])
+    assert (first.props["icon"], first.props["shortcut"]) == ("add", "Ctrl+N")
+    assert inspector.editors["shortcut"].helper is None
+    second = add(state, "Button")
+    write(inspector.editors["shortcut"], "ctrl + n")
+    assert second.props["shortcut"] == inspector.editors["shortcut"].value == "Ctrl+N"
+    assert inspector.editors["shortcut"].helper == TEXT["shortcut_taken"].format(name=first.name)
+    write(inspector.editors["shortcut"], "Ctrl+C")
+    assert "Windows already uses" in inspector.editors["shortcut"].error

@@ -76,6 +76,18 @@ class FormName:
     """Property type: the name of a form in the same folder, without .pydeiform, or ""."""
 
 
+class Shortcut:
+    """Property type: the keys of a command, such as "Ctrl+N" or "F2"."""
+
+
+class IconName:
+    """Property type: the name of a Material icon, such as "add_circle", or ""."""
+
+
+class MenuName:
+    """Property type: the name of a ContextMenu of the form, or ""."""
+
+
 class Options:
     """Property type: a list of different texts, one line each."""
 
@@ -122,6 +134,12 @@ _MIN_SIZE = tuple(
 )
 
 
+_VISIBLE = PropSpec("visible", bool, True, category="Behavior")
+_ICON = PropSpec("icon", IconName, "")
+_SHORTCUT = PropSpec("shortcut", Shortcut, "", category="Behavior")
+_CONTEXT_MENU = PropSpec("context_menu", MenuName, "", category="Behavior")
+
+
 def _box(inner: int | None) -> tuple[PropSpec, ...]:
     """What every component has. `inner`: the default padding and radius (None: Material's)."""
     return (
@@ -135,7 +153,7 @@ def _box(inner: int | None) -> tuple[PropSpec, ...]:
         PropSpec("padding", Spacing, inner, category="Layout"),
         _BGCOLOR,
         PropSpec("border_radius", int, inner, category="Appearance", minimum=0),
-        PropSpec("visible", bool, True, category="Behavior"),
+        _VISIBLE,
     )
 
 
@@ -203,6 +221,7 @@ _SPECS = (
             *_box(0),
             _DISABLED,
             _SCROLL,
+            _CONTEXT_MENU,
         ),
         (),
     ),
@@ -219,6 +238,7 @@ _SPECS = (
             *_box(0),
             _DISABLED,
             _SCROLL,
+            _CONTEXT_MENU,
         ),
         (),
     ),
@@ -233,6 +253,7 @@ _SPECS = (
             PropSpec("run_spacing", int, 10, category="Layout"),
             *_box(0),
             _DISABLED,
+            _CONTEXT_MENU,
         ),
         (),
         (PropSpec("column_span", int, 1, category="Layout", minimum=1),),
@@ -246,6 +267,7 @@ _SPECS = (
             # With no size, Flutter makes it infinite when all its children have a position.
             *(replace(p, default=_STACK_SIZE.get(p.name, p.default)) for p in _box(0)),
             _DISABLED,
+            _CONTEXT_MENU,
         ),
         (),
         tuple(PropSpec(side, int, None, category="Layout", minimum=0) for side in SIDES),
@@ -254,7 +276,7 @@ _SPECS = (
         "FormView",
         "Layouts",
         False,
-        (PropSpec("form", FormName, ""), _TOOLTIP, *_box(0), _DISABLED),
+        (PropSpec("form", FormName, ""), _TOOLTIP, *_box(0), _DISABLED, _CONTEXT_MENU),
         (),
     ),
     ComponentSpec(
@@ -266,6 +288,7 @@ _SPECS = (
             _TOOLTIP,
             *_box(0),
             _DISABLED,
+            _CONTEXT_MENU,
         ),
         ("on_change",),
     ),
@@ -296,6 +319,7 @@ _SPECS = (
             _TEXT_ALIGN,
             PropSpec("max_lines", int, None, category="Typography", minimum=1),
             *_box(0),
+            _CONTEXT_MENU,
         ),
         (),
     ),
@@ -305,6 +329,7 @@ _SPECS = (
         False,
         (
             PropSpec("text", str, "Button"),
+            _ICON,
             _TOOLTIP,
             *_text(_AUTO_SIZE),
             *_box(None),
@@ -313,6 +338,8 @@ _SPECS = (
             PropSpec("default", bool, False, category="Behavior"),
             PropSpec("cancel", bool, False, category="Behavior"),
             PropSpec("result", str, "", category="Behavior"),
+            _SHORTCUT,
+            _CONTEXT_MENU,
         ),
         ("on_click",),
     ),
@@ -443,6 +470,7 @@ _SPECS = (
             PropSpec("semantics_label", str, "", category="Accessibility"),
             PropSpec("fit", str, "contain", IMAGE_FIT, category="Appearance"),
             *_box(0),
+            _CONTEXT_MENU,
         ),
         (),
     ),
@@ -459,9 +487,43 @@ _SPECS = (
             _AUTOFOCUS,
             PropSpec("multi_select", bool, False, category="Behavior"),
             PropSpec("page_size", int, 0, category="Behavior", minimum=0),
+            _CONTEXT_MENU,
         ),
         ("on_select", "on_open", "on_check"),
     ),
+    ComponentSpec("MenuBar", "Menus", True, (_BGCOLOR, _DISABLED, _VISIBLE), ()),
+    ComponentSpec(
+        "ToolBar",
+        "Menus",
+        True,
+        (
+            _TOOLTIP,
+            replace(_SPACING, default=4),
+            *(replace(p, default=4 if p.name == "padding" else p.default) for p in _box(0)),
+            _DISABLED,
+            _CONTEXT_MENU,
+        ),
+        (),
+    ),
+    ComponentSpec("ContextMenu", "Menus", True, (), ()),
+    ComponentSpec(
+        "Menu", "Menus", True, (PropSpec("text", str, "Menu"), _ICON, _DISABLED, _VISIBLE), ()
+    ),
+    ComponentSpec(
+        "MenuItem",
+        "Menus",
+        False,
+        (
+            PropSpec("text", str, "Item"),
+            _ICON,
+            _SHORTCUT,
+            PropSpec("checked", bool, False, category="Behavior"),
+            _DISABLED,
+            _VISIBLE,
+        ),
+        ("on_click",),
+    ),
+    ComponentSpec("Separator", "Menus", False, (_VISIBLE,), ()),
 )
 
 REGISTRY: dict[str, ComponentSpec] = {s.type: s for s in _SPECS}
@@ -479,6 +541,20 @@ def node_props(type_name: str, parent_type: str | None = None) -> tuple[PropSpec
     return spec.props + (parent.child_props if parent else ())
 
 
+# Each of these goes only in the ones it has here...
+_PLACES = {
+    "Tab": ("TabView",),
+    "MenuBar": ("Form",),
+    "ContextMenu": ROOTS,
+    "Menu": ("MenuBar", "Menu", "ContextMenu"),
+    "MenuItem": ("Menu", "ContextMenu"),
+    "Separator": ("Menu", "ContextMenu", "ToolBar"),
+}
+_TAKE_ONLY_THEM = ("TabView", "MenuBar", "Menu", "ContextMenu")  # ...and these take no others
+
+
 def can_contain(parent_type: str, child_type: str) -> bool:
-    """Whether a container takes the component: a TabView has only tabs, and only it has them."""
-    return child_type not in ROOTS and (parent_type == "TabView") == (child_type == "Tab")
+    """Whether a container takes the component."""
+    if child_type in _PLACES:
+        return parent_type in _PLACES[child_type]
+    return child_type not in ROOTS and parent_type not in _TAKE_ONLY_THEM

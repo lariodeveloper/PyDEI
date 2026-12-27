@@ -150,7 +150,7 @@ These are the components of this version. Every one except the Form also has a `
 
 ### Common properties
 
-Every component except the Form and the Dialog has the ones marked *all*.
+Every component has the ones marked *all*, except the Form, the Dialog, the Tab and the parts of a menu.
 
 | Property | Default | Components | What it does |
 |---|---|---|---|
@@ -167,7 +167,8 @@ Every component except the Form and the Dialog has the ones marked *all*.
 | `bgcolor` | auto | all | Background color |
 | `border_radius` | `0`, auto in `Button`, `TextField`, `TextArea`, `Select`, `DatePicker` and `NumberField` | all | How round the corners are |
 | `visible` | on | all | Off hides the component, and the others take its place. The designer shows it faded |
-| `disabled` | off | `Column`, `Row`, `Grid`, `Stack`, `FormView`, `TabView`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField`, `Table` | It cannot be used. In a container, neither can what is inside |
+| `context_menu` | empty | `Column`, `Row`, `Grid`, `Stack`, `FormView`, `TabView`, `Label`, `Button`, `Image`, `Table`, `ToolBar` | The [ContextMenu](#contextmenu) that the right button opens |
+| `disabled` | off | `Column`, `Row`, `Grid`, `Stack`, `FormView`, `TabView`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField`, `Table`, `ToolBar` | It cannot be used. In a container, neither can what is inside |
 | `color` | auto | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField` | Color of the text |
 | `font_family` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField` | Name of a font installed in Windows, such as `Consolas` |
 | `bold` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField` | Bold text |
@@ -312,6 +313,8 @@ One page of a TabView. It arranges its components as a Column does. It has only 
 | Property | Default | What it does |
 |---|---|---|
 | `text` | `Button` | Text on the button |
+| `icon` | empty | An icon before the text. Without a text, the button shows only the icon: give it a `tooltip` that says what it does |
+| `shortcut` | empty | Keys that click the button, such as `Ctrl+N` or `F2`. See [Menus and shortcuts](#menus-and-shortcuts) |
 | `size` | auto | Size of the text |
 | `autofocus` | off | The button has the keyboard focus when the form opens |
 | `default` | off | Enter in a text field clicks this button, unless the field has its own event for Enter |
@@ -554,6 +557,97 @@ When the columns do not fit, the table scrolls sideways. In a Row, a Table needs
 
 !!! note
     Without pages, a table draws all its rows. With 5,000 of them, the first time takes a few seconds. With a `page_size` of 50, it is immediate.
+
+### MenuBar
+
+The main menu, at the top of a Form. A new one has a menu with one item. See [Menus and shortcuts](#menus-and-shortcuts).
+
+| Property | Default | What it does |
+|---|---|---|
+| `bgcolor` | auto | Background color |
+| `disabled` | off | None of its menus opens |
+| `visible` | on | Off hides the bar |
+
+### Menu
+
+A list of items that opens from a MenuBar, a ContextMenu or another Menu.
+
+| Property | Default | What it does |
+|---|---|---|
+| `text` | `Menu` | Text of the menu |
+| `icon` | empty | An icon before the text |
+| `disabled` | off | The menu does not open, and the shortcuts of its items do nothing |
+| `visible` | on | Off hides the menu |
+
+### MenuItem
+
+A command in a menu.
+
+| Property | Default | What it does |
+|---|---|---|
+| `text` | `Item` | Text of the item |
+| `icon` | empty | An icon before the text |
+| `shortcut` | empty | Keys that click the item, such as `Ctrl+N` or `F2`. The menu shows them beside the text |
+| `checked` | off | A check mark in the place of the icon. A click does not change it: your code does |
+| `disabled` | off | It cannot be clicked, and its shortcut does nothing |
+| `visible` | on | Off hides the item |
+
+Event: `on_click`.
+
+```python
+def on_show_paid_item_click(self, event):
+    self.show_paid_item.checked = not self.show_paid_item.checked
+```
+
+### Separator
+
+A line between the items of a menu or the buttons of a ToolBar.
+
+| Property | Default | What it does |
+|---|---|---|
+| `visible` | on | Off hides the line |
+
+### ContextMenu
+
+The menu of the right button. It appears only in the Component Tree: right-click it there to add items, menus and separators. Then choose it in the `context_menu` of the components that open it.
+
+In a Table, the right button selects the row under the mouse before the menu opens, so `selected_index` is that row. The text fields keep the menu of Windows, with Copy and Paste.
+
+### ToolBar
+
+A Row for the buttons used most. The buttons in it have no background. At the start of a Form, it touches the borders of the window.
+
+| Property | Default | What it does |
+|---|---|---|
+| `spacing` | `4` | Space between the components |
+| `padding` | `4` | Space between the edge of the bar and its components |
+
+## Menus and shortcuts
+
+1. Add a **MenuBar** from **Components**. It goes to the top of the form.
+2. Right-click a menu, on the form or in the **Component Tree**, and choose **Add item**, **Add submenu** or **Add separator**. For another menu in the bar, right-click the bar and choose **Add menu**.
+3. Select an item and fill in its `text`, `icon` and `shortcut`. The button beside `icon` shows the icons, and the one beside `shortcut` reads the keys you press.
+4. With the item selected in the tree, press ++enter++ to write its method. Its **Events** tab does the same.
+
+The form shows only the names of the menus. To see them open, use the [Preview](#try-the-form).
+
+To run the same command from the menu, the tool bar and the right button, choose the same method in the **Events** tab of each one:
+
+```python
+def on_delete_bill(self, event):
+    row = self.bills_table.selected_index
+    if row is not None:
+        del self.bills[row]
+        self.bills_table.rows = self.bills
+```
+
+About the shortcuts:
+
+- A letter or a number needs ++ctrl++ or ++alt++, but not both: together they are the ++alt-graph++ of some keyboards. ++f1++ to ++f12++ work alone.
+- ++insert++ and ++delete++ work only when a Table has the keyboard focus. In a text field, they edit the text.
+- Windows keeps ++ctrl+a++, ++ctrl+c++, ++ctrl+v++, ++ctrl+x++, ++ctrl+y++, ++ctrl+z++ and ++alt+f4++.
+- While a dialog is open, only its own shortcuts work.
+- With a [FormView](#formview), the form in sight comes first, and then the main form. The menu of the main form stays when the form in sight changes.
 
 ## New forms
 

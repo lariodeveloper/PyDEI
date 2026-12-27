@@ -76,7 +76,10 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Fontes no pacote do app | `font_family` só usa fontes instaladas; não há como levar uma fonte junto com o app. | 0.5 (empacotamento) |
 | Configuração do projeto: ícone fora do Windows | O runtime usa `icon.ico`, que só tem efeito no Windows, e o `flet build` ignora um `.ico` no Linux e no macOS. Lá será preciso um `icon.png`. | Com o Linux |
 | Configuração do projeto: README | O `README.md` do projeto padrão lista as bibliotecas do começo e não acompanha o que se marca depois. | Quando incomodar |
-| Campo de data | O PyDEI não tem um componente de data; um vencimento, por exemplo, é digitado num TextField. | 0.4 (tarefa 20) |
+| DatePicker: hora | O componente só tem a data. Falta um campo de hora, ou de data e hora. | Quando incomodar |
+| DatePicker fora do Windows | O formato e o idioma vêm do registro do Windows. Nos outros sistemas, a data aparece como `2026-12-31` e o calendário, em inglês. | Com o Linux |
+| DatePicker num leitor de tela | O Flutter junta o botão do calendário com o campo na árvore de acessibilidade. Conferir se o Narrador anuncia o botão. | 1.0 (acessibilidade) |
+| DatePicker: erro enquanto se digita | O texto de erro só some no Enter ou ao sair do campo, não durante a correção. | Quando incomodar |
 | Teste que falhou uma vez | Em 2026-12-27, um teste do Studio ou do runtime falhou numa execução com outras duas suítes em paralelo e não falhou nas seis seguintes. O nome se perdeu. Suspeita: um dos que medem tempo. | Se voltar, anotar o nome |
 | Leitura de extrato OFX | Fora do projeto padrão: o `ofxtools` é GPL-3.0 e o `ofxparse` não publica wheel. | Quando houver uma biblioteca adequada |
 | Migrations no app empacotado | O `upgrade()` lê os arquivos de `src/db/migrations/`. Conferir no `flet build`, que pode compilar os `.py`, e se o pytest fica de fora. | 0.5 (empacotamento) |

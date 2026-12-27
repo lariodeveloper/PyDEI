@@ -9,8 +9,8 @@ from pydei.core import REGISTRY
 from pydei.studio.palette import Palette, component_icon
 
 LAYOUTS = ["Column", "Row", "Grid", "Stack", "TabView"]
-ALL = LAYOUTS + ["Label", "Button", "TextField", "TextArea", "CheckBox", "Select", "Image"]
-ALL += ["Table"]
+ALL = LAYOUTS + ["Label", "Button", "TextField", "TextArea", "CheckBox", "Select"]
+ALL += ["DatePicker", "Image", "Table"]
 
 
 @pytest.fixture

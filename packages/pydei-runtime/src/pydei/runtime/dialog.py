@@ -8,7 +8,7 @@ import flet as ft
 
 from pydei.core import Node
 
-from . import renderer, table, updates
+from . import date_field, renderer, table, updates
 from .components import Button
 from .events import dispatch, report_error
 from .form import Form
@@ -219,7 +219,7 @@ async def on_key(e: ft.KeyboardEvent, form: Form) -> None:
     if focused is not None and await focused.press(e.key):
         return
     press = _open[-1].press if _open else form._press
-    if e.key == "Escape" and renderer.open_menu is None:
+    if e.key == "Escape" and renderer.open_menu is None and date_field.open_calendar is None:
         await press("cancel")
     elif e.key == "Enter" and focused is not None:  # a text field does it by itself
         await press("default")

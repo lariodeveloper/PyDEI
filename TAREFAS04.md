@@ -43,7 +43,7 @@ Os passos da release estão na tarefa 22.
 | 17 | Projeto padrão | RF-001, §5.1 | 14 | Concluída |
 | 18 | Projeto customizado | RF-001, §5.1 | 17 | Concluída |
 | 19 | Configuração do projeto | RF-026, §5.2 | 17, 18 | Concluída |
-| 20 | Campo de data | RF-011, §8.1 | 2, 3 | Pendente |
+| 20 | Campo de data | RF-011, §8.1 | 2, 3 | Concluída |
 | 21 | Guia: designer e componentes | §19.6 | 3–12, 14, 17–20 | Pendente |
 | 22 | Aceitação e release 0.4.0 | todos acima | 1–21 | Pendente |
 
@@ -439,12 +439,14 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Objetivo:** um componente para escolher uma data, como um vencimento, sem digitá-la num TextField. Entrou na 0.4 em 2026-12-27, a pedido do dono.
 
-**Perguntas abertas:**
-- O valor no código é um `datetime.date`? Como fica no `.pydeiform`?
-- A data aparece no formato do Windows ou num formato escolhido?
-- Dá para digitar, ou só escolher no calendário?
+**Escopo:**
+- Componente `DatePicker`: um campo para digitar a data, com um botão que abre o calendário.
+- `value`, `min_date` e `max_date` são `datetime.date` no código e `AAAA-MM-DD` no `.pydeiform`.
+- O formato e o idioma são os do Windows.
 
 **Pronto quando:** um formulário com o campo é montado no designer, e o código lê e muda a data.
+
+**Resultado:** dá para digitar com ou sem os separadores (`31122026`). Uma data inválida ou fora dos limites deixa o campo em vermelho, com `value` em `None` e `valid` em `False`. O Esc fecha só o calendário, e não o diálogo embaixo dele. O Inspector também tem o calendário. No caminho, foi corrigido um defeito dos outros campos: sem `label`, o `hint` só aparecia com o foco.
 
 ## 21. Guia: designer e componentes
 

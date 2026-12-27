@@ -662,3 +662,20 @@ def test_resize_sets_both_sizes(make_doc):
     assert (button.props["width"], button.props["height"]) == (120, 40)
     resize(doc, button.id, {"width": 90})
     assert (button.props["width"], button.props["height"]) == (90, 40)
+
+
+def test_dates_of_a_date_picker(make_doc):
+    doc = make_doc([])
+    due = add_component(doc, "DatePicker", doc.form.children[0].id, 0)
+    set_prop(doc, due.id, "value", "2026-12-31")
+    with pytest.raises(OperationError, match="use YYYY-MM-DD"):
+        set_prop(doc, due.id, "value", "31/12/2026")
+    with pytest.raises(OperationError, match="before the min_date") as _:
+        set_prop(doc, due.id, "min_date", "2026-06-01")
+        set_prop(doc, due.id, "value", "2026-01-01")
+    assert due.props == {"value": "2026-12-31", "min_date": "2026-06-01"}
+    set_prop(doc, due.id, "max_date", "2026-07-01")  # and the value is out
+    assert due.props == {"min_date": "2026-06-01", "max_date": "2026-07-01"}
+    set_prop(doc, due.id, "min_date", "")
+    set_prop(doc, due.id, "max_date", None)
+    assert due.props == {}

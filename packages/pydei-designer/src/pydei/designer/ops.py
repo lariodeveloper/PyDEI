@@ -312,8 +312,8 @@ def set_props(doc: FormDocument, name: str, values: dict[str, object]) -> None:
             node.props.pop(name, None)
         else:
             node.props[name] = value
-        if name == "options" and check_props(node.type, node.props):
-            node.props.pop("value")  # it was one of the old options
+        if name in ("options", "min_date", "max_date") and check_props(node.type, node.props):
+            node.props.pop("value")  # it was one of the old options, or is out of the new limits
 
 
 def resize(doc: FormDocument, node_id: str, size: dict[str, int]) -> None:

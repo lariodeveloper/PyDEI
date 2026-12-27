@@ -5,6 +5,7 @@ import pytest
 
 from pydei.core import (
     Columns,
+    Date,
     FormDocument,
     FormError,
     Node,
@@ -313,3 +314,33 @@ def test_a_dialog_is_a_root_with_its_own_reserved_names():
     assert errors(doc_with(node("Dialog", "ask"))) == [(path, "Dialog cannot be in a Column")]
     doc.form = node("Column", "column1")
     assert ("form.type", "Root component must be a Form or Dialog, not Column") in errors(doc)
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("2026-12-31", None),
+        (None, None),
+        (20261231, "expected a date, got int"),
+        *(
+            (text, f"{text!r} is not a date: use YYYY-MM-DD, such as 2026-12-31")
+            for text in ("2026-02-30", "20261231", "31/12/2026", "", "2026-W01-1")
+        ),
+    ],
+)
+def test_dates(value, message):
+    assert check_value(PropSpec("value", Date, None), value) == message
+
+
+def test_a_date_is_between_its_limits():
+    props = {"value": "2026-06-15", "min_date": "2026-01-01", "max_date": "2026-12-31"}
+    picker = node("DatePicker", "due", props=props)
+    assert validate(doc_with(picker)) == []
+    props["value"] = "2025-12-31"
+    [issue] = validate(doc_with(picker))
+    assert issue.severity == "warning"
+    assert issue.message == "2025-12-31 is before the min_date, 2026-01-01"
+    props["value"] = "2027-01-01"
+    assert validate(doc_with(picker))[0].message == "2027-01-01 is after the max_date, 2026-12-31"
+    del props["min_date"], props["max_date"]
+    assert validate(doc_with(picker)) == []

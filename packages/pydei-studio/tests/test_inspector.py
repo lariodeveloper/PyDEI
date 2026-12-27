@@ -537,3 +537,21 @@ def test_event_with_a_missing_method(state, inspector, complete, label):
     assert inspector.event_buttons["on_click"].content == TEXT[label]
     missing = inspector.event_menus["on_click"].tooltip == TEXT["method_missing"]
     assert missing is complete
+
+
+def test_dates(state, inspector, monkeypatch):
+    asked = picked(monkeypatch, "pick_date", "2026-12-31", None, "2026-01-01")
+    due = add(state, "DatePicker")
+    value = inspector.editors["value"]
+    assert value.hint_text == TEXT["date_format"]
+    press(inspector.pickers["value"])
+    assert due.props["value"] == value.value == "2026-12-31"
+    press(inspector.pickers["value"])  # cancelled
+    write(inspector.editors["min_date"], "2026-06-01")
+    press(inspector.pickers["value"])
+    assert "before the min_date" in value.error and due.props["value"] == "2026-12-31"
+    assert asked == [None, "2026-12-31", "2026-12-31"]
+    write(value, "31/12/2026")
+    assert "YYYY-MM-DD" in value.error
+    write(value, "")
+    assert "value" not in due.props

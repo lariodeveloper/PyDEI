@@ -46,7 +46,7 @@ Os passos da release estão na tarefa 30.
 | 20 | Campo de data | RF-011, §8.1 | 2, 3 | Concluída |
 | 21 | Campo de número e valor | RF-011 | 20 | Concluída |
 | 22 | Máscara no TextField | RF-011 | 21 | Concluída |
-| 23 | Select com valor e busca | RF-011 | 7 | Pendente |
+| 23 | Select com valor e busca | RF-011 | 7 | Concluída |
 | 24 | Table: ordenar, formatar, colorir e selecionar várias | RF-011 | 9, 20, 21 | Pendente |
 | 25 | Telas na mesma janela | RF-011, §23.2 | 9 | Pendente |
 | 26 | Menu, barra de ferramentas e atalhos | RF-011, §8.1 | 24, 25 | Pendente |
@@ -486,12 +486,13 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Objetivo:** escolher um fornecedor numa lista grande e ter no código o `id` dele, e não só o nome.
 
-**Perguntas abertas:**
-- Como dar o valor de cada opção no código e no Object Inspector, sem quebrar os formulários que já usam textos?
-- A busca por digitação é uma propriedade ou o comportamento normal?
-- Quantas opções a lista aguenta?
+**Escopo:**
+- `options` aceita no código um dicionário `{id: nome}`; `value` é o `id` e `text`, o nome.
+- Propriedade `search`: uma janela de busca no lugar do menu.
 
 **Pronto quando:** uma lista de 1 000 fornecedores do banco é filtrada digitando, e `value` é o `id` do escolhido.
+
+**Resultado:** a busca ignora acentos e funciona também dentro de diálogos e no Preview. Aparecem até 100 opções por vez, então o tamanho da lista não pesa na tela. Com **Clear**, a pessoa pode voltar para nada escolhido.
 
 ## 24. Table: ordenar, formatar, colorir e selecionar várias
 

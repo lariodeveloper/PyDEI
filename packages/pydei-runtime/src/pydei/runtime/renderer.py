@@ -1,16 +1,18 @@
 """Translation of form nodes into Flet controls."""
 
+from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
 
 import flet as ft
 
-from pydei.core import COLOR_ROLES, ROOTS, SIDES, Node, check_props, node_props, spacing_sides
+from pydei.core import COLOR_ROLES, ROOTS, SIDES, Node, node_props, spacing_sides
 
 from .date_field import DateField
 from .dates import region
 from .mask_edit import MaskEdit
 from .number_edit import NumberEdit
+from .select_field import SearchField, SelectField
 from .table import TableView
 from .updates import request_update
 
@@ -34,7 +36,6 @@ EVENT_ATTRS: dict[tuple[str, str], str] = {
         for event in ("on_focus", "on_blur")
     },
 }
-open_menu: ft.Control | None = None  # the Select with its menu open: the Esc is for it
 
 
 def show_tab(tabs: ft.Tabs, index: int) -> bool:
@@ -69,33 +70,6 @@ def _fill_page(tabs: ft.Tabs, fill: bool) -> None:
         page.expand = fill or None
 
 
-def _select() -> ft.DropdownM2:
-    """Not ft.Dropdown: that one shows no focus and only fills the width with `expand`. Flutter
-    takes the focus out of it after a click, and gives it back when the menu closes."""
-    select = ft.DropdownM2()
-    clicked = False
-
-    def on_click(e: object) -> None:
-        nonlocal clicked
-        clicked = True
-
-    def on_blur(e: object) -> bool:  # opening and closing the menu is not leaving the field
-        nonlocal clicked
-        global open_menu
-        opens, clicked = clicked, False
-        if opens:
-            open_menu = select
-        return not opens
-
-    def on_focus(e: object) -> bool:
-        global open_menu
-        closes, open_menu = open_menu is select, None
-        return not closes
-
-    select.on_click, select.on_blur, select.on_focus = on_click, on_blur, on_focus
-    return select
-
-
 def dialog_box(title: str, content: list[ft.Control]) -> ft.Container:
     """What a dialog shows, with its title."""
     heading = [ft.Text(title, size=24)] if title else []
@@ -128,7 +102,7 @@ _FACTORIES = {
         align_label_with_hint=True,  # the label starts at the top too
     ),
     "CheckBox": lambda children: ft.Checkbox(),
-    "Select": lambda children: _select(),
+    "Select": lambda children: SelectField(),
     "DatePicker": lambda children: DateField(),
     "NumberField": lambda children: NumberEdit(),
     "Image": lambda children: ft.Image(src=""),
@@ -284,13 +258,14 @@ def apply_prop(
         control.scroll = ft.ScrollMode.AUTO if values["scroll"] and not values["wrap"] else None
         return control
     if name == "options":
-        control.options = [ft.dropdownm2.Option(option) for option in value]
-        if control.value not in value:
-            control.value = None
+        control.set_options(value if isinstance(value, Mapping) else {text: text for text in value})
         return control
-    if type_name == "Select" and name == "value" and check_props(type_name, values):
-        value = None  # the file has one that is not an option
-    elif type_name == "Select" and name == "size":
+    if type_name == "Select" and name == "value":
+        control.set_choice(value)
+        return control
+    if type_name == "Select" and name == "search":
+        return control  # it is another control
+    if type_name == "Select" and name == "size":
         value = value or 16  # as in a TextField
     elif type_name == "TextArea" and name == "height":
         control.fit_parent_size = value is not None
@@ -360,6 +335,8 @@ def build_control(
         )
         return control, control
     control = factory(children)
+    if node.type == "Select" and node.props.get("search"):
+        control = SearchField()
     if node.type == "Form":
         return control, control
     if node.type == "Dialog":

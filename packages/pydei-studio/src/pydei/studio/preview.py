@@ -2,10 +2,12 @@
 (spec 2026-12-26-preview)."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import flet as ft
 
 from pydei.core import FormDocument, Node, dumps, loads
+from pydei.runtime import dialog, table
 from pydei.runtime.form import Form
 
 from .canvas_view import CanvasView, refresh
@@ -81,6 +83,7 @@ class Preview:
     def open(self, doc: FormDocument, project: Path) -> None:
         """Start again from `doc`, which is only read."""
         self._project = project
+        table.focused = None  # it could be a control of the last one
         self._build(loads(dumps(doc)))
         is_form = self._root.type == "Form"
         fixed = not self._root.props.get("resizable", True)
@@ -93,6 +96,10 @@ class Preview:
             for name, size in ((text, first), *((f"{w} × {h}", (w, h)) for w, h in others))
         ]
         self.view.start_again()
+
+    async def press(self, key: str) -> None:
+        """A key for the form, as in the app."""
+        await dialog.on_key(SimpleNamespace(key=key), self.form)
 
     def _build(self, doc: FormDocument) -> None:
         self.form = PreviewForm(doc, self._project)

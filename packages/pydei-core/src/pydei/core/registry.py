@@ -372,6 +372,7 @@ _SPECS = (
             _TOOLTIP,
             *_text(_AUTO_SIZE),
             *_box(None),
+            PropSpec("search", bool, False, category="Behavior"),
             _DISABLED,
             _AUTOFOCUS,
         ),

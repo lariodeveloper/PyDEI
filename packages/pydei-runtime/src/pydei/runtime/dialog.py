@@ -2,17 +2,18 @@
 ones of a Table."""
 
 import asyncio
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
 
 import flet as ft
 
 from pydei.core import Node
 
-from . import date_field, renderer, table, updates
+from . import date_field, select_field, table, updates
 from .components import Button
 from .events import dispatch, report_error
 from .form import Form
 from .renderer import apply_prop, dialog_box, flet_color
+from .search_window import SearchWindow
 
 _MESSAGE_WIDTH = 480
 
@@ -43,9 +44,9 @@ class _Modal:
             on_dismiss=lambda e: self._gone.set(),
         )
 
-    async def show(self, bgcolor: str | None = None) -> object:
+    async def show(self, bgcolor: str | None = None, page: ft.Page | None = None) -> object:
         self._alert.bgcolor = bgcolor
-        _page.show_dialog(self._alert)
+        (page or _page).show_dialog(self._alert)
         _open.append(self)
         try:
             return await self._answer
@@ -193,6 +194,33 @@ async def _ask(text: str, title: str, buttons: dict[str, object]) -> object:
     return result
 
 
+async def search(
+    page: ft.Page, title: str, options: Mapping[object, str], current: object
+) -> tuple[object] | None:
+    """What the user chose in a window with these options; (None,) for no option, and None if
+    the user gave up."""
+
+    async def press(role: str) -> bool:
+        if role == "cancel":
+            modal.answer(None)
+        return role == "cancel"
+
+    def choose(value: object) -> None:
+        modal.answer((value,))
+
+    window = SearchWindow(options, current, choose, lambda: modal.answer(None), page.height or 0)
+    box = dialog_box(title, [ft.Row([window.field]), window.list, window.note, window.buttons])
+    box.width = _MESSAGE_WIDTH
+    modal = _Modal(box, press)
+    table.focused = window
+    try:
+        return await modal.show(page=page)
+    finally:
+        if table.focused is window:
+            table.focused = None
+        await modal.take_away()
+
+
 async def show_message_async(text: str, title: str = "") -> None:
     """`show_message` for `async def` methods."""
     await _ask(text, title, {"OK": None})
@@ -219,7 +247,7 @@ async def on_key(e: ft.KeyboardEvent, form: Form) -> None:
     if focused is not None and await focused.press(e.key):
         return
     press = _open[-1].press if _open else form._press
-    if e.key == "Escape" and renderer.open_menu is None and date_field.open_calendar is None:
+    if e.key == "Escape" and select_field.open_menu is None and date_field.open_calendar is None:
         await press("cancel")
     elif e.key == "Enter" and focused is not None:  # a text field does it by itself
         await press("default")

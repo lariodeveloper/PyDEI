@@ -18,6 +18,7 @@ from pydei.designer.files import (
     is_protected,
     list_tree,
     load_ignore,
+    move,
     rename,
 )
 
@@ -250,7 +251,9 @@ def test_rename_refuses_protected(project):
     for path in (project.root / "src" / "main.py", project.root / "src"):
         with pytest.raises(FileOpError) as err:
             rename(project, path, "x")
-        message = f"{path.name} is needed to run the project and cannot be renamed or deleted"
+        message = (
+            f"{path.name} is needed to run the project and cannot be moved, renamed or deleted"
+        )
         assert str(err.value) == message
 
 
@@ -354,3 +357,68 @@ def test_delete_that_stops_half_way(project, good):
     if good:
         assert error.value.deleted == [form]
         assert str(error.value) == "Could not delete login.py, login_ui.py: in use"
+
+
+# Move (spec 2026-12-26-session-explorer)
+
+
+@pytest.fixture
+def movable(project):
+    root = project.root
+    for folder in ("src/a", "src/b"):
+        (root / folder).mkdir()
+    (root / "src" / "a" / "x.py").write_text("x", "utf-8")
+    return root
+
+
+def test_move_file_and_folder(project, movable):
+    a, b = movable / "src" / "a", movable / "src" / "b"
+    assert move(project, a / "x.py", b) == [(a / "x.py", b / "x.py")]
+    assert (b / "x.py").read_text("utf-8") == "x"
+    assert move(project, b, a) == [(b, a / "b")]
+    assert (a / "b" / "x.py").exists() and not b.exists()
+
+
+def test_move_takes_the_whole_form(project, movable):
+    form = create_form(movable / "src" / "a", "other")
+    target = movable / "src" / "b"
+    moved = move(project, form.with_name("other.py"), target)
+    assert [new.name for _, new in moved] == ["other.pydeiform", "other.py", "other_ui.py"]
+    assert form_files(target / "other.py") and not form.exists()
+
+
+def test_form_goes_back_when_one_file_cannot_move(project, movable, monkeypatch):
+    form = create_form(movable / "src" / "a", "other")
+    real = Path.rename
+
+    def rename_but_code(self, target):
+        if self.name == "other.py":
+            raise PermissionError("in use")
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "rename", rename_but_code)
+    with pytest.raises(PermissionError):
+        move(project, form, movable / "src" / "b")
+    assert len(form_files(form)) == 3
+    assert list((movable / "src" / "b").iterdir()) == []
+
+
+def test_move_refusals(project, movable, tmp_path):
+    a, b = movable / "src" / "a", movable / "src" / "b"
+    (b / "X.py").write_text("", "utf-8")
+    (a / "in").mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    for path, folder, message in [
+        (a / "x.py", b, "already exists"),
+        (a / "x.py", a, "already in"),
+        (a, a / "in", "into itself"),
+        (a, a, "into itself"),
+        (a / "x.py", outside, "inside the project"),
+        (a / "x.py", b / "X.py", "not a folder"),
+        (movable / "src" / "main.py", b, "needed to run"),
+        (a / "gone.py", b, "no longer exists"),
+    ]:
+        with pytest.raises(FileOpError, match=message):
+            move(project, path, folder)
+    assert (a / "x.py").exists()

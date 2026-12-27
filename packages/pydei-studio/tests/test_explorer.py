@@ -183,3 +183,91 @@ def test_delete_that_stops_half_way(tree, monkeypatch):
     asyncio.run(view.delete(form))
     assert gone == [form] and state.form_path is None
     assert "login.py, login_ui.py" in messages[0]
+
+
+# Following the disk, and moving (spec 2026-12-26-session-explorer)
+
+
+def test_changes_made_outside(tree):
+    view, _, root = tree
+    refreshed = []
+    view.on_refreshed = lambda: refreshed.append(1)
+    view.check_disk()
+    assert refreshed == []  # nothing changed: not drawn again
+    (root / "src" / "new.py").write_text("", "utf-8")
+    view.check_disk()
+    assert refreshed == [1] and root / "src" / "new.py" in view.shown
+
+
+def _moving(view, monkeypatch, yes=True):
+    asked, moved, shown = [], [], []
+
+    async def ask(page, title, message, *buttons):
+        asked.append(message)
+        return yes
+
+    async def on_renamed(old, new):
+        moved.append((old.name, new.parent.name))
+
+    monkeypatch.setattr(explorer, "ask", ask)
+    monkeypatch.setattr(explorer, "show_message", lambda page, text: shown.append(text))
+    view.on_renamed = on_renamed
+    return asked, moved, shown
+
+
+def test_move_a_file(tree, monkeypatch):
+    view, _, root = tree
+    asked, moved, _ = _moving(view, monkeypatch)
+    path, folder = root / "src" / "a.txt", root / "src" / "services"
+    path.write_text("", "utf-8")
+    asyncio.run(view.move(path, folder))
+    assert moved == [("a.txt", "services")]
+    assert view.selected == folder / "a.txt" and folder / "a.txt" in view.shown
+    assert "a.txt" in asked[0] and "imports" not in asked[0]
+
+
+def test_move_a_form_and_its_changes(tree, monkeypatch):
+    view, _, root = tree
+    asked, moved, shown = _moving(view, monkeypatch)
+    state, folder = view.studio.state, root / "src" / "services"
+    form = create_form(root / "src" / "forms", "other")
+    state.open_form(form)
+    state.dirty = True
+    asyncio.run(view.move(form.with_name("other.py"), folder))
+    assert shown == ["Save the form first"] and form.exists()
+    state.dirty = False
+    asyncio.run(view.move(form.with_name("other.py"), folder))
+    assert state.form_path == folder / "other.pydeiform" and state.form_path.exists()
+    assert len(moved) == 3 and "imports" in asked[-1]
+
+
+def test_move_a_folder_keeps_it_open(tree, monkeypatch):
+    view, _, root = tree
+    _moving(view, monkeypatch)
+    old = root / "src" / "services"
+    (old / "in").mkdir()
+    (old / "in" / "a.py").write_text("", "utf-8")
+    view.expanded |= {old, old / "in"}
+    asyncio.run(view.move(old, root))
+    assert root / "services" / "in" / "a.py" in view.shown
+
+
+def test_move_cancelled_or_refused(tree, monkeypatch):
+    view, _, root = tree
+    path = root / "src" / "a.txt"
+    path.write_text("", "utf-8")
+    asked, moved, _ = _moving(view, monkeypatch, yes=False)
+    asyncio.run(view.move(path, root / "src" / "services"))
+    assert asked and path.exists()
+    asked, moved, shown = _moving(view, monkeypatch)
+    asyncio.run(view.move(root / "src" / "main.py", root / "src" / "services"))
+    assert "needed to run" in shown[0] and moved == []
+
+
+def test_where_a_drop_goes(tree):
+    view, _, root = tree
+    src = root / "src"
+    assert view.can_drop(src / "main.py", src / "services")
+    assert not view.can_drop(src / "main.py", src)  # it is there
+    assert not view.can_drop(src, src / "services")  # inside itself
+    assert not view.can_drop(src, src)

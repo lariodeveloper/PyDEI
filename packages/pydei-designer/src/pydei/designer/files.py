@@ -170,6 +170,10 @@ def check_name(folder: Path, name: str, current: Path | None = None) -> None:
         raise FileOpError(f"{name} is a reserved name on Windows")
     if name.casefold().endswith(".pydeiform"):
         raise FileOpError("Use File → New Form to create forms")
+    _check_free(folder, name, current)
+
+
+def _check_free(folder: Path, name: str, current: Path | None = None) -> None:
     key = name.casefold()
     for item in folder.iterdir():
         if item.name.casefold() == key and item != current:
@@ -196,7 +200,7 @@ def _check_change(project: Project, path: Path) -> None:
         raise FileOpError(f"{path.name} no longer exists")
     if is_protected(project, path):
         raise FileOpError(
-            f"{path.name} is needed to run the project and cannot be renamed or deleted"
+            f"{path.name} is needed to run the project and cannot be moved, renamed or deleted"
         )
 
 
@@ -206,6 +210,33 @@ def rename(project: Project, path: Path, new_name: str) -> Path:
         raise FileOpError("This file is renamed with its form")
     check_name(path.parent, new_name, current=path)
     return path.rename(path.with_name(new_name))
+
+
+def move(project: Project, path: Path, folder: Path) -> list[tuple[Path, Path]]:
+    """Move `path` (or its whole form) into `folder`; returns the old and new path of each.
+    When a file of a form cannot go, the ones that went come back."""
+    _check_change(project, path)
+    if not folder.is_dir():
+        raise FileOpError(f"{folder.name} is not a folder")
+    if not folder.resolve().is_relative_to(project.root.resolve()):  # a link can lead outside
+        raise FileOpError("Files can only be moved inside the project")
+    if folder.is_relative_to(path):
+        raise FileOpError(f"{path.name} cannot be moved into itself")
+    if folder == path.parent:
+        raise FileOpError(f"{path.name} is already in this folder")
+    moves = [(old, folder / old.name) for old in form_files(path) or [path]]
+    for _, new in moves:
+        _check_free(folder, new.name)
+    done = []
+    try:
+        for old, new in moves:
+            old.rename(new)
+            done.append((old, new))
+    except OSError:
+        for old, new in reversed(done):
+            new.rename(old)
+        raise
+    return moves
 
 
 def delete_targets(project: Project, path: Path) -> list[Path]:

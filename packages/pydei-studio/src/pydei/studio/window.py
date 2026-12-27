@@ -6,7 +6,7 @@ same asyncio loop (spec 2026-12-09-project-explorer). Both see the same Python o
 
 import asyncio
 import subprocess
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import flet as ft
@@ -24,6 +24,9 @@ from .runner import AppRunner, kill_tree
 from .state import StudioState
 from .strings import TEXT
 from .theme import MODES, apply_theme, is_dark
+
+
+async def _nothing() -> None: ...
 
 
 class Studio:
@@ -51,6 +54,8 @@ class Studio:
         # Set by the main window: redraws Run/Stop/Restart, reloads the explorer.
         self.refresh_run_controls: Callable[[], None] = lambda: None
         self.files_changed: Callable[[], None] = lambda: None
+        # looks for what other programs did to the files
+        self.check_disk: Callable[[], Awaitable[None]] = _nothing
         self.form_renamed: Callable[[Path, Path], None] = lambda old, new: None
         self.event_lock = asyncio.Lock()  # one event flow at a time: no double insert
         self.sync = CodeSync(self)
@@ -58,7 +63,11 @@ class Studio:
         self.theme_mode = ft.ThemeMode.SYSTEM  # read from the preferences by the main window
         self.prefs: Preferences | None = None  # set by the main window
         self.on_theme: Callable[[], None] = lambda: None  # set by the main window: swaps the logo
-        self.bottom = BottomPanel(on_exit_flushed=lambda: self.refresh_run_controls())
+        self.bottom = BottomPanel(on_exit_flushed=self._on_app_exit)
+
+    def _on_app_exit(self) -> None:
+        self.refresh_run_controls()
+        self.main_page.run_task(self.check_disk)  # the app may have written files
 
     async def can_discard(self, page: ft.Page) -> bool:
         """Ask to save the changed form before another one takes its place."""

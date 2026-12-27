@@ -379,7 +379,22 @@ class EditorArea:
 
     # Opening and switching
 
+    async def _keep_typed_preview(self) -> None:
+        """Pin the preview tab when it has text the change event has not told about yet."""
+        old = next((t for t in self.tabs.tabs if t.preview and not t.read_only), None)
+        if old is None:
+            return
+        try:
+            text = await self.text_of(old.path)
+            typed = text is not None and text != read_text_file(old.path).text
+        except (TextFileError, OSError, RuntimeError):  # gone from the disk, or no client
+            typed = False
+        if typed:
+            old.preview = False
+
     async def open(self, path: Path, preview: bool = True) -> None:
+        if preview and self.tabs.find(path) is None:
+            await self._keep_typed_preview()
         tab = self.tabs.find(path)
         if tab is not None:
             self.tabs.open(path, preview)
@@ -414,6 +429,37 @@ class EditorArea:
         await self.editor.show_document(tab.path.as_uri())
         self._redraw()
         await self._check(tab)
+
+    # Between sessions (spec 2026-12-26-session-explorer)
+
+    def session(self) -> str:
+        """The tabs of the project's files, to open again next time."""
+
+        def name(tab: Tab) -> str:
+            return tab.path.relative_to(self.root).as_posix()
+
+        tabs = [t for t in self.tabs.tabs if not self._library(t.path)]
+        active = self.tabs.active
+        return json.dumps(
+            {
+                "tabs": [[name(t), t.preview] for t in tabs],
+                "active": name(active) if active in tabs else None,
+            }
+        )
+
+    async def restore_session(self, text: str | None) -> None:
+        try:
+            data = json.loads(text or "{}")
+            tabs = [(self.root / name, bool(preview)) for name, preview in data["tabs"]]
+            active = self.root / (data["active"] or "")
+        except (ValueError, TypeError, KeyError):  # none, or damaged
+            return
+        for path, preview in tabs:
+            if path.is_file():
+                await self.open(path, preview)
+        tab = self.tabs.find(active)
+        if tab is not None:
+            await self.activate(tab)
 
     # Edits from the designer
 
@@ -572,13 +618,11 @@ class EditorArea:
         if self._checking:
             return
         on_disk = disk_signature(tab.path)
-        if on_disk == tab.signature or (on_disk is not None and on_disk == tab.unreadable):
-            return
-        if on_disk is None:
-            tab.deleted = True
+        if tab.deleted != (on_disk is None):
+            tab.deleted = on_disk is None
             self._redraw()
+        if on_disk is None or on_disk in (tab.signature, tab.unreadable):
             return
-        tab.deleted = False
         if not tab.dirty:
             await self._reload(tab)
             return

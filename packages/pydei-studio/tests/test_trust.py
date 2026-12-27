@@ -12,6 +12,7 @@ import pytest
 
 from pydei.designer import create_project
 from pydei.studio import __main__, main_window, projects, window
+from pydei.studio.editor_area import EditorArea
 from pydei.studio.environment import find_runtime_dir
 from pydei.studio.preferences import Preferences
 from pydei.studio.strings import TEXT
@@ -190,3 +191,36 @@ def test_the_studio_leaves_the_folder_it_was_started_from(monkeypatch, tmp_path)
     __main__.main()
     assert seen == [(tmp_path.resolve(), Path(__main__.__file__).parent)]
     assert not (seen[0][1] / "build").exists() and os.getcwd() != str(tmp_path)
+
+
+def test_the_tabs_come_back(monkeypatch, tmp_path, hostile, started):
+    """The whole main window: what one session leaves, the next one opens."""
+    code = hostile / "src" / "forms" / "main_window.py"
+
+    async def leave(page, studio, view):
+        assert page.window.maximized is True
+        await studio.editor.open(code, preview=False)
+
+    async def back(page, studio, view):
+        assert [t.path for t in studio.editor.tabs.tabs] == [code]
+        code.unlink()
+        await studio.check_disk()
+        assert studio.editor.tabs.active.deleted
+
+    async def gone(page, studio, view):
+        assert studio.editor.tabs.tabs == []
+
+    monkeypatch.setattr(main_window, "EditorArea", _editor_without_client)
+    monkeypatch.setattr(ft.PopupMenuButton, "update", lambda self: None)  # not on a real page
+    monkeypatch.setattr(main_window.Explorer, "_show_selected", AsyncMock(__name__="show"))
+    run_main(monkeypatch, tmp_path, hostile, TEXT["open_restricted"], leave)
+    run_main(monkeypatch, tmp_path, hostile, TEXT["open_restricted"], back)
+    run_main(monkeypatch, tmp_path, hostile, TEXT["open_restricted"], gone)
+    assert started == []
+
+
+def _editor_without_client(page):
+    area = EditorArea(page)
+    area.editor = AsyncMock()
+    area.editor.get_text.return_value = None
+    return area

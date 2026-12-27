@@ -6,6 +6,7 @@ import flet as ft
 
 from pydei.designer import OperationError, ProjectError, check_form_name, ops
 
+from . import window_place
 from .assets import LOGO_ICO
 from .canvas_view import CanvasView
 from .component_menu import press_key
@@ -53,6 +54,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
         await page.window.destroy()
         return
     page.title = TEXT["designer_title"]
+    window_place.restore(page.window, studio.prefs, "designer")
     page.window.icon = str(LOGO_ICO)
     page.bgcolor = ft.Colors.SURFACE
     apply_theme(page, studio.theme_mode)
@@ -64,6 +66,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
             page.update()
         elif e.type == ft.WindowEventType.FOCUS and studio.designer_built:
             page.run_task(studio.sync.refresh)  # the code may have changed in the editor
+        else:
+            window_place.remember(page.window, studio.prefs, "designer", e.type)
 
     page.window.prevent_close = True
     page.window.on_event = on_window_event

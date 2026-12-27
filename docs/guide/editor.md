@@ -8,12 +8,16 @@ The main window has the project's files on the left and the code editor on the r
 
 - Click a file to open it. Clicking a `.pydeiform` file opens the form in the Designer.
 - Right-click a file or folder to rename or delete it, or to create something inside a folder. Deleted files go to the Recycle Bin. Renaming a form [changes everything that uses it](designer.md#rename-a-form); renaming a folder does not change the imports in your code.
+- Drag a file or folder to another folder to move it, or to the empty space below the list to move it to the project's folder. The files of a form move together. The imports in your code do not change, so fix them afterwards.
+- Changes made by other programs appear when you come back to the Studio.
 - A ● marks a file with unsaved changes.
 - The generated `_ui.py` file is under its form. Click the arrow next to the form to see it. It is read only.
 
 ## Tabs
 
 A single click opens a file in a preview tab, with its name in italics. The next file you open replaces it, unless you edit it first.
+
+The next time you open the project, its tabs come back. Both windows also open where you left them.
 
 If a file changes outside the Studio, the editor reloads it. If you also have unsaved changes, it asks what to do.
 

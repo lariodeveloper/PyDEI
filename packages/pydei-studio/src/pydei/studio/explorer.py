@@ -16,6 +16,7 @@ from pydei.designer import (
     list_tree,
 )
 
+from .design_area import feedback
 from .dialogs import ask, ask_text, show_message
 from .strings import TEXT
 from .window import Studio
@@ -23,6 +24,7 @@ from .window import Studio
 _SELECTED = ft.Colors.SECONDARY_CONTAINER
 _ROW = 26  # height of a line
 _INDENT = 14
+_GROUP = "files"  # what is dragged here
 
 _ICONS = {
     ft.Icons.CODE: (".py", ".pyw", ".pyi"),
@@ -76,10 +78,10 @@ class Explorer:
         self.active: Path | None = None  # the file of the active tab
         self.changed: set[Path] = set()  # files with unsaved changes
         self.shown: list[Path] = []  # one per line, in order
+        self._tree: list[Entry] = []  # what is shown
         self.scripts: list[Path] = []  # the files that can be run, src/main.py first
         self._top, self._height = 0.0, 0.0  # what the list shows, in pixels
         self._rows = ft.ListView(
-            expand=True,
             spacing=0,
             item_extent=_ROW,
             on_scroll=self._on_scroll,
@@ -109,7 +111,12 @@ class Explorer:
             spacing=0,
         )
         self.control = ft.Column(
-            [ft.Container(header, padding=ft.Padding.only(left=8)), self._rows],
+            [
+                ft.Container(header, padding=ft.Padding.only(left=8)),
+                # The empty space below the lines is the project's folder. A DragTarget ignores
+                # `expand`, so the Container has it.
+                ft.Container(self._drop_target(self._rows, self.root), expand=True),
+            ],
             expand=True,
             spacing=2,
         )
@@ -119,7 +126,7 @@ class Explorer:
     # Tree
 
     def refresh(self) -> None:
-        tree = list_tree(self.root)
+        tree = self._tree = list_tree(self.root)
         self.shown = []
         self._rows.controls = self._lines(tree, 0)
         self.scripts = self._scripts(tree)
@@ -128,6 +135,11 @@ class Explorer:
         except RuntimeError:  # not on the page yet
             pass
         self.on_refreshed()
+
+    def check_disk(self) -> None:
+        """Show what other programs did to the files."""
+        if list_tree(self.root) != self._tree:
+            self.refresh()
 
     def _scripts(self, tree: list[Entry]) -> list[Path]:
         """The .py files worth running: not generated, not a package's __init__, and not a
@@ -248,7 +260,42 @@ class Explorer:
             on_click=on_click,
             on_hover=on_hover,
         )
-        return ft.ContextMenu(content=line, secondary_items=self._menu_items(entry))
+        moving = ft.Draggable(
+            group=_GROUP,
+            data=path,
+            content=line,
+            content_feedback=feedback(path.name),
+        )
+        target = self._drop_target(moving, path if entry.is_dir else path.parent, mark=line)
+        return ft.ContextMenu(content=target, secondary_items=self._menu_items(entry))
+
+    # Moving by dragging
+
+    def can_drop(self, path: Path, folder: Path) -> bool:
+        return folder != path.parent and not folder.is_relative_to(path)
+
+    def _drop_target(
+        self, content: ft.Control, folder: Path, mark: ft.Container | None = None
+    ) -> ft.DragTarget:
+        """Dropping a line on `content` moves its file to `folder`; `mark` shows it."""
+
+        def paint(over: bool) -> None:
+            if mark is not None:
+                mark.border = ft.Border.all(1, ft.Colors.PRIMARY) if over else None
+                mark.update()
+
+        async def drop(e: ft.DragTargetEvent) -> None:
+            paint(False)
+            if self.can_drop(e.src.data, folder):
+                await self.move(e.src.data, folder)
+
+        return ft.DragTarget(
+            content,
+            group=_GROUP,
+            on_will_accept=lambda e: paint(e.accept and self.can_drop(e.src.data, folder)),
+            on_leave=lambda e: paint(False),
+            on_accept=drop,
+        )
 
     # Following the editor
 
@@ -337,12 +384,35 @@ class Explorer:
         except (FileOpError, OSError) as exc:
             show_message(self.page, str(exc))
             return
-        self.expanded = {
-            new / p.relative_to(path) if p.is_relative_to(path) else p for p in self.expanded
-        }
-        self.selected = new
+        await self._moved(path, [(path, new)])
+
+    async def _moved(self, path: Path, moves: list[tuple[Path, Path]]) -> None:
+        """`path` is the line the user acted on; `moves` has every file or folder that went."""
+        for old, new in moves:
+            self.expanded = {
+                new / p.relative_to(old) if p.is_relative_to(old) else p for p in self.expanded
+            }
+        self.selected = dict(moves)[path]
+        self.expanded.update(p for p in self.selected.parents if p.is_relative_to(self.root))
         self.refresh()
-        await self.on_renamed(path, new)
+        for old, new in moves:
+            await self.on_renamed(old, new)
+
+    async def move(self, path: Path, folder: Path) -> None:
+        files = form_files(path) or [path]
+        where = folder.name if folder == self.root else folder.relative_to(self.root).as_posix()
+        names = ", ".join(p.name for p in files)
+        message = TEXT["move_prompt"].format(files=names, folder=where)
+        if path.is_dir() or any(p.suffix == ".py" for p in files):
+            message += "\n\n" + TEXT["move_imports"]
+        if not await ask(self.page, TEXT["move"], message, TEXT["move"], TEXT["cancel"]):
+            return
+        try:
+            moves = self.studio.state.move_path(path, folder)
+        except (FileOpError, OSError) as exc:
+            show_message(self.page, str(exc))
+            return
+        await self._moved(path, moves)
 
     async def delete(self, path: Path) -> None:
         state = self.studio.state

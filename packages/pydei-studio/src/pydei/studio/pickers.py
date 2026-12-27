@@ -14,7 +14,7 @@ from pydei.runtime.dates import calendar, chosen_date
 from pydei.runtime.renderer import flet_color
 
 from .fonts import installed_fonts
-from .strings import TEXT
+from .strings import MASKS, TEXT
 
 _HUES = 12
 _LIGHTNESS = (0.9, 0.75, 0.6, 0.45, 0.3)
@@ -204,6 +204,24 @@ async def pick_date(page: ft.Page, current: str | None) -> str | None:
 
 
 _OPTIONS: PropSpec = get_spec("Select").prop("options")
+
+
+async def pick_mask(page: ft.Page, current: str | None) -> str | None:
+    def content(choose: Callable[[str], None]) -> ft.Control:
+        def line(label: str, mask: str) -> ft.Control:
+            weight = ft.FontWeight.BOLD if mask == current else None
+            shown = mask.replace("|", TEXT["mask_or"])
+            texts = [
+                ft.Text(label, size=13, color=ft.Colors.ON_SURFACE, weight=weight),
+                ft.Text(shown, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+            ]
+            return ft.TextButton(
+                ft.Row([ft.Column(texts, spacing=0, tight=True)]), on_click=lambda e: choose(mask)
+            )
+
+        return ft.Column([line(*mask) for mask in MASKS], width=360, tight=True, spacing=0)
+
+    return await _choose(page, TEXT["choose_mask"], content, TEXT["no_mask"])
 
 
 async def pick_options(page: ft.Page, current: Sequence[str] | None) -> list[str] | None:

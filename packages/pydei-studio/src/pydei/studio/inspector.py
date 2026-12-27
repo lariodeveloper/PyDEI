@@ -12,6 +12,7 @@ from pydei.core import (
     Color,
     Columns,
     Date,
+    Mask,
     Node,
     Options,
     PropSpec,
@@ -30,6 +31,7 @@ from .pickers import (
     pick_date,
     pick_font,
     pick_image,
+    pick_mask,
     pick_options,
 )
 from .state import StudioState
@@ -462,6 +464,10 @@ class Inspector:
             picker = self._picker(node_ids, prop, pick_date, current, write)
             picker.icon = ft.Icons.CALENDAR_MONTH_OUTLINED
             line = ft.Row([line, picker], spacing=4)
+        elif prop.type is Mask:
+            line.expand = True
+            picker = self._picker(node_ids, prop, pick_mask, current, apply)
+            line = ft.Row([line, picker], spacing=4)
         elif prop.name == "font_family":
             line.expand = True
             picker = self._picker(node_ids, prop, pick_font, current, apply)
@@ -540,6 +546,8 @@ class Inspector:
         tooltips = {"src": TEXT["choose_image"], "font_family": TEXT["choose_font"]}
         if prop.type is Date:
             tooltips[prop.name] = TEXT["choose_date"]
+        elif prop.type is Mask:
+            tooltips[prop.name] = TEXT["choose_mask"]
         choose = self._chooser(node_ids, pick, current, apply)
         button = _small_button(
             ft.Icons.EXPAND_MORE, tooltips.get(prop.name, TEXT["choose_color"]), choose

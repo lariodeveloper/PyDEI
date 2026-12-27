@@ -1597,6 +1597,7 @@ Os principais resultados esperados são:
 | DatePicker (0.4) | A pessoa digita a data ou a escolhe no calendário. No código, `value`, `min_date` e `max_date` são `datetime.date`; no `.pydeiform`, textos `AAAA-MM-DD`. O formato e o idioma são os do Windows, e não uma propriedade. Um texto inválido deixa `value` em `None` e `valid` em `False` (spec `2026-12-27-date-picker-design.md`). |
 | NumberField (0.4) | `value` é `Decimal`; no `.pydeiform`, um texto como `1234.50`. Os separadores são os do Windows e a moeda vem de `prefix`. Um texto que poderia ser dois números é erro, não palpite. O que o código atribui é arredondado, com o meio para cima (spec `2026-12-27-number-field-design.md`). |
 | Biblioteca de gráficos (0.4) | `flet-charts`, na versão do Flet. Entra só pelo Project Settings, e não nos projetos novos (`TAREFAS04.md`, tarefa 28). |
+| Máscara no TextField (0.4) | Propriedade `mask`, com `0`, `L`, `A` e `\|` para alternativas. `value` vem sem a pontuação e `text` com ela. Um texto que não cabe aparece em vermelho, sem erro no código (spec `2026-12-27-text-mask-design.md`). |
 | Modo de confiança (0.4) | A resposta fica por pasta nas preferências do Studio, inclusive a de abrir restrito. No modo restrito não há Run, Debug, `uv` nem language server; o designer e o preview funcionam, porque não importam código do projeto. File > Stop Trusting This Project revoga na hora. |
 
 ## 23.2. Pontos que precisam de validação

@@ -36,6 +36,8 @@ COLOR_ROLES = (
     "outline",
     "outline_variant",
 )
+# In a Mask: a digit, a letter, and one or the other.
+MASK_SLOTS = "0LA"
 # The groups of the Object Inspector, in order.
 PROP_CATEGORIES = (
     "General",
@@ -57,6 +59,11 @@ class Spacing:
 
 class Date:
     """Property type: a text such as "2026-12-31". In the user's code it is a datetime.date."""
+
+
+class Mask:
+    """Property type: a text such as "000.000.000-00|AA.AAA.AAA/AAAA-00". Each of MASK_SLOTS is
+    what the user types, | separates masks, and the rest is punctuation."""
 
 
 class Number:
@@ -309,6 +316,7 @@ _SPECS = (
             *_text(_AUTO_SIZE),
             _TEXT_ALIGN,
             *_box(None),
+            PropSpec("mask", Mask, "", category="Behavior"),
             PropSpec("password", bool, False, category="Behavior"),
             _READ_ONLY,
             _MAX_LENGTH,

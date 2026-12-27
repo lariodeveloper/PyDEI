@@ -45,7 +45,7 @@ Os passos da release estão na tarefa 30.
 | 19 | Configuração do projeto | RF-026, §5.2 | 17, 18 | Concluída |
 | 20 | Campo de data | RF-011, §8.1 | 2, 3 | Concluída |
 | 21 | Campo de número e valor | RF-011 | 20 | Concluída |
-| 22 | Máscara no TextField | RF-011 | 21 | Pendente |
+| 22 | Máscara no TextField | RF-011 | 21 | Concluída |
 | 23 | Select com valor e busca | RF-011 | 7 | Pendente |
 | 24 | Table: ordenar, formatar, colorir e selecionar várias | RF-011 | 9, 20, 21 | Pendente |
 | 25 | Telas na mesma janela | RF-011, §23.2 | 9 | Pendente |
@@ -473,12 +473,14 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Objetivo:** digitar CPF, CNPJ, telefone e CEP com a pontuação colocada pelo campo.
 
-**Perguntas abertas:**
-- Como escrever a máscara, e como aceitar duas no mesmo campo (CPF ou CNPJ, telefone com oito ou nove dígitos)?
-- O código lê o texto com ou sem a pontuação?
-- O CNPJ alfanumérico entra na máscara?
+**Escopo:**
+- Propriedade `mask`: `0` é dígito, `L` é letra, `A` é um dos dois e `|` separa máscaras (CPF ou CNPJ).
+- `value` sem a pontuação, `text` como na tela e `valid`.
+- Máscaras prontas no Inspector.
 
 **Pronto quando:** um campo com máscara só aceita o que cabe nela, e o código sabe se está completa.
+
+**Resultado:** a pontuação aparece enquanto a pessoa digita. Ao corrigir no meio do texto, ela só se ajeita ao sair do campo, porque reescrever o texto levaria o cursor para o fim. O CNPJ alfanumérico entra. O dígito verificador fica por conta do código do aplicativo.
 
 ## 23. Select com valor e busca
 

@@ -9,6 +9,7 @@ from pydei.core import COLOR_ROLES, ROOTS, SIDES, Node, check_props, node_props,
 
 from .date_field import DateField
 from .dates import region
+from .mask_edit import MaskEdit
 from .number_edit import NumberEdit
 from .table import TableView
 from .updates import request_update
@@ -120,7 +121,7 @@ _FACTORIES = {
     "Tab": lambda children: ft.Column(controls=children),
     "Label": lambda children: ft.Text(),
     "Button": lambda children: ft.Button(),
-    "TextField": lambda children: ft.TextField(),
+    "TextField": lambda children: MaskEdit(),
     "TextArea": lambda children: ft.TextField(
         multiline=True,
         text_vertical_align=ft.VerticalAlignment.START,
@@ -255,6 +256,11 @@ def apply_prop(
     if type_name == "Table" and name == "autofocus":
         control.keys.autofocus = value
         return box
+    if type_name == "TextField" and name in ("value", "mask"):
+        control.set_mask(values["mask"])
+        if name == "value":
+            control.set_text(value)
+        return control
     if type_name == "NumberField" and name in ("value", "decimals", "thousands"):
         control.set_format(values["decimals"], values["thousands"])
         if name != "value":

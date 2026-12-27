@@ -1,4 +1,4 @@
-"""What the DatePicker and the NumberField share: a text field whose text means something."""
+"""A text field whose text means something: a date, a number or a text with a mask."""
 
 from collections.abc import Awaitable, Callable
 
@@ -72,7 +72,8 @@ class TypedField(ft.TextField):
         await self._settle()
         return True
 
-    async def _on_submit(self, e: object) -> None:
+    async def _on_submit(self, e: object) -> bool:
         await self._settle()
         if self.valid and self.on_enter is not None:
             await self.on_enter(e)
+        return True

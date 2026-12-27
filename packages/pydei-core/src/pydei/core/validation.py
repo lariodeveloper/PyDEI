@@ -13,12 +13,14 @@ from .model import SCHEMA_VERSION, FormDocument, Node
 from .registry import (
     COLOR_ROLES,
     COLUMN_FIELDS,
+    MASK_SLOTS,
     ROOTS,
     SIDES,
     TEXT_ALIGN,
     Color,
     Columns,
     Date,
+    Mask,
     Number,
     Options,
     PropSpec,
@@ -84,6 +86,17 @@ def _check_date(value: object) -> str | None:
     return f"{value!r} is not a date: use YYYY-MM-DD, such as 2026-12-31"
 
 
+def _check_mask(value: object) -> str | None:
+    if not isinstance(value, str):
+        return f"expected a mask, got {type(value).__name__}"
+    for c in value:
+        if c not in MASK_SLOTS and (c.isalnum() or not c.isprintable()):
+            return f"{c!r} cannot be in a mask: use 0, L, A, | and punctuation"
+    if value and not all(set(mask) & set(MASK_SLOTS) for mask in value.split("|")):
+        return "a mask must have at least one 0, L or A"
+    return None
+
+
 def _check_number(value: object) -> str | None:
     if not isinstance(value, str):
         return f"expected a number in a text, got {type(value).__name__}"
@@ -137,6 +150,8 @@ def check_value(prop: PropSpec, value: object) -> str | None:
         return _check_spacing(value)
     if prop.type is Date:
         return _check_date(value)
+    if prop.type is Mask:
+        return _check_mask(value)
     if prop.type is Number:
         return _check_number(value)
     if prop.type is Options:

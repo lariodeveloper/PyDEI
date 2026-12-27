@@ -24,6 +24,19 @@ A **custom project** has the same folders, with only the libraries you check in 
 
 The Studio installs the libraries when it opens the new project, and the **Console** shows each step. This needs the internet the first time. If it fails, the project stays there: click **Run** to try again.
 
+## Project settings
+
+**Project > Project Settings…** has the data of your app. Nothing changes until you click **Save**.
+
+On the **Application** tab:
+
+- **Choose icon…** takes a PNG, JPG, BMP, WebP or ICO image. The app shows it in the title bar and in the taskbar the next time it runs. A square image of 256 pixels or more looks best. The Studio saves it as `src/assets/icon.ico`.
+- **App name** is the name people see. The title of the main form changes with it, unless you gave the form another title. The name of the project's folder stays the same.
+- **Version**, **Description**, **Company** and **Copyright** describe the app.
+- **Main form** is the window the app starts with. The Studio shows the lines of `src/main.py` that change, and asks before changing them.
+
+On the **Libraries** tab, check a library to install it and uncheck it to remove it. The app stops if it is running, and the **Console** shows each step. If the installation fails, the libraries go back to what they were. Only the libraries change: the Studio doesn't add or remove code. For a library that is not in the list, see [Add a package](run.md#add-a-package).
+
 ## Open a project you don't know
 
 Running a project, or just installing its packages, runs its code on your computer. So the Studio asks **Do you trust this project?** the first time you open a folder:

@@ -18,7 +18,7 @@ Este arquivo divide a 0.4 em partes menores, como o `TAREFAS03.md` fez com a 0.3
    - Marque a tarefa como concluída na tabela abaixo.
 7. **Pull request:** abra a PR para o `develop` (não para o `main`) e faça o merge depois da revisão.
 
-Os passos da release estão na tarefa 20.
+Os passos da release estão na tarefa 22.
 
 ## Situação
 
@@ -42,8 +42,10 @@ Os passos da release estão na tarefa 20.
 | 16 | Desempenho do designer e testes de interface | RNF-002, RNF-003, RNF-019, §19.5 | 5, 8, 10 | Concluída |
 | 17 | Projeto padrão | RF-001, §5.1 | 14 | Concluída |
 | 18 | Projeto customizado | RF-001, §5.1 | 17 | Concluída |
-| 19 | Guia: designer e componentes | §19.6 | 3–12, 14, 17, 18 | Pendente |
-| 20 | Aceitação e release 0.4.0 | todos acima | 1–19 | Pendente |
+| 19 | Configuração do projeto | RF-026, §5.2 | 17, 18 | Concluída |
+| 20 | Campo de data | RF-011, §8.1 | 2, 3 | Pendente |
+| 21 | Guia: designer e componentes | §19.6 | 3–12, 14, 17–20 | Pendente |
+| 22 | Aceitação e release 0.4.0 | todos acima | 1–21 | Pendente |
 
 A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tarefas 2, 8, 9 e 10. As tarefas 4, 13, 14 e 15 não dependem dela e podem entrar a qualquer momento.
 
@@ -420,7 +422,31 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Resultado:** nove itens para marcar, numa lista rolável. O código pronto acompanha a escolha: sem Database, por exemplo, não há a pasta `db`. Um teste monta as 512 combinações e confere que nenhuma importa ou lista o que não foi marcado.
 
-## 19. Guia: designer e componentes
+## 19. Configuração do projeto
+
+**Objetivo:** definir os dados do aplicativo e as bibliotecas sem abrir o `pyproject.toml` nem um terminal. Entrou na 0.4 em 2026-12-27, a pedido do dono.
+
+**Escopo:**
+- Menu Project > Project Settings…, com as abas Application e Libraries.
+- Ícone, nome, versão, descrição, empresa, copyright e formulário principal.
+- A lista de bibliotecas do projeto customizado, com as do projeto já marcadas; salvar instala e remove.
+
+**Pronto quando:** o aplicativo executado mostra o nome e o ícone escolhidos, e uma falha na instalação deixa o projeto como estava.
+
+**Resultado:** nada muda antes do Save. O título do formulário principal acompanha o nome do aplicativo enquanto a pessoa não o trocar. O ícone vira `src/assets/icon.ico`, que o runtime usa e o `flet build` já procura. Trocar o formulário principal também muda as linhas do `src/main.py`, depois de confirmar. Marcar uma biblioteca só a instala: nenhum código é criado.
+
+## 20. Campo de data
+
+**Objetivo:** um componente para escolher uma data, como um vencimento, sem digitá-la num TextField. Entrou na 0.4 em 2026-12-27, a pedido do dono.
+
+**Perguntas abertas:**
+- O valor no código é um `datetime.date`? Como fica no `.pydeiform`?
+- A data aparece no formato do Windows ou num formato escolhido?
+- Dá para digitar, ou só escolher no calendário?
+
+**Pronto quando:** um formulário com o campo é montado no designer, e o código lê e muda a data.
+
+## 21. Guia: designer e componentes
 
 **Objetivo:** ensinar o designer completo no guia do usuário, em inglês (§19.6).
 
@@ -433,7 +459,7 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Pronto quando:** `mkdocs build --strict` passa, e o exemplo da tabela com diálogo funciona seguindo só o texto.
 
-## 20. Aceitação e release 0.4.0
+## 22. Aceitação e release 0.4.0
 
 **Objetivo:** verificar a versão inteira e publicá-la no `main` pela release do git flow.
 
@@ -467,7 +493,7 @@ git push origin main develop 0.4.0
 | Zoom da interface, alto contraste e memória do Studio (RNF-007, RNF-011) | 1.0 |
 | Data Binding | 1.1 |
 | Container `Canvas`, snap to grid e guias de alinhamento | Pós-1.0 |
-| DataGrid, TreeView, Menu, DatePicker, Slider e os demais componentes da §8.1 | Pós-1.0, conforme a necessidade |
+| DataGrid, TreeView, Menu, Slider e os demais componentes da §8.1 | Pós-1.0, conforme a necessidade |
 | Plugins e SDK público | Pós-1.0 |
 | Breakpoints condicionais, watch e alterar variáveis | Pós-1.0 |
 | Integração com Git | Pós-1.0 |

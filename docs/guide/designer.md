@@ -183,7 +183,7 @@ The window itself. Its name is the name of the file.
 
 | Property | Default | What it does |
 |---|---|---|
-| `title` | file name | Text in the title bar |
+| `title` | file name | Text in the title bar. The first form of a project has the name of the app |
 | `width` | `800` | Width of the window when it opens |
 | `height` | `600` | Height of the window when it opens |
 | `min_width` | auto | The user cannot make the window narrower than this |

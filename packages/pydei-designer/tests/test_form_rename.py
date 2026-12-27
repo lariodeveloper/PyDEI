@@ -78,7 +78,7 @@ class Home(HomeUI):  # MainWindow
     assert b"from forms.home import Home\n" in after["src/main.py"]
     assert b"run(Home)" in after["src/main.py"]
     doc, issues = load_form(new.main_form)
-    assert (doc.form.name, doc.form.props["title"], issues) == ("home", "Main Window", [])
+    assert (doc.form.name, doc.form.props["title"], issues) == ("home", "app", [])
     assert doc.form.events == {"on_load": "on_home_load", "on_close": "leave"}
     assert after["src/forms/home_ui.py"].decode() == generate_ui_module(doc, "home")
     data = tomllib.loads(after["pyproject.toml"].decode())["tool"]["pydei"]

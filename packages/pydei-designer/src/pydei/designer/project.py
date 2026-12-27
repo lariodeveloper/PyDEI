@@ -96,9 +96,11 @@ def _button(name: str, **props: object) -> Node:
     return Node(id=str(uuid.uuid4()), type="Button", name=name, props=props)
 
 
-def new_form_document(form_name: str, type_name: str = "Form") -> FormDocument:
+def new_form_document(
+    form_name: str, type_name: str = "Form", title: str | None = None
+) -> FormDocument:
     """`type_name`: "Form", or "Dialog" for one with an OK and a Cancel button."""
-    title = " ".join(part.capitalize() for part in form_name.split("_"))
+    title = title or " ".join(part.capitalize() for part in form_name.split("_"))
     column = Node(id=str(uuid.uuid4()), type="Column", name="column1", props={"expand": True})
     form = Node(
         id=str(uuid.uuid4()),
@@ -129,12 +131,14 @@ def check_form_name(folder: Path, name: str) -> None:
             raise ProjectError(f"{path.name} already exists")
 
 
-def create_form(folder: Path, form_name: str, type_name: str = "Form") -> Path:
+def create_form(
+    folder: Path, form_name: str, type_name: str = "Form", title: str | None = None
+) -> Path:
     """Create `<form>.pydeiform`, `<form>_ui.py` and `<form>.py` in `folder`."""
     check_form_name(folder, form_name)
     form_path = folder / f"{form_name}.pydeiform"
     folder.mkdir(parents=True, exist_ok=True)
-    doc = new_form_document(form_name, type_name)
+    doc = new_form_document(form_name, type_name, title)
     save_form(doc, form_path)
     write_ui_module(form_path, doc)
     user_code = _USER_CLASS.format(
@@ -150,13 +154,15 @@ def create_project(
     runtime_dir: Path,
     gitignore: bool = False,
     libraries: Iterable[str] | None = None,
+    app_name: str | None = None,
 ) -> Project:
     """Create a project in `path`, which must be empty or not exist: only what an app needs to
     run, or with `libraries` (keys of LIBRARIES) also the folders of a larger app.
 
     `runtime_dir` is the pydei-runtime package folder the project depends on (editable).
+    `app_name` is what people see, which can have spaces and accents; `name` if not given.
     """
-    from .environment import ensure_runtime_source  # environment imports this module
+    from .environment import ensure_runtime_source, set_texts  # it imports this module
 
     if not _PROJECT_NAME.fullmatch(name):
         raise ProjectError(f"Invalid project name {name!r}")
@@ -173,7 +179,9 @@ def create_project(
     ensure_runtime_source(root, runtime_dir)
     if gitignore:
         _write(root / ".gitignore", ".venv/\n__pycache__/\ndist/\nbuild/\n")
-    create_form(root / "src" / "forms", "main_window")
+    if app_name and app_name != name:
+        set_texts(root, {("tool.flet", "product"): app_name})
+    create_form(root / "src" / "forms", "main_window", title=app_name or name)
     return Project(root, name, root / _DEFAULT_MAIN_FORM)
 
 

@@ -5,6 +5,7 @@ import contextlib
 import os
 import sys
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 import flet as ft
 
@@ -47,6 +48,10 @@ def set_up_window(page: ft.Page, props: dict[str, object]) -> None:
         setattr(page.window, name, values[name])
     if values["maximized"]:
         page.window.maximized = True
+    assets = os.environ.get("FLET_ASSETS_DIR") or Path(sys.argv[0]).resolve().parent / "assets"
+    icon = Path(assets) / "icon.ico"  # the one `flet build` gives to the .exe
+    if icon.is_file():
+        page.window.icon = str(icon)
 
 
 def ask_before_closing(page: ft.Page, method: Callable) -> Callable[[], Awaitable[None]]:

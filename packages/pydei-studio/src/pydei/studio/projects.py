@@ -98,7 +98,9 @@ async def create(
         return None
     try:
         name = project_name_from_folder(path)
-        project = create_project(path, name, runtime_dir, gitignore=git, libraries=libraries)
+        project = create_project(
+            path, name, runtime_dir, gitignore=git, libraries=libraries, app_name=path.name
+        )
     except (ProjectError, OSError) as exc:
         await show_error(page, TEXT["new_project"], str(exc))
         return None

@@ -13,6 +13,7 @@ dependencies = [
     "flet-desktop==1.1.4",
     "python-lsp-server[pyflakes]>=1.15",
     "debugpy>=1.8.23",
+    "pillow>=13.0",
 ]
 
 [project.scripts]

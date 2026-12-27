@@ -62,6 +62,11 @@ def _box(rows: list[ft.Control]) -> ft.Control:
     )
 
 
+def changed_lines(name: str, text: str, edits: list[NameEdit]) -> ft.Control:
+    """What changes in a file, to confirm."""
+    return _box([ft.Text(name, size=13, weight=ft.FontWeight.BOLD), *_lines(text, edits)])
+
+
 class CodeSync:
     """`studio` gives the state, the editor, the designer's page and the lock of the events."""
 

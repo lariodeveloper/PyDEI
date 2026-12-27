@@ -12,6 +12,7 @@ import flet.canvas as cv
 from pydei.designer import LIBRARIES, Project, with_needed
 
 from . import projects
+from .library_list import library_boxes, library_list
 from .strings import RELEASES_URL, TEXT, WHATS_NEW
 from .title_bar import menu, recent_menu, theme_menu, title_bar
 
@@ -75,7 +76,7 @@ class StartScreen:
             self._option("custom_project", ft.Icons.CHECKLIST, self.show_custom),
         ]
         self.picked: set[str] = set()  # by the person; what those need is marked too
-        self.libraries = {key: self._library(key) for key in LIBRARIES}
+        self.libraries = library_boxes(self.pick_library)
         self.body = ft.Container(expand=True)
         self._start, self._new = self._start_view(), self._new_view()
         self._custom = self._custom_view()
@@ -284,27 +285,8 @@ class StartScreen:
             ),
         )
 
-    def _library(self, key: str) -> ft.Checkbox:
-        return ft.Checkbox(
-            label=TEXT[f"library_{key}"],
-            value=False,
-            active_color=ft.Colors.SECONDARY,
-            check_color=ft.Colors.ON_SECONDARY,
-            label_style=ft.TextStyle(size=15, weight=ft.FontWeight.W_600),
-            on_change=lambda e: self.pick_library(key, bool(e.control.value)),
-        )
-
     def _custom_view(self) -> ft.Control:
         """The title and the button stay in place; only the list scrolls."""
-        rows = [
-            ft.Row(
-                [
-                    ft.Container(box, width=170),
-                    ft.Text(TEXT[f"library_{key}_text"], size=14, expand=True),
-                ]
-            )
-            for key, box in self.libraries.items()
-        ]
         choose = ft.FilledButton(
             TEXT["choose_folder"],
             on_click=self.custom,
@@ -320,13 +302,7 @@ class StartScreen:
                 ft.Row([ft.TextButton(TEXT["back"], ft.Icons.ARROW_BACK, on_click=self.show_new)]),
                 ft.Text(TEXT["custom_project"], size=28, weight=ft.FontWeight.W_600),
                 ft.Text(TEXT["custom_text"], size=14),
-                ft.Container(
-                    ft.Column(rows, spacing=4, scroll=ft.ScrollMode.AUTO),
-                    border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-                    border_radius=4,
-                    padding=12,
-                    expand=True,
-                ),
+                library_list(self.libraries),
                 ft.Text(TEXT["custom_folder_next"], size=14),
                 ft.Row([choose], alignment=ft.MainAxisAlignment.END),
             ],

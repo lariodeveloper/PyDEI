@@ -9,7 +9,7 @@ import flet as ft
 import pytest
 
 from pydei.core import FormDocument, Node, save_form
-from pydei.runtime import Form, date_field, dates, dialog
+from pydei.runtime import Form, date_field, dates, dialog, renderer
 from pydei.runtime.components import COMPONENT_CLASSES
 from pydei.runtime.dates import calendar, chosen_date, date_text, parse_date, read_region
 from pydei.runtime.renderer import build_control
@@ -20,8 +20,8 @@ USA = read_region("M/d/yyyy", "en-US")
 
 @pytest.fixture(autouse=True)
 def brazil(monkeypatch):
-    monkeypatch.setattr(dates, "region", lambda: BRAZIL)
-    monkeypatch.setattr(date_field, "region", lambda: BRAZIL)
+    for module in (dates, date_field, renderer):
+        monkeypatch.setattr(module, "region", lambda: BRAZIL)
     monkeypatch.setattr(date_field, "open_calendar", None)
 
 

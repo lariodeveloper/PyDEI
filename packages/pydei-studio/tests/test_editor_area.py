@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import flet as ft
 import pytest
 
+from pydei.designer import compile_query, search_project
 from pydei.studio import editor_area
 from pydei.studio.breakpoints import Breakpoints
 from pydei.studio.editor_area import EditorArea
@@ -954,3 +955,78 @@ def test_double_click_pins_a_preview_tab(tmp_path):
             assert area.tabs.active.preview is expected
 
     asyncio.run(flow())
+
+
+# Replace in files (spec 2026-12-26-find-replace)
+
+
+def _found(root, query, texts=None):
+    pattern = compile_query(query, True, False, False)
+    return search_project(root, pattern, texts=texts)[0]
+
+
+def test_replace_in_an_open_tab_does_not_write_the_file(tmp_path):
+    area, _ = _area()
+    path = tmp_path / "a.py"
+    path.write_bytes(b"foo\r\n\xf0\x9f\x98\x80foo\r\n")
+    edits = []
+
+    async def edit_text(uri, changes):
+        edits.extend(changes)
+
+    area.editor.edit_text = edit_text
+
+    async def flow():
+        await area.open(path)
+        assert await area.replace(path, _found(tmp_path, "foo"), "x", False)
+
+    asyncio.run(flow())
+    assert edits == [
+        {"line": 1, "column": 1, "length": 3, "text": "x"},
+        {"line": 2, "column": 3, "length": 3, "text": "x"},
+    ]
+    assert area.tabs.find(path).dirty and path.read_bytes().startswith(b"foo")
+
+
+def test_replace_in_a_closed_file_keeps_bom_and_line_ends(tmp_path):
+    area, _ = _area()
+    path = tmp_path / "a.py"
+    path.write_bytes(b"\xef\xbb\xbffoo\r\nfoo\r\n")
+    asyncio.run(area.replace(path, _found(tmp_path, "foo"), "x", False))
+    assert path.read_bytes() == b"\xef\xbb\xbfx\r\nx\r\n"
+
+
+def test_replace_leaves_a_changed_file_alone(tmp_path):
+    area, _ = _area()
+    path = tmp_path / "a.py"
+    path.write_text("foo\n", "utf-8")
+    matches = _found(tmp_path, "foo")
+    path.write_text("foo2\n", "utf-8")
+
+    async def flow():
+        assert not await area.replace(path, matches, "x", False)
+        await area.open(path)
+        assert not await area.replace(path, matches, "x", False)
+
+    asyncio.run(flow())
+    assert path.read_text("utf-8") == "foo2\n" and not area.tabs.find(path).dirty
+
+
+def test_unsaved_texts_are_the_ones_of_the_changed_tabs(tmp_path):
+    area, _ = _area()
+    for name in ("a.py", "b.py"):
+        (tmp_path / name).write_text("disk", "utf-8")
+    changed = []
+    area.on_text = lambda: changed.append(1)
+
+    async def flow():
+        await area.open(tmp_path / "a.py", preview=False)
+        await area.open(tmp_path / "b.py", preview=False)
+        uri = (tmp_path / "b.py").as_uri()
+        area.editor.docs[uri] = "typed"
+        area._on_change(SimpleNamespace(data=json.dumps({"uri": uri, "dirty": True})))
+        area._on_edit(SimpleNamespace(data=json.dumps({"uri": uri, "changes": []})))
+        return await area.unsaved_texts()
+
+    assert asyncio.run(flow()) == {tmp_path / "b.py": "typed"}
+    assert changed == [1]

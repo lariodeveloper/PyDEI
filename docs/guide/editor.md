@@ -28,7 +28,16 @@ These features use the project's own Python environment, so they start working w
 ## Find and replace
 
 - In the open file: ++ctrl+f++ to find and ++ctrl+h++ to replace.
-- In the whole project: ++ctrl+shift+f++. Click a result to open it.
+- In the whole project: ++ctrl+shift+f++ to find and ++ctrl+shift+h++ to replace. Click a result to open it.
+
+The project search includes the text you have not saved yet. To limit it, fill **Files to include** or **Files to exclude** with patterns separated by commas: `*.py`, `src/forms/`.
+
+When you replace in the project, each result shows the old text crossed out and the new text. Replace one result, one file or everything with **Replace All**. With **Use regular expression** on, `$1` is the first group.
+
+!!! warning
+    In open files, the change goes to the tab and ++ctrl+z++ undoes it. Files that are not open are saved right away, and that cannot be undone.
+
+Form files (`.pydeiform`) and their generated `_ui.py` appear in the results but are never replaced: change them in the Designer.
 
 ## Breakpoints
 
@@ -43,6 +52,7 @@ Click the margin to the left of a line number, or press ++f9++, to mark a line w
 | ++ctrl+f++ | Find in the file |
 | ++ctrl+h++ | Replace in the file |
 | ++ctrl+shift+f++ | Find in the project |
+| ++ctrl+shift+h++ | Replace in the project |
 | ++ctrl+space++ | Autocomplete |
 | ++f12++ | Go to definition |
 | ++alt+left++ | Go back |

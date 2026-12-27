@@ -173,13 +173,10 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Substituir em vários arquivos | Só a busca no projeto entrou na 0.2; substituir continua dentro do arquivo (Ctrl+H). | 0.4 |
-| Filtros de inclusão e exclusão | Sem `*.py` ou `!tests/` no painel de busca. | 0.4 |
-| Busca lê o disco | Abas com alterações não salvas aparecem com o texto salvo, e a seleção do achado pode cair no lugar errado nessa aba. | 0.4 |
-| Resultados não se atualizam sozinhos | Depois de editar ou salvar, é preciso buscar de novo. | 0.4 |
 | Regex catastrófica prende a thread | Um padrão como `(a+)+$` numa linha longa pode demorar muito; o cancelamento só age entre arquivos. A janela não trava, mas a thread continua até terminar o arquivo. | Quando fizer falta |
 | `\r` sozinho conta linha diferente | Python separa linhas só no `\n` e o Monaco também no `\r` sozinho; num arquivo assim, o achado é selecionado na linha errada. | Quando fizer falta |
-| Negrito do achado procurado de novo no trecho | Com lookbehind ou âncoras, o negrito pode marcar outra ocorrência da mesma linha; o clique seleciona a certa. | Sem prazo |
+| Substituir em arquivo fechado não se desfaz | A troca grava direto no disco; a confirmação avisa, mas não há como voltar pelo Studio. Em arquivo aberto, o Ctrl+Z desfaz. | Quando fizer falta |
+| Busca só dentro de uma linha | Um padrão que atravessa linhas não encontra nada. | Quando fizer falta |
 
 ### Studio: editor com abas (tarefa 6)
 

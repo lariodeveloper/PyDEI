@@ -565,6 +565,11 @@ async def main(page: ft.Page, studio: Studio) -> None:
         await show_panel(search, keep=True)
         await search.focus()
 
+    async def replace_in_files(e: ft.Event | None = None) -> None:
+        search.show_replace(True)
+        await find_in_files()
+        search.refresh()
+
     editor.on_find_in_files = find_in_files
     editor.lsp = studio.lsp
     editor.root = project.root
@@ -619,7 +624,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
             uri = match.path.as_uri()
             await editor.editor.reveal(uri, match.line, match.column, match.length)
 
-    search = SearchPanel(project.root, open_match)
+    search = SearchPanel(project.root, open_match, page, editor)
 
     async def run_action(action_id: str) -> None:
         if editor.tabs.active is not None:
@@ -654,16 +659,23 @@ async def main(page: ft.Page, studio: Studio) -> None:
         "shift+f11": shortcut(step_out),
         "shift+f5": shortcut(stop_button),
         "ctrl+shift+f5": shortcut(restart_button),
+        "ctrl+shift+h": replace_in_files,
     }
 
     def on_refreshed() -> None:
         show_scripts()
         script_picker.update()
+        refresh_search()
+
+    def refresh_search() -> None:
+        if side_panel.visible and side_panel.content is search.control:
+            search.refresh()
 
     explorer = Explorer(studio, page, open_file, editor.renamed, editor.deleted)
     show_scripts()
     explorer.on_refreshed = on_refreshed
     editor.on_tabs = explorer.sync
+    editor.on_text = refresh_search
     studio.files_changed = explorer.refresh
 
     def form_renamed(old: Path, new: Path) -> None:
@@ -691,6 +703,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     async def toggle_search(e: ft.Event | None = None) -> None:
         await show_panel(search)
+        refresh_search()
 
     async def save_all(e: ft.Event | None = None) -> None:
         studio.save()
@@ -736,6 +749,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
                 (TEXT["find"], lambda e: run_action("actions.find")),
                 (TEXT["replace"], lambda e: run_action("editor.action.startFindReplaceAction")),
                 (TEXT["find_in_files"], find_in_files),
+                (TEXT["replace_in_files"], replace_in_files),
             ],
         ),
         menu(
@@ -830,6 +844,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
         # With the focus in Monaco these keys reach the editor's shortcuts instead.
         if e.ctrl and e.shift and e.key.upper() == "F":
             await find_in_files()
+        elif e.ctrl and e.shift and e.key.upper() == "H":
+            await replace_in_files()
         elif e.ctrl and e.key.upper() == "S":
             await editor.save()
         elif e.ctrl and e.key.upper() == "W" and editor.tabs.active is not None:

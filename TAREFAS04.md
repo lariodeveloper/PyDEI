@@ -361,6 +361,10 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Pronto quando:** `docs/pendencias.md` não tem itens do editor e do Explorer marcados para a 0.4, ou os que sobraram foram remarcados com o motivo.
 
+**Decisões (2026-12-26):** a tarefa sai em dois PRs: o primeiro é a busca; o segundo, a sessão, as janelas, o Explorer e as abas.
+
+**Resultado do primeiro PR:** o painel de busca substitui um resultado, um arquivo ou tudo, com prévia; tem filtros de inclusão e exclusão, usa o texto não salvo das abas e se atualiza depois das edições.
+
 ## 16. Desempenho do designer e testes de interface
 
 **Objetivo:** o designer continua rápido em formulários grandes, e a interface passa a ter alguma verificação automática.

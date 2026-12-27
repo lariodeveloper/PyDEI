@@ -133,7 +133,7 @@ class Dialog(Form):
         box = super()._build(node, parent)
         if node.type == "Button":
             button = self.components[node.name]
-            method = button.control.on_click
+            method = button._control.on_click
 
             async def on_click(e: object) -> None:
                 if method is not None and not await method(e):
@@ -143,7 +143,7 @@ class Dialog(Form):
                 elif button.cancel and method is None:
                     self.close()
 
-            button.control.on_click = on_click
+            button._control.on_click = on_click
         return box
 
     async def _press(self, role: str) -> bool:
@@ -164,7 +164,7 @@ class Dialog(Form):
         first = next((c for c in can if not isinstance(c, Button)), self._button("default"))
         if first is not None:
             values = first._values | {"autofocus": True}
-            apply_prop(first.control, first._box, first.type, "autofocus", values)
+            apply_prop(first._control, first._box, first.type, "autofocus", values)
 
 
 async def _ask(text: str, title: str, buttons: dict[str, object]) -> object:

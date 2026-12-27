@@ -1,11 +1,17 @@
 """Screen updates that are safe to request from any thread."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from threading import Lock
 
 import flet as ft
 
 _loop: asyncio.AbstractEventLoop | None = None
+_waiting: dict[int, ft.Control] = {}  # changed in worker threads, to update once each
+_waiting_lock = Lock()
+_reached: ContextVar[dict[int, ft.Control] | None] = ContextVar("reached", default=None)
 
 
 def set_loop(loop: asyncio.AbstractEventLoop | None) -> None:
@@ -38,20 +44,57 @@ def is_enabled(control: ft.Control | None) -> bool:
 
 
 def request_update(control: ft.Control) -> None:
-    """Update `control` on screen; from a worker thread, marshal the update to the Flet loop."""
+    """Update `control` on screen soon, from any thread. What changes together goes together."""
     try:
         if control.page is None:
             return
     except RuntimeError:  # not added to a page yet
         return
-    try:
-        running = asyncio.get_running_loop()
-    except RuntimeError:
-        running = None
-    if _loop is None or running is _loop:
+    if _loop is None:
         control.update()
-    else:
-        _loop.call_soon_threadsafe(_update_if_open, control)
+        return
+    with _waiting_lock:
+        first = not _waiting
+        _waiting[id(control)] = control
+    if first:
+        call = _loop.call_soon if _on_loop() else _loop.call_soon_threadsafe
+        call(_update_waiting)
+
+
+def _on_loop() -> bool:
+    try:
+        return asyncio.get_running_loop() is _loop
+    except RuntimeError:
+        return False
+
+
+def _update_waiting() -> None:
+    with _waiting_lock:
+        controls = list(_waiting.values())
+        _waiting.clear()
+    for control in controls:
+        _update_if_open(control)
+
+
+def reach(control: ft.Control) -> None:
+    """The user's code took this Flet control, and may change it with no notice."""
+    if _on_loop():
+        _update_waiting()  # what it asks of the control comes after what was assigned before
+    reached = _reached.get()
+    if reached is not None:
+        reached[id(control)] = control
+
+
+@contextmanager
+def show_reached() -> Iterator[None]:
+    """Update, at the end, the Flet controls that the user's code took."""
+    token = _reached.set(reached := {})
+    try:
+        yield
+    finally:
+        _reached.reset(token)
+        for control in reached.values():
+            request_update(control)
 
 
 def run_on_page(control: ft.Control, call: Callable[[], Awaitable[None]]) -> None:

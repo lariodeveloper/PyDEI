@@ -1,3 +1,5 @@
+from copy import deepcopy
+
 import pytest
 
 from pydei.designer.ops import (
@@ -343,7 +345,7 @@ def test_move_several_from_two_containers(nested):
 
 
 def test_move_several_into_one_of_them_fails(nested):
-    before = nested.model_copy(deep=True)
+    before = deepcopy(nested)
     with pytest.raises(OperationError):
         move_components(nested, ids(nested, "button1", "row1"), ids(nested, "row1")[0], 0)
     assert nested == before
@@ -409,7 +411,7 @@ def test_wrap(nested):
     ],
 )
 def test_wrap_rejects(nested, wanted, kind):
-    before = nested.model_copy(deep=True)
+    before = deepcopy(nested)
     with pytest.raises(OperationError):
         wrap_components(nested, ids(nested, *wanted), kind)
     assert nested == before
@@ -517,7 +519,7 @@ def test_what_a_tab_view_takes(tabs):
     doc, view = tabs
     column = doc.form.children[0]
     tab, button = view.children[0], column.children[0]
-    before = doc.model_copy(deep=True)
+    before = deepcopy(doc)
     with pytest.raises(OperationError, match="Button cannot be in a TabView"):
         add_component(doc, "Button", view.id, 0)
     with pytest.raises(OperationError, match="Button cannot be in a TabView"):
@@ -644,7 +646,7 @@ def test_columns_of_a_table(make_doc):
 def test_names_reserved_in_a_dialog(make_doc):
     doc = make_doc(["a", "close"])
     button = doc.form.children[0].children[0]
-    copied = doc.form.children[0].children[1].model_copy(deep=True)
+    copied = deepcopy(doc.form.children[0].children[1])
     doc.form.children[0].children.pop()
     doc.form.type = "Dialog"
     with pytest.raises(OperationError, match="Invalid name 'show'"):

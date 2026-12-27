@@ -358,7 +358,7 @@ O Studio deverá executar e depurar os projetos com o interpretador Python do pr
 |---|---|
 | Interface do Studio e do Runtime | Flet |
 | Editor de código do Studio | flet-code-editor (base inicial) |
-| Modelos e validação | Pydantic |
+| Modelos e validação | `dataclasses` da biblioteca padrão |
 | Formato declarativo | JSON |
 | Inteligência de código no Studio (autocomplete, navegação, diagnósticos) | python-lsp-server (pylsp), com Jedi e pyflakes |
 | Verificação de tipos no Studio | mypy, opcional, via plugin do pylsp |
@@ -1497,6 +1497,7 @@ Os requisitos da versão 1.0 recebem identificadores para rastreabilidade. Teste
 | RNF-016 | Tudo o que é distribuído com as aplicações sob MIT-0; licenças de terceiros geradas no build. | 2.1, 2.5 |
 | RNF-017 | Python 3.14 embutido no Studio; projetos com Python 3.12 ou superior. | 4.1 |
 | RNF-018 | Código específico do Windows isolado em pontos identificados. | 21.5 |
+| RNF-019 | Uma aplicação gerada não é mais lenta que a mesma aplicação escrita direto em Flet: um evento envia só o que o código mudou. | 19.4 |
 
 ---
 
@@ -1579,6 +1580,7 @@ Os principais resultados esperados são:
 | Preview | No lugar da área de design, com o formulário do runtime e sem o código do usuário (spec `2026-12-26-preview-design.md`) |
 | Área de design | Igual ao app, com o indicador de inserção e as marcações de seleção sobrepostos, sem mudar o layout; zoom e pan pelo `InteractiveViewer` do Flet (spec `2026-12-25-components-validation-design.md`) |
 | Debugger | debugpy, dependência só do Studio: o app é executado pela pasta do debugpy do Studio com o Python do projeto, e nada é instalado no projeto. O Studio conversa com ele por um cliente DAP próprio. Numa pausa, o app inteiro para, em eventos `def` e `async def`. A parada em exceções usa o filtro `userUnhandled`, sem mudar o runtime. O RNF-014 (Python puro) não se aplica. O `pydevd` (EPL-1.0) é exceção de licença, §2.6 (spec `2026-12-25-debugpy-validation-design.md`) |
+| Desempenho das aplicações geradas | O runtime desliga a comparação automática da página que o Flet faz depois de cada evento e atualiza só os controles que mudaram. O Core não usa mais o Pydantic: o modelo são `dataclasses`, porque importar o Pydantic custava mais que ler o formulário, em toda aplicação (RNF-019, spec `2026-12-26-runtime-performance-design.md`) |
 | Renomear no código do usuário | Renomear um componente ou método pelo designer mostra as linhas do `.py` que mudam e, com confirmação, troca só os nomes na classe do formulário (`def` e `self.<nome>`). O resto do arquivo fica igual, byte a byte. Um método sem evento fica no código. |
 | Renomear formulários | Pelo Explorer ou pelo Inspector, com as linhas mostradas antes. Mudam os três arquivos, as classes, o `pyproject.toml` e os imports nos outros arquivos, tudo ou nada. Não entra no undo. |
 | Fechar a janela | O `on_close` do Form mantém a janela aberta quando devolve `False`. Um erro a mantém aberta uma vez; na tentativa seguinte com erro, ela fecha. |
@@ -1598,7 +1600,7 @@ Os principais resultados esperados são:
 - Estratégia de empacotamento desktop. O `flet build windows` exige, na máquina que gera o app, o Visual Studio com o workload "Desktop development with C++", o Modo de Desenvolvedor do Windows e o Flutter SDK (instalado automaticamente). Isso conflita com a instalação amigável (RNF-013) quando o usuário gera instaladores pelo Studio. O `flet build` também não gera instalador nem assina o app: o instalador precisa de uma ferramenta à parte (por exemplo, Inno Setup). Alternativa avaliada: `flet pack` (PyInstaller), que não exige Visual Studio nem Flutter, mas só suporta as extensões já incluídas no cliente do Flet. Decidir antes da versão 0.5.
 - Apps PyDEI com mais de um formulário em janelas separadas (por exemplo, a ficha de um funcionário e as verbas de pagamento abertas lado a lado). O Flet 1.1.4 não abre uma segunda janela a partir do Python. O Studio usa vários `ft.run_async` no mesmo processo (tarefa 5 da 0.2), e o mesmo caminho serve para os apps, com custos: um processo Flutter por janela, sem janela dona e sem modal entre janelas. Alternativas dentro de uma janela: abas, painéis lado a lado e janelas internas (MDI). Decidir quando o runtime ganhar navegação entre formulários, com o que o Studio ensinar. Os diálogos já estão decididos (§23.1).
 - Estratégias de implantação.
-- Etapa 2: modo de execução web, ferramentas de build mobile e compatibilidade das dependências do Runtime (por exemplo, Pydantic) com Android, iOS e WebAssembly.
+- Etapa 2: modo de execução web, ferramentas de build mobile e compatibilidade das dependências do Runtime com Android, iOS e WebAssembly.
 - Modelo definitivo de plugins e isolamento.
 - Conjunto inicial completo de componentes.
 - Suporte e estratégia para diferentes sistemas operacionais.

@@ -4,8 +4,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-from pydantic import ValidationError
-
 from .model import FormDocument, Node
 from .registry import COLUMN_FIELDS, SIDES, Columns, Spacing, get_spec
 from .validation import Issue, validate
@@ -46,9 +44,8 @@ def _written(type_name: str, name: str, value: Any) -> Any:
     return value
 
 
-def _extras(model: Node | FormDocument) -> dict[str, Any]:
-    extra = model.model_extra or {}
-    return {k: extra[k] for k in sorted(extra)}
+def _sorted(values: dict[str, Any]) -> dict[str, Any]:
+    return {k: values[k] for k in sorted(values)}
 
 
 def _node(node: Node) -> dict[str, Any]:
@@ -61,9 +58,9 @@ def _node(node: Node) -> dict[str, Any]:
             for k, v in sorted(node.props.items())
             if not _is_default(node.type, k, v)
         },
-        "events": {k: node.events[k] for k in sorted(node.events)},
+        "events": _sorted(node.events),
         "children": [_node(c) for c in node.children],
-        **_extras(node),
+        **_sorted(node.extra),
     }
 
 
@@ -71,19 +68,57 @@ def dumps(doc: FormDocument) -> str:
     data = {
         "schema_version": doc.schema_version,
         "form": _node(doc.form),
-        "metadata": {k: doc.metadata[k] for k in sorted(doc.metadata)},
-        **_extras(doc),
+        "metadata": _sorted(doc.metadata),
+        **_sorted(doc.extra),
     }
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
+_MAX_LEVELS = 100  # what walks a form is recursive
+_KINDS = {dict: "an object", list: "a list", str: "a text", int: "an integer"}
+
+
+def _check(value: Any, kind: type, path: str) -> Any:
+    if type(value) is not kind:
+        raise FormError(
+            f"Invalid form structure: {path or 'the document'}: "
+            f"expected {_KINDS[kind]}, got {type(value).__name__}"
+        )
+    return value
+
+
+def _fields(data: Any, path: str, required: dict[str, type], optional: dict[str, type]) -> dict:
+    """The known fields of an object, with the others in `extra`."""
+    known, inside = required | optional, f"{path}." if path else ""
+    _check(data, dict, path)
+    for name in required:
+        if name not in data:
+            raise FormError(f"Invalid form structure: {inside}{name}: missing")
+    values = {k: _check(v, known[k], inside + k) for k, v in data.items() if k in known}
+    return values | {"extra": {k: v for k, v in data.items() if k not in known}}
+
+
+def _read_node(data: Any, path: str, level: int = 1) -> Node:
+    if level > _MAX_LEVELS:
+        raise RecursionError
+    required = {"id": str, "type": str, "name": str}
+    values = _fields(data, path, required, {"props": dict, "events": dict, "children": list})
+    for event, method in values.get("events", {}).items():
+        _check(method, str, f"{path}.events.{event}")
+    children = enumerate(values.pop("children", []))
+    nodes = [_read_node(child, f"{path}.children[{i}]", level + 1) for i, child in children]
+    return Node(**values, children=nodes)
+
+
 def loads(text: str) -> FormDocument:
     try:
-        return FormDocument.model_validate(json.loads(text.removeprefix("﻿")))
+        data = json.loads(text.removeprefix("\ufeff"))
+        values = _fields(data, "", {"schema_version": int, "form": dict}, {"metadata": dict})
+        return FormDocument(**values | {"form": _read_node(values["form"], "form")})
     except json.JSONDecodeError as exc:
         raise FormError(f"Invalid JSON: {exc}") from exc
-    except ValidationError as exc:
-        raise FormError(f"Invalid form structure: {exc}") from exc
+    except RecursionError as exc:
+        raise FormError("Invalid form structure: too many levels") from exc
 
 
 def load_form(path: Path) -> tuple[FormDocument, list[Issue]]:

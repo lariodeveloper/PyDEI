@@ -9,9 +9,9 @@ from pydei.core import Node, PropSpec, check_props, check_value, node_props
 
 from .renderer import apply_prop
 from .table import TableView
-from .updates import is_enabled, request_update, run_on_page
+from .updates import is_enabled, reach, request_update, run_on_page
 
-_OWN = frozenset({"name", "type", "control"})
+_OWN = frozenset({"name", "type"})
 # Properties the user changes on screen: read back from the Flet control.
 _EDITED_BY_USER = ("TextField", "TextArea", "CheckBox", "Select")  # its value
 
@@ -36,7 +36,7 @@ class Component:
 
     name: str
     type: str
-    control: ft.Control
+    _control: ft.Control
     _box: ft.Control
     _props: dict[str, PropSpec]
     _parent_type: str | None
@@ -52,23 +52,29 @@ class Component:
         object.__setattr__(self, "_values", values)
         object.__setattr__(self, "name", node.name)
         object.__setattr__(self, "type", node.type)
-        object.__setattr__(self, "control", control)
+        object.__setattr__(self, "_control", control)
         object.__setattr__(self, "_box", box)
 
     def __getattr__(self, name: str) -> object:
         values = object.__getattribute__(self, "_values")
         if name == "value" and self.type in _EDITED_BY_USER:
-            value = self.control.value
+            value = self._control.value
             return self._props["value"].default if value is None else value
         if name == "selected_index" and name in values:
-            return self.control.selected_index
+            return self._control.selected_index
         if name in values:
             return values[name]
         raise AttributeError(f"{type(self).__name__} has no attribute {name!r}")
 
+    @property
+    def control(self) -> ft.Control:
+        """The Flet control. What an event method changes in it shows when the method ends."""
+        reach(self._box)
+        return self._control
+
     def _usable(self) -> bool:
         """Whether the user can click it. Before it is on screen, its box is not its parent."""
-        return is_enabled(self.control) and is_enabled(self._box)
+        return is_enabled(self._control) and is_enabled(self._box)
 
     def __dir__(self) -> list[str]:
         """The name and the properties: what a debugger shows inside the component."""
@@ -101,8 +107,7 @@ class Component:
         if name == "value" and (message := check_props(self.type, self._values | {name: value})):
             raise ValueError(f"{self.name}.{name}: {message}")
         self._values[name] = _frozen(value)
-        apply_prop(self.control, self._box, self.type, name, self._values)
-        request_update(self._box)
+        request_update(apply_prop(self._control, self._box, self.type, name, self._values))
         if self.type == "Tab" and name == "label":
             request_update(self._box.data)  # the header is not in the box
 
@@ -248,7 +253,7 @@ class Image(_Visual):
 
 
 class Table(_Visual):
-    control: TableView
+    _control: TableView
     columns: Sequence[Mapping[str, object]]
     height: int
     disabled: bool
@@ -260,7 +265,7 @@ class Table(_Visual):
     @property
     def rows(self) -> Sequence[Sequence[object]]:
         """What the table shows. Assign the whole list: table.rows = [["Ana", 30], ["Bia", 31]]"""
-        return self.control.rows
+        return self._control.rows
 
     @rows.setter
     def rows(self, value: Iterable[Sequence[object]]) -> None:
@@ -276,13 +281,14 @@ class Table(_Visual):
             if count > columns:
                 message = f"row {i} has {count} values, for {columns} columns"
                 raise ValueError(f"{self.name}.rows: {message}")
-        self.control.set_rows(tuple(rows))
-        request_update(self.control)
+        self._control.set_rows(tuple(rows))
+        request_update(self._control)
+        request_update(self._control.list)
 
     @property
     def selected_index(self) -> int | None:
         """The number of the selected row, from 0, or None."""
-        return self.control.selected
+        return self._control.selected
 
     @selected_index.setter
     def selected_index(self, value: int | None) -> None:
@@ -292,8 +298,8 @@ class Table(_Visual):
                 raise TypeError(f"{self.name}.selected_index: expected int, got {kind}")
             if not 0 <= value < len(self.rows):
                 raise ValueError(f"{self.name}.selected_index: there is no row {value}")
-        self.control.select(value)
-        run_on_page(self.control, self.control.show_selected)
+        self._control.select(value)
+        run_on_page(self._control, self._control.show_selected)
 
 
 _LAYOUTS = (Column, Row, Grid, Stack, TabView, Tab)

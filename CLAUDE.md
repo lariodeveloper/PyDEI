@@ -30,7 +30,6 @@ uv run pytest packages/pydei-core/tests/test_validation.py::test_invalid_names -
 uv run pytest packages/pydei-core packages/pydei-designer --cov=pydei.core --cov=pydei.designer --cov-branch --cov-fail-under=100
 uv run ruff check . && uv run ruff format --check .
 uv run --python 3.12 pytest                                # also run on 3.14
-uv run python -m pydei.core.schema                         # regenerate the published JSON Schema
 uv run pydei-studio <project_dir>                          # open the Studio
 uv run python scripts/build_client.py                       # download Monaco + compile the Studio client (build/studio-client)
 uv run python -m pydei.editor.demo [file]                  # editor test screen (needs the client)
@@ -50,7 +49,7 @@ uv workspace with five packages under `packages/`, sharing the implicit namespac
 
 | Package | Module | License | Role |
 |---|---|---|---|
-| pydei-core | `pydei.core` | MIT-0 | Form model (Pydantic), component registry, validation, deterministic serialization, JSON Schema |
+| pydei-core | `pydei.core` | MIT-0 | Form model (dataclasses), component registry, validation, deterministic serialization, JSON Schema |
 | pydei-runtime | `pydei.runtime` | MIT-0 | Flet renderer, typed PyDEI components, `Form` base class, event dispatch, `run()` |
 | pydei-designer | `pydei.designer` | MIT | Design-time logic with no UI: form operations, `_ui.py` codegen, event-method insertion (parso), project/form creation |
 | pydei-editor | `pydei.editor` | MIT | Monaco code editor as a Flet extension (Python control + Dart in `flutter/`), client build helpers |

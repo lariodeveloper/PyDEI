@@ -1,3 +1,4 @@
+import json
 import uuid
 from pathlib import Path
 
@@ -95,3 +96,52 @@ def test_column_fields_have_a_fixed_order():
     out = dumps(FormDocument(schema_version=1, form=table))
     assert out.index('"title"') < out.index('"width"') < out.index('"align"')
     assert dumps(loads(out)) == out
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda d: [], "the document: expected an object, got list"),
+        (lambda d: d | {"schema_version": "1"}, "schema_version: expected an integer, got str"),
+        (lambda d: d | {"schema_version": True}, "schema_version: expected an integer, got bool"),
+        (lambda d: d | {"metadata": []}, "metadata: expected an object, got list"),
+        (lambda d: {"schema_version": 1}, "form: missing"),
+        (lambda d: d | {"form": 5}, "form: expected an object, got int"),
+        (lambda d: d | {"form": {"type": "Form", "name": "f"}}, "form.id: missing"),
+        (lambda d: d | {"form": d["form"] | {"name": 5}}, "form.name: expected a text, got int"),
+        (lambda d: d | {"form": d["form"] | {"children": {}}}, "form.children: expected a list"),
+        (
+            lambda d: d | {"form": d["form"] | {"children": [None]}},
+            "form.children[0]: expected an object, got NoneType",
+        ),
+        (
+            lambda d: d | {"form": d["form"] | {"events": {"on_load": 1}}},
+            "form.events.on_load: expected a text, got int",
+        ),
+    ],
+)
+def test_wrong_structure_says_where(change, message):
+    with pytest.raises(FormError, match="Invalid form structure") as error:
+        loads(json.dumps(change(json.loads(CANONICAL))))
+    assert message in str(error.value)
+
+
+def nested(levels):
+    node = '{"id": "a", "type": "Column", "name": "c", "children": ['
+    return '{"schema_version": 1, "form": ' + node * levels + "]}" * levels + "}"
+
+
+@pytest.mark.parametrize("levels", [101, 100_000])
+def test_too_many_levels_are_an_error(levels):
+    with pytest.raises(FormError, match="too many levels"):
+        loads(nested(levels))
+    assert loads(dumps(loads(nested(100))))
+
+
+def test_what_is_left_out_has_a_value_of_its_own():
+    text = '{"schema_version": 1, "form": {"id": "a", "type": "Form", "name": "f"}}'
+    one, two = loads(text), loads(text)
+    one.form.props["title"] = "T"
+    one.metadata["a"] = 1
+    assert (two.form.props, two.form.events, two.form.children, two.metadata) == ({}, {}, [], {})
+    assert (one.form.extra, one.extra) == ({}, {})

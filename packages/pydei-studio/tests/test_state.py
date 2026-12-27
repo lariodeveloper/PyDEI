@@ -1,3 +1,5 @@
+from copy import deepcopy
+
 import pytest
 
 from pydei.designer import FileOpError, create_form, create_project, ops
@@ -154,7 +156,7 @@ def test_undo_every_operation(state):
     state.bind_event(button.id, "on_click", "on_ok")
     state.select(row.id)
     state.delete_selected()
-    final = state.doc.model_dump()
+    final = deepcopy(state.doc)
     steps = 0
     while state.can_undo:
         state.undo()
@@ -162,7 +164,7 @@ def test_undo_every_operation(state):
     assert steps == 7 and state.dirty  # the event saved the form
     while state.can_redo:
         state.redo()
-    assert state.doc.model_dump() == final
+    assert deepcopy(state.doc) == final
     while state.can_undo:
         state.undo()
     state.save()

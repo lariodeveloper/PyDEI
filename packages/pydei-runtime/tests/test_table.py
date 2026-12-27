@@ -25,18 +25,15 @@ def table():
 
 
 def lines(table):
-    return [
-        [text.value for text in line.content.content.controls]
-        for line in table.control.list.controls
-    ]
+    return [[text.value for text in line.content.controls] for line in table.control.list.controls]
 
 
 def selected(table):
-    return [i for i, line in enumerate(table.control.list.controls) if line.content.bgcolor]
+    return [i for i, line in enumerate(table.control.list.controls) if line.bgcolor]
 
 
 def tap(table, index):
-    asyncio.run(table.control.list.controls[index].on_tap(None))
+    asyncio.run(table.control.list.controls[index].on_click(None))
 
 
 def test_columns_and_rows(table):

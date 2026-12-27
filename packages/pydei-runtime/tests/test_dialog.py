@@ -12,8 +12,8 @@ from pydei.runtime import (
     confirm,
     confirm_async,
     dialog,
-    renderer,
     run,
+    select_field,
     show_message_async,
     table,
     updates,
@@ -211,7 +211,7 @@ def test_escape_that_closes_a_menu(make, page):
         select.on_focus(None)
         select.on_click(None)
         select.on_blur(None)
-        assert renderer.open_menu is select
+        assert select_field.open_menu is select
         await key("Escape")
         await later()
         assert not task.done()

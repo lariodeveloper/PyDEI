@@ -393,6 +393,7 @@ The user chooses one text from a list.
 | `label` | empty | Title of the field |
 | `hint` | empty | Hint shown while nothing is chosen |
 | `size` | auto | Size of the text |
+| `search` | off | Clicking the field opens a window to search the options, instead of a menu |
 | `autofocus` | off | It has the keyboard focus when the form opens |
 
 Your code can change the list while the app runs. If the chosen option is not in the new list, nothing stays chosen:
@@ -401,6 +402,15 @@ Your code can change the list while the app runs. If the chosen option is not in
 self.state.options = ["SP", "RJ"]
 self.state.value = "SP"
 ```
+
+To choose records of a database, assign a `dict` with the text of each value. `value` is then the key, such as the id of a supplier, and `text` is what the field shows. Two suppliers can have the same name:
+
+```python
+self.supplier.options = {s.id: s.name for s in suppliers}
+self.supplier.value = bill.supplier_id
+```
+
+With `search`, the field opens a window where the user writes a part of the text, without accents or capitals, and chooses with the arrows and ++enter++, or with the mouse. **Clear** leaves nothing chosen. Use it for a long list.
 
 Events: `on_change`, `on_focus` and `on_blur`.
 

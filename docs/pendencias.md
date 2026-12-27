@@ -76,6 +76,9 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Fontes no pacote do app | `font_family` só usa fontes instaladas; não há como levar uma fonte junto com o app. | 0.5 (empacotamento) |
 | Configuração do projeto: ícone fora do Windows | O runtime usa `icon.ico`, que só tem efeito no Windows, e o `flet build` ignora um `.ico` no Linux e no macOS. Lá será preciso um `icon.png`. | Com o Linux |
 | Configuração do projeto: README | O `README.md` do projeto padrão lista as bibliotecas do começo e não acompanha o que se marca depois. | Quando incomodar |
+| Select: valores no designer | No Inspector, as opções são só textos. Um código fixo com nome, como `P` para Pendente, precisa do código do aplicativo. | Quando incomodar |
+| Select com `search`: escrever direto no campo | As letras digitadas com o foco no campo não abrem a busca; é preciso abri-la antes. | Quando incomodar |
+| Select com `search`: mais colunas | A janela mostra só o nome, sem o CNPJ ou a cidade ao lado. | Quando fizer falta |
 | Máscara: dígito verificador | A máscara confere o formato do CPF e do CNPJ, não o número. Um validador pronto em `services/` ajudaria. | Quando incomodar |
 | Máscara: texto trocado por inteiro | Ao selecionar tudo e colar outro número, a pontuação só aparece ao sair do campo. | Quando incomodar |
 | NumberField: ponto do teclado numérico | Num Windows com vírgula decimal, um teclado americano manda ponto na tecla decimal, e `12.50` fica vermelho. O Delphi e o Excel trocam a tecla pelo separador do Windows. | Quando incomodar |
@@ -102,7 +105,6 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Canvas: caminho do componente | A proposta mostra `main_window / column1 / row1` no rodapé. A árvore já mostra onde ele está. | Quando fizer falta |
 | Canvas: alça fora da tela | Soltar uma alça fora da área de design cancela a mudança, e o canvas não rola sozinho perto da borda. | Quando incomodar |
 | Canvas: foco dos componentes novos | O canvas não pode receber foco, senão o Tab do inspetor cai num controle que será refeito. O Flet não tem como excluir uma área do foco, então `_take_no_focus` trata cada tipo de controle à parte. Cada componente novo que aceite foco precisa entrar ali. | A cada componente novo |
-| Select: valor separado do texto | As opções são só texto, então dois registros com o mesmo nome não se distinguem. Um formato com valor e texto pode entrar sem quebrar os projetos. | Quando fizer falta |
 | CheckBox: rótulo longo | O Flet não quebra a linha do rótulo, e ele passa da borda. O guia ensina a pôr um Label ao lado. | Quando fizer falta |
 | Image: arquivo trocado no disco | Uma imagem substituída por outra com o mesmo nome só aparece no designer depois de reabrir o Studio, porque o Flutter guarda a anterior. | Quando incomodar |
 | Grupo de foco emprestado | O Flet não tem grupo de foco, e o Tab misturaria os painéis do designer. Um `RadioGroup` sem opções faz esse papel. Na próxima mudança do cliente, um controle próprio com `FocusTraversalGroup` e `ExcludeFocus` substitui isso e o `_take_no_focus`. | Próxima mudança do cliente |

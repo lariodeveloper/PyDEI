@@ -1,6 +1,6 @@
 """PyDEI components: typed wrappers over Flet controls used by the user's code."""
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Hashable, Iterable, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import NoReturn
@@ -12,17 +12,19 @@ from pydei.core import Node, PropSpec, check_props, check_value, node_props
 from .mask_edit import MaskEdit
 from .numbers import rounded
 from .renderer import apply_prop
+from .select_field import SearchField, SelectField, has_option
 from .table import TableView
 from .typed_field import TypedField
 from .updates import is_enabled, reach, request_update, run_on_page
 
 _OWN = frozenset({"name", "type"})
 # Properties the user changes on screen: read back from the Flet control.
-_EDITED_BY_USER = ("TextArea", "CheckBox", "Select")  # its value
+_EDITED_BY_USER = ("TextArea", "CheckBox")  # its value
 
 
 class _ReadOnly(dict):
-    """The sides of a spacing, or a column: changing one of them would not update the screen."""
+    """The sides of a spacing, a column or the options of a Select: changing one of them would
+    not update the screen."""
 
     def _read_only(self, *args: object, **kwargs: object) -> NoReturn:
         raise TypeError("Assign the whole property, as in: label.margin = {'left': 8}")
@@ -284,14 +286,52 @@ class CheckBox(_WithText):
 
 
 class Select(_WithText):
-    """A list to choose one of the `options`. The one chosen is in `value`, or None."""
+    """A list to choose one of the `options`: texts, or a dict with the text of each value. The
+    value chosen is in `value`, or None, and its text in `text`."""
 
-    options: Sequence[str]
-    value: str | None
+    _control: SelectField | SearchField
+    options: Sequence[str] | Mapping[Hashable, str]
+    value: Hashable | None
     label: str
     hint: str
+    search: bool
     disabled: bool
     autofocus: bool
+
+    @property
+    def text(self) -> str:
+        """What the field shows."""
+        return self._control.text
+
+    def __dir__(self) -> list[str]:
+        return [*super().__dir__(), "text"]
+
+    def __getattr__(self, name: str) -> object:
+        return self._control.choice if name == "value" else super().__getattr__(name)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if name == "search":
+            raise AttributeError(f"{self.name}.search: set it in the designer")
+        by_value = isinstance(self.options, Mapping)
+        if name == "options" and isinstance(value, Mapping):
+            for key, text in value.items():
+                if key is None:
+                    raise ValueError(
+                        f"{self.name}.options: None cannot be a value: it is no choice"
+                    )
+                if not isinstance(text, str):
+                    kind = type(text).__name__
+                    raise TypeError(
+                        f"{self.name}.options: the text of {key!r} is a {kind}, not a str"
+                    )
+        elif name == "value" and by_value:
+            if value is not None and not has_option(self.options, value):
+                raise ValueError(f"{self.name}.value: {value!r} is not one of the options")
+        else:
+            super().__setattr__(name, value)
+            return
+        self._values[name] = _frozen(value)
+        request_update(apply_prop(self._control, self._box, self.type, name, self._values))
 
 
 class _Typed(_WithText):

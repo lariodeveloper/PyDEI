@@ -155,6 +155,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
                 preview.view.set_mode(view.mode)
                 preview.open(state.doc, state.project.root)
             else:
+                await preview.press("Escape")  # closes the search of a Select
                 view.set_mode(preview.view.mode)
             previewed = state.form_path if entering else None
             for control in designing:
@@ -266,6 +267,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
             elif e.ctrl and e.key in ZOOM_KEYS:
                 action, value = ZOOM_KEYS[e.key]
                 page.run_task(action, preview.view, value)
+            else:
+                page.run_task(preview.press, e.key)
             return
         for i, focused in enumerate((palette.searching, tree.focused, state.typing)):
             if focused:  # Enter takes the focus out of a field, so F6 can be too late to ask

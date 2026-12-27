@@ -674,7 +674,7 @@ def build_design_area(
         else:
             control.disabled = disabled
             _take_no_focus(control)
-            if node.type == "Select" and control.value:
+            if isinstance(control, ft.DropdownM2) and control.value:
                 box.content.content.content.content = _chosen_option(control)
             body = ft.Container(content=box, ignore_interactions=True)
         if node.type == "Dialog":

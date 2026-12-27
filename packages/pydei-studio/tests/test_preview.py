@@ -8,6 +8,7 @@ import pytest
 
 from pydei.core import dumps
 from pydei.designer import create_project, ops
+from pydei.runtime import table
 from pydei.studio.environment import find_runtime_dir
 from pydei.studio.preview import Preview
 from pydei.studio.state import StudioState
@@ -120,3 +121,22 @@ def test_a_table_has_sample_rows(state):
     add(state, "Table", columns=[{"title": "Name"}])
     table = opened(state).form.table1
     assert len(table.control.rows) == 3 and table.control.list.opacity != 0.5
+
+
+def test_the_keys_go_to_the_form(state):
+    add(state, "Select", search=True)
+    preview = opened(state)
+    pressed = []
+
+    async def press(key):
+        pressed.append(key)
+        return True
+
+    try:
+        table.focused = SimpleNamespace(press=press)
+        asyncio.run(preview.press("Escape"))
+        assert pressed == ["Escape"]
+        preview.open(state.doc, state.project.root)
+        assert table.focused is None  # not a control of the form that is gone
+    finally:
+        table.focused = None

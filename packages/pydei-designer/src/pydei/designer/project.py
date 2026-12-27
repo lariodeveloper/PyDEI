@@ -4,12 +4,14 @@ import re
 import tomllib
 import unicodedata
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
 from pydei.core import SCHEMA_VERSION, FormDocument, Node, save_form
 
 from .codegen import ui_path, user_path, write_ui_module
+from .libraries import project_files
 from .names import is_valid_form_name, ui_class_name, user_class_name
 
 _PROJECT_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
@@ -34,9 +36,6 @@ from forms.main_window import MainWindow
 if __name__ == "__main__":
     run(MainWindow)
 """
-
-# Copied as they are, with {{name}} replaced. The .tmpl keeps our tools from reading them as code.
-_STANDARD = Path(__file__).parent / "templates" / "standard"
 
 _USER_CLASS = """\
 from .{form}_ui import {ui}
@@ -149,10 +148,10 @@ def create_project(
     name: str,
     runtime_dir: Path,
     gitignore: bool = False,
-    standard: bool = False,
+    libraries: Iterable[str] | None = None,
 ) -> Project:
     """Create a project in `path`, which must be empty or not exist: only what an app needs to
-    run, or with `standard` the full folder structure and PyDEI's standard libraries.
+    run, or with `libraries` (keys of LIBRARIES) also the folders of a larger app.
 
     `runtime_dir` is the pydei-runtime package folder the project depends on (editable).
     """
@@ -163,10 +162,9 @@ def create_project(
     root = path.resolve()
     if root.exists() and any(root.iterdir()):
         raise ProjectError(f"Folder is not empty: {root}")
-    if standard:
-        for file in _STANDARD.rglob("*.tmpl"):
-            text = file.read_text(encoding="utf-8").replace("{{name}}", name)
-            _write(root / file.relative_to(_STANDARD).with_suffix(""), text)
+    if libraries is not None:
+        for file, text in project_files(name, libraries).items():
+            _write(root / file, text)
     else:
         config = _PYPROJECT.format(name=name, main_form=_DEFAULT_MAIN_FORM)
         _write(root / "pyproject.toml", config)

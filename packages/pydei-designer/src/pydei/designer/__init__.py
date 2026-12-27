@@ -43,6 +43,7 @@ from .files import (
 )
 from .form_rename import FileEdits, FormRename, plan_form_rename, rename_form
 from .images import IMAGE_TYPES, add_image, assets_dir, image_path, list_images
+from .libraries import LIBRARIES, with_needed
 from .names import (
     default_handler_name,
     is_valid_form_name,
@@ -91,6 +92,8 @@ from .textfile import (
 )
 
 __all__ = [
+    "LIBRARIES",
+    "with_needed",
     "IMAGE_TYPES",
     "add_image",
     "assets_dir",

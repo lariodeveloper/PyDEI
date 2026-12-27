@@ -41,7 +41,7 @@ Os passos da release estão na tarefa 20.
 | 15 | Busca, abas e janelas | RF-015 | — | Concluída |
 | 16 | Desempenho do designer e testes de interface | RNF-002, RNF-003, RNF-019, §19.5 | 5, 8, 10 | Concluída |
 | 17 | Projeto padrão | RF-001, §5.1 | 14 | Concluída |
-| 18 | Projeto customizado | RF-001, §5.1 | 17 | Pendente |
+| 18 | Projeto customizado | RF-001, §5.1 | 17 | Concluída |
 | 19 | Guia: designer e componentes | §19.6 | 3–12, 14, 17, 18 | Pendente |
 | 20 | Aceitação e release 0.4.0 | todos acima | 1–19 | Pendente |
 
@@ -417,6 +417,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - Criar o projeto só com as escolhidas, pelo mesmo caminho do projeto padrão.
 
 **Pronto quando:** o projeto criado tem as bibliotecas marcadas e nenhuma das outras.
+
+**Resultado:** nove itens para marcar, numa lista rolável. O código pronto acompanha a escolha: sem Database, por exemplo, não há a pasta `db`. Um teste monta as 512 combinações e confere que nenhuma importa ou lista o que não foi marcado.
 
 ## 19. Guia: designer e componentes
 

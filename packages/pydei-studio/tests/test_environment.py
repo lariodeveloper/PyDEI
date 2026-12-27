@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from pydei.designer import Project, create_project, is_runtime_dir, venv_python
+from pydei.designer import LIBRARIES, Project, create_project, is_runtime_dir, venv_python
 from pydei.studio import environment
 from pydei.studio.environment import (
     SyncError,
@@ -101,7 +101,7 @@ def test_standard_project_works_and_takes_a_first_table(tmp_path, monkeypatch):
     """What its README says, with the database in a folder of the test."""
     monkeypatch.setenv("WIN_PD_OVERRIDE_LOCAL_APPDATA", str(tmp_path / "data"))
     root = tmp_path / "50% app"  # a % is special in Alembic's settings
-    project = create_project(root, "app", find_runtime_dir(), standard=True)
+    project = create_project(root, "app", find_runtime_dir(), libraries=LIBRARIES)
     monkeypatch.setenv("VIRTUAL_ENV", str(tmp_path / "another"))
     lines = []
     run_sync(project, on_line=lines.append)
@@ -123,6 +123,21 @@ def test_standard_project_works_and_takes_a_first_table(tmp_path, monkeypatch):
     (root / "src" / "use.py").write_text(_USE, encoding="utf-8")
     assert run("src/use.py").strip() == "Ana"
     assert (tmp_path / "data" / "app" / "app.db").is_file()
+
+
+@pytest.mark.slow
+@needs_uv
+@pytest.mark.parametrize("chosen", [[], ["database"], ["passwords", "tests"]])
+def test_custom_project_installs_and_starts(tmp_path, monkeypatch, chosen):
+    monkeypatch.setenv("WIN_PD_OVERRIDE_LOCAL_APPDATA", str(tmp_path / "data"))
+    project = create_project(tmp_path / "app", "app", find_runtime_dir(), libraries=chosen)
+    run_sync(project)
+    code = "import main; getattr(main, 'upgrade', int)()"  # all main.py does before the window
+    python = venv_python(project.root)
+    subprocess.run([python, "-c", code], cwd=project.root / "src", check=True)
+    assert (tmp_path / "data" / "app" / "app.db").exists() is ("database" in chosen)
+    if "tests" in chosen:
+        subprocess.run([python, "-m", "pytest", "-q"], cwd=project.root, check=True)
 
 
 @needs_uv

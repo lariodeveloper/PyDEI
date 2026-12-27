@@ -117,7 +117,7 @@ def build_theme(t: Tokens) -> ft.Theme:
             ),
             text_style=ft.TextStyle(color=t.text, size=12),
         ),
-        scrollbar_theme=ft.ScrollbarTheme(thumb_color=t.border, radius=4, thickness=8),
+        scrollbar_theme=ft.ScrollbarTheme(thumb_color=t.muted, radius=4, thickness=8),
         dialog_theme=ft.DialogTheme(bgcolor=t.canvas, shape=ft.RoundedRectangleBorder(radius=6)),
     )
 

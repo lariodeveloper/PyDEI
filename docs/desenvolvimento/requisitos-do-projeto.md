@@ -1352,7 +1352,7 @@ Tudo o que não for necessário para esse ciclo fica para depois da versão 1.0.
 | Sistema de plugins e SDK público | Uma API pública congela decisões cedo demais. Na 1.0, o registro de componentes existe, mas é interno. |
 | Data Binding (seção 11) | Escopo grande. Na 1.0, a lógica lê e escreve os componentes diretamente. Previsto para a versão 1.1. |
 | Container `Canvas` (posicionamento absoluto) | Caso de nicho; os layouts responsivos cobrem a maioria dos casos. |
-| Demais componentes da seção 8.1 (DataGrid, TreeView, Menu, Slider, entre outros; o DatePicker entra na 0.4) | Serão adicionados gradualmente, conforme a necessidade. |
+| Demais componentes da seção 8.1 (DataGrid, TreeView, Switch, Slider, entre outros; DatePicker, campo de número, menu, barra de ferramentas, Radio, barra de progresso e gráfico entram na 0.4) | Serão adicionados gradualmente, conforme a necessidade. |
 | Integração com git | O git pode ser usado fora do Studio. |
 | Implantação, CI/CD e templates adicionais | Na 1.0, basta gerar o instalador. |
 | Tradução do Studio | A 1.0 será apenas em inglês. |

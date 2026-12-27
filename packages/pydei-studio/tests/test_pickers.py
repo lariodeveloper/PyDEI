@@ -3,6 +3,7 @@
 import asyncio
 import re
 import sys
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 
 import flet as ft
@@ -187,3 +188,13 @@ def test_the_first_column():
         dialog.actions[0].on_click(None)
 
     assert answer(pickers.pick_columns, None, act) == [{"title": "Name", "width": 90}]
+
+
+def test_choose_a_date():
+    def choose(picker):
+        assert picker.value == date(2026, 12, 31)
+        picker.value = datetime(2026, 5, 6).astimezone(UTC)
+        picker.on_change(None)
+
+    assert answer(pickers.pick_date, "2026-12-31", choose) == "2026-05-06"
+    assert answer(pickers.pick_date, None, lambda picker: picker.on_dismiss(None)) is None

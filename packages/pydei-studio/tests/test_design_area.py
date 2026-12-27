@@ -705,3 +705,9 @@ def test_the_name_of_what_is_selected(state):
     assert "button1" not in texts(canvas.area)
     state.select(button.id)
     assert "button1" in texts(canvas.area)
+
+
+def test_a_date_picker_in_the_canvas(state):
+    field = draw(state, "DatePicker", ft.TextField, value="2026-12-31", label="Due")
+    assert "2026" in field.value and field.label == "Due"
+    assert not field.can_request_focus and isinstance(field.suffix_icon, ft.Icon)

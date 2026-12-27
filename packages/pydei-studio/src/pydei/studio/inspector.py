@@ -11,6 +11,7 @@ from pydei.core import (
     SIDES,
     Color,
     Columns,
+    Date,
     Node,
     Options,
     PropSpec,
@@ -22,7 +23,15 @@ from pydei.core import (
 from pydei.designer import FormMethods, OperationError, default_handler_name, ops
 
 from .palette import SearchBox, component_icon, section_header
-from .pickers import color_square, pick_color, pick_columns, pick_font, pick_image, pick_options
+from .pickers import (
+    color_square,
+    pick_color,
+    pick_columns,
+    pick_date,
+    pick_font,
+    pick_image,
+    pick_options,
+)
 from .state import StudioState
 from .strings import TEXT
 
@@ -435,12 +444,24 @@ class Inspector:
             line = ft.Row([_labelled(prop.name, editor, expand=True)])
         else:
             automatic = TEXT["automatic"] if prop.default is None else None
+            if prop.type is Date:
+                automatic = TEXT["date_format"]
             editor = self._value_text(node_ids, current, ops.prop_text, apply, automatic)
             line = _labelled(prop.name, editor)
         if prop.type is Color:
             line.expand = True
             picker = self._picker(node_ids, prop, pick_color, current, apply)
             line = ft.Row([picker, line], spacing=4)
+        elif prop.type is Date:
+            line.expand = True
+
+            def write(value: str) -> None:  # as if typed: the field shows what is wrong with it
+                editor.value = value
+                editor.on_submit(None)
+
+            picker = self._picker(node_ids, prop, pick_date, current, write)
+            picker.icon = ft.Icons.CALENDAR_MONTH_OUTLINED
+            line = ft.Row([line, picker], spacing=4)
         elif prop.name == "font_family":
             line.expand = True
             picker = self._picker(node_ids, prop, pick_font, current, apply)
@@ -517,6 +538,8 @@ class Inspector:
     ) -> ft.IconButton:
         is_color = prop.type is Color
         tooltips = {"src": TEXT["choose_image"], "font_family": TEXT["choose_font"]}
+        if prop.type is Date:
+            tooltips[prop.name] = TEXT["choose_date"]
         choose = self._chooser(node_ids, pick, current, apply)
         button = _small_button(
             ft.Icons.EXPAND_MORE, tooltips.get(prop.name, TEXT["choose_color"]), choose

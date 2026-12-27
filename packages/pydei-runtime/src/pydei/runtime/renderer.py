@@ -1,9 +1,13 @@
 """Translation of form nodes into Flet controls."""
 
+from datetime import date
+
 import flet as ft
 
 from pydei.core import COLOR_ROLES, ROOTS, SIDES, Node, check_props, node_props, spacing_sides
 
+from .date_field import DateField
+from .dates import region
 from .table import TableView
 from .updates import request_update
 
@@ -14,12 +18,13 @@ EVENT_ATTRS: dict[tuple[str, str], str] = {
     ("TextArea", "on_change"): "on_change",
     ("CheckBox", "on_change"): "on_change",
     ("Select", "on_change"): "on_change",
+    ("DatePicker", "on_change"): "on_date",
     ("TabView", "on_change"): "on_change",
     ("Table", "on_select"): "on_select",
     ("Table", "on_open"): "on_open",
     **{
         (type_name, event): event
-        for type_name in ("TextField", "TextArea", "CheckBox", "Select")
+        for type_name in ("TextField", "TextArea", "CheckBox", "Select", "DatePicker")
         for event in ("on_focus", "on_blur")
     },
 }
@@ -118,10 +123,11 @@ _FACTORIES = {
     ),
     "CheckBox": lambda children: ft.Checkbox(),
     "Select": lambda children: _select(),
+    "DatePicker": lambda children: DateField(),
     "Image": lambda children: ft.Image(src=""),
     "Table": lambda children: TableView(),
 }
-_FIELDS = ("TextField", "TextArea", "Select")  # a box with a label, drawn alike
+_FIELDS = ("TextField", "TextArea", "Select", "DatePicker")  # a box with a label, drawn alike
 
 _RENAMED = {
     (kind, name): flet_name
@@ -239,6 +245,14 @@ def apply_prop(
     if type_name == "Table" and name == "autofocus":
         control.keys.autofocus = value
         return box
+    if type_name == "DatePicker" and name in ("value", "min_date", "max_date"):
+        found = date.fromisoformat(value) if value else None
+        if name == "value":
+            control.set_date(found)
+        else:
+            setattr(control, name, found)
+            control.settle()
+        return control
     if name == "selected_index":
         show_tab(control, value)
         return box
@@ -274,6 +288,10 @@ def apply_prop(
         control.border_radius = value  # and the box has the one of the background
     elif type_name == "Image" and name == "semantics_label":
         control.exclude_from_semantics = not value
+    elif type_name == "DatePicker" and name == "hint":
+        value = value or region().hint
+    elif type_name == "DatePicker" and name in ("read_only", "disabled"):
+        control.suffix_icon.disabled = values["read_only"] or values["disabled"]
     if name == "alignment":
         value = ft.MainAxisAlignment[value.upper()]
     elif name in ("horizontal_alignment", "vertical_alignment"):
@@ -294,7 +312,7 @@ def apply_prop(
         value = None if type_name in _LOOK_IN_BOX and not value else _padding(value)
     elif name == "margin":
         value = ft.Margin(*spacing_sides(value)) if value else None
-    elif name in ("font_family", "tooltip", "semantics_label"):
+    elif name in ("font_family", "tooltip", "semantics_label", "label"):  # "" would hide the hint
         value = value or None
     elif name == "max_lines":
         control.overflow = ft.TextOverflow.ELLIPSIS if value else None

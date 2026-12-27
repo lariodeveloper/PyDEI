@@ -78,6 +78,8 @@ class Form:
                 setattr(control, attr, self._flet_handler(method, event, component, first))
         if node.type == "TextField" and control.on_submit is None:
             control.on_submit = self._default_clicker(control)
+        elif node.type == "DatePicker":
+            control.on_enter = self._default_clicker(control)
         return box
 
     def _default_clicker(self, field: ft.TextField) -> Callable:
@@ -114,8 +116,10 @@ class Form:
         The one returned here gives False if the method failed."""
 
         async def on_event(e: object) -> bool:
-            if first is not None and not first(e):
-                return True
+            if first is not None:
+                goes_on = first(e)
+                if not (await goes_on if inspect.isawaitable(goes_on) else goes_on):
+                    return True
             data = getattr(e, "data", None)
             return await dispatch(method, Event(event, component, data), report_error(self._page))
 

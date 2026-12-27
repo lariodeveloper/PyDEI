@@ -55,6 +55,10 @@ class Spacing:
     """Property type: an int for the four sides, or a dict with some of SIDES."""
 
 
+class Date:
+    """Property type: a text such as "2026-12-31". In the user's code it is a datetime.date."""
+
+
 class Options:
     """Property type: a list of different texts, one line each."""
 
@@ -355,6 +359,25 @@ _SPECS = (
             _TOOLTIP,
             *_text(_AUTO_SIZE),
             *_box(None),
+            _DISABLED,
+            _AUTOFOCUS,
+        ),
+        ("on_change", "on_focus", "on_blur"),
+    ),
+    ComponentSpec(
+        "DatePicker",
+        "Basic Controls",
+        False,
+        (
+            PropSpec("value", Date, None),
+            _LABEL,
+            _HINT,
+            _TOOLTIP,
+            *_text(_AUTO_SIZE),
+            *_box(None),
+            PropSpec("min_date", Date, None, category="Behavior"),
+            PropSpec("max_date", Date, None, category="Behavior"),
+            _READ_ONLY,
             _DISABLED,
             _AUTOFOCUS,
         ),

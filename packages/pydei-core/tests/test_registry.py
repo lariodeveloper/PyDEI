@@ -10,7 +10,7 @@ from pydei.core.registry import (
 
 
 def test_registry_has_the_components():
-    fields = {"TextField", "TextArea", "CheckBox", "Select"}
+    fields = {"TextField", "TextArea", "CheckBox", "Select", "DatePicker"}
     layouts = {"Column", "Row", "Grid", "Stack", "TabView", "Tab"}
     roots = {"Form", "Dialog"}
     assert set(REGISTRY) == roots | {"Label", "Button", "Image", "Table"} | layouts | fields
@@ -75,7 +75,7 @@ def test_common_properties():
     common = {"width", "height", "min_width", "min_height", "max_width", "max_height"}
     common |= {"margin", "padding", "bgcolor", "border_radius", "visible", "disabled", "tooltip"}
     text = {"color", "font_family", "size", "bold", "italic", "semantics_label"}
-    fields = ("TextField", "TextArea", "CheckBox", "Select")
+    fields = ("TextField", "TextArea", "CheckBox", "Select", "DatePicker")
     for name in ("Column", "Row", "Grid", "Stack", "TabView", "Button", "Table", *fields):
         assert common <= {p.name for p in get_spec(name).props}
     for name in ("Label", "Image"):

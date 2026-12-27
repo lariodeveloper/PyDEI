@@ -163,16 +163,16 @@ Every component except the Form and the Dialog has the ones marked *all*.
 | `max_width` | auto | all | Never wider than this |
 | `max_height` | auto | all | Never taller than this |
 | `margin` | `0` | all | Space outside the component |
-| `padding` | `0`, auto in `Button`, `TextField`, `TextArea` and `Select` | all | Space between the edge of the component and its content |
+| `padding` | `0`, auto in `Button`, `TextField`, `TextArea`, `Select` and `DatePicker` | all | Space between the edge of the component and its content |
 | `bgcolor` | auto | all | Background color |
-| `border_radius` | `0`, auto in `Button`, `TextField`, `TextArea` and `Select` | all | How round the corners are |
+| `border_radius` | `0`, auto in `Button`, `TextField`, `TextArea`, `Select` and `DatePicker` | all | How round the corners are |
 | `visible` | on | all | Off hides the component, and the others take its place. The designer shows it faded |
-| `disabled` | off | `Column`, `Row`, `Grid`, `Stack`, `TabView`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `Table` | It cannot be used. In a container, neither can what is inside |
-| `color` | auto | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | Color of the text |
-| `font_family` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | Name of a font installed in Windows, such as `Consolas` |
-| `bold` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | Bold text |
-| `italic` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select` | Italic text |
-| `semantics_label` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `Image` | What a screen reader says instead of the text, such as `Close` for a button that shows `X`. For an Image, what it shows |
+| `disabled` | off | `Column`, `Row`, `Grid`, `Stack`, `TabView`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `Table` | It cannot be used. In a container, neither can what is inside |
+| `color` | auto | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker` | Color of the text |
+| `font_family` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker` | Name of a font installed in Windows, such as `Consolas` |
+| `bold` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker` | Bold text |
+| `italic` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker` | Italic text |
+| `semantics_label` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `Image` | What a screen reader says instead of the text, such as `Close` for a button that shows `X`. For an Image, what it shows |
 
 !!! note
     In a Column with `horizontal_alignment` set to `stretch`, `width` and `max_width` have no effect.
@@ -382,6 +382,40 @@ self.state.value = "SP"
 ```
 
 Events: `on_change`, `on_focus` and `on_blur`.
+
+### DatePicker
+
+The user types a date, or chooses it in a calendar with the button of the field.
+
+| Property | Default | What it does |
+|---|---|---|
+| `value` | auto | The date. While the field is empty, it is `None` in your code |
+| `label` | empty | Title of the field |
+| `hint` | empty | Hint shown while the field is empty. Without one, the field shows the format, such as `dd/mm/yyyy` |
+| `size` | auto | Size of the text |
+| `min_date` | auto | The user cannot choose a date before this one |
+| `max_date` | auto | The user cannot choose a date after this one |
+| `read_only` | off | The user can select and copy the date, but not change it |
+| `autofocus` | off | It has the keyboard focus when the form opens |
+
+The format and the language of the calendar are the ones of the Windows where the app runs: the same date is `31/12/2026` in Brazil and `12/31/2026` in the United States. The user can leave the separators out: `31122026` is a date too. In the Object Inspector, write the dates as `2026-12-31`.
+
+In your code, the dates are `datetime.date` values:
+
+```python
+from datetime import date, timedelta
+
+self.due_date.value = date.today() + timedelta(days=30)
+```
+
+When the text is not a date, or is out of the limits, the field turns red, `value` is `None` and `valid` is `False`. Check it before you save:
+
+```python
+if not self.due_date.valid:
+    show_message("Check the due date")
+```
+
+Events: `on_change`, `on_focus` and `on_blur`. The first one happens when the date changes: on Enter, when the user leaves the field, or with the calendar.
 
 ### Image
 

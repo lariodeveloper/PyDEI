@@ -3,12 +3,14 @@
 import asyncio
 import colorsys
 from collections.abc import Callable, Mapping, Sequence
+from datetime import date
 from pathlib import Path
 
 import flet as ft
 
 from pydei.core import COLOR_ROLES, TEXT_ALIGN, PropSpec, check_value, get_spec
 from pydei.designer import IMAGE_TYPES, FileOpError, add_image, assets_dir, list_images, ops
+from pydei.runtime.dates import calendar, chosen_date
 from pydei.runtime.renderer import flet_color
 
 from .fonts import installed_fonts
@@ -189,6 +191,16 @@ async def pick_image(page: ft.Page, current: str | None, root: Path) -> str | No
         return ft.Column(controls, width=360, height=380, horizontal_alignment=stretch)
 
     return await _choose(page, TEXT["choose_image"], content, TEXT["remove_image"])
+
+
+async def pick_date(page: ft.Page, current: str | None) -> str | None:
+    """A date as the form's file has it, chosen in a calendar; None if cancelled."""
+    chosen: asyncio.Future[str | None] = asyncio.get_running_loop().create_future()
+    picker = calendar(date.fromisoformat(current) if current else None, None, None)
+    picker.on_change = lambda e: chosen.set_result(chosen_date(picker).isoformat())
+    picker.on_dismiss = lambda e: chosen.set_result(None)
+    page.show_dialog(picker)
+    return await chosen
 
 
 _OPTIONS: PropSpec = get_spec("Select").prop("options")

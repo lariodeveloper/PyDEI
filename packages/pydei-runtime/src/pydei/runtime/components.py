@@ -1,12 +1,14 @@
 """PyDEI components: typed wrappers over Flet controls used by the user's code."""
 
 from collections.abc import Iterable, Mapping, Sequence
+from datetime import date, datetime
 from typing import NoReturn
 
 import flet as ft
 
 from pydei.core import Node, PropSpec, check_props, check_value, node_props
 
+from .date_field import DateField
 from .renderer import apply_prop
 from .table import TableView
 from .updates import is_enabled, reach, request_update, run_on_page
@@ -270,6 +272,45 @@ class Select(_WithText):
     autofocus: bool
 
 
+_DATES = ("value", "min_date", "max_date")
+
+
+class DatePicker(_WithText):
+    """A date the user types or chooses in a calendar. It is in `value`, or None."""
+
+    _control: DateField
+    value: date | None
+    min_date: date | None
+    max_date: date | None
+    label: str
+    hint: str
+    read_only: bool
+    disabled: bool
+    autofocus: bool
+
+    @property
+    def valid(self) -> bool:
+        """False when what was typed is not a date, or is out of the limits: `value` is None."""
+        return self._control.valid
+
+    def __dir__(self) -> list[str]:
+        return [*super().__dir__(), "valid"]
+
+    def __getattr__(self, name: str) -> object:
+        if name == "value":
+            return self._control.day
+        found = super().__getattr__(name)
+        return date.fromisoformat(found) if found and name in _DATES else found
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if name in _DATES and value is not None:
+            if not isinstance(value, date):
+                kind = type(value).__name__
+                raise TypeError(f"{self.name}.{name}: expected a datetime.date, got {kind}")
+            value = (value.date() if isinstance(value, datetime) else value).isoformat()
+        super().__setattr__(name, value)
+
+
 class Image(_Visual):
     """A picture: a file of the assets folder, or a web address."""
 
@@ -331,5 +372,5 @@ class Table(_Visual):
 
 
 _LAYOUTS = (Column, Row, Grid, Stack, TabView, Tab)
-_CONTROLS = (Label, Button, TextField, TextArea, CheckBox, Select, Image, Table)
+_CONTROLS = (Label, Button, TextField, TextArea, CheckBox, Select, DatePicker, Image, Table)
 COMPONENT_CLASSES: dict[str, type[Component]] = {c.__name__: c for c in _LAYOUTS + _CONTROLS}

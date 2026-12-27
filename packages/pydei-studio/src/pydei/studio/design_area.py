@@ -8,6 +8,7 @@ import flet as ft
 
 from pydei.core import SIDES, Node, get_spec, spacing_sides
 from pydei.designer import image_path, ops
+from pydei.runtime.date_field import DateField
 from pydei.runtime.renderer import apply_props, build_control, flet_color, show_tab
 from pydei.runtime.table import TableView
 
@@ -109,6 +110,9 @@ def _take_no_focus(control: ft.Control) -> None:
         control = control.keys
     if isinstance(control, ft.TextField | ft.Button | ft.Checkbox | ft.DropdownM2):
         control.autofocus = False
+    if isinstance(control, DateField):  # its button would take it: only the icon is drawn
+        color = None if control.disabled else ft.Colors.ON_SURFACE_VARIANT
+        control.suffix_icon = ft.Icon(ft.Icons.CALENDAR_MONTH, color=color)
     if isinstance(control, ft.TextField):
         control.can_request_focus = False
     elif isinstance(control, ft.Button) and not control.disabled:

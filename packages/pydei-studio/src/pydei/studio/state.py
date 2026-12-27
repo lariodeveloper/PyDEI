@@ -1,6 +1,7 @@
 """State of the Studio: the open project and form. No Flet here, so it is testable."""
 
 from collections.abc import Callable, Collection
+from copy import deepcopy
 from pathlib import Path
 from time import monotonic
 from typing import NamedTuple
@@ -352,7 +353,7 @@ class StudioState:
 
     def copy(self) -> None:
         if nodes := self._chosen():
-            self._copied = [n.model_copy(deep=True) for n in nodes]
+            self._copied = deepcopy(nodes)
             self._copied_from = self.form_path
             self._copies = {n.id for n in nodes}
 

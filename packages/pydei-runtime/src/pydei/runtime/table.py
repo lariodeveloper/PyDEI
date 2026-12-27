@@ -21,6 +21,11 @@ class _RowEvent:
     data: int
 
 
+@ft.control("ListView", isolated=True)
+class _Rows(ft.ListView):
+    """Flet compares these controls, which can be thousands, only when the list itself updates."""
+
+
 @ft.control
 class TableView(ft.Container):
     """`keys` takes the focus for the whole table: a field that is not seen."""
@@ -43,7 +48,7 @@ class TableView(ft.Container):
             on_blur=lambda e: self._focus(False),
         )
         self.header = ft.Container(height=_HEADER, bgcolor=ft.Colors.SURFACE_CONTAINER)
-        self.list = ft.ListView(
+        self.list = _Rows(
             expand=True,
             item_extent=_ROW,
             on_scroll=self._on_scroll,
@@ -69,15 +74,14 @@ class TableView(ft.Container):
         cells = []
         for i, column in enumerate(self.columns):
             value = values[i] if i < len(values) else None
-            width = column.get("width")
+            width, align = column.get("width"), column.get("align")
             cells.append(
                 ft.Text(
                     "" if value is None else str(value),
                     width=width,
                     expand=None if width else True,
-                    text_align=ft.TextAlign[(column.get("align") or "start").upper()],
+                    text_align=ft.TextAlign[align.upper()] if align else None,
                     weight=ft.FontWeight.W_600 if bold else None,
-                    max_lines=1,
                     no_wrap=True,
                     overflow=ft.TextOverflow.ELLIPSIS,
                 )
@@ -89,8 +93,7 @@ class TableView(ft.Container):
             await self._click(index)
 
         padding = ft.Padding.symmetric(horizontal=12)
-        box = ft.Container(self._cells(self.rows[index]), padding=padding)
-        return ft.GestureDetector(content=box, on_tap=on_tap)
+        return ft.Container(self._cells(self.rows[index]), padding=padding, on_click=on_tap)
 
     def set_columns(self, columns: Sequence[Mapping[str, object]]) -> None:
         self.columns = columns
@@ -116,7 +119,7 @@ class TableView(ft.Container):
         """Show the row as selected. It calls no event."""
         for i, color in ((self.selected, None), (index, ft.Colors.SECONDARY_CONTAINER)):
             if i is not None:
-                self.list.controls[i].content.bgcolor = color
+                self.list.controls[i].bgcolor = color
                 request_update(self.list.controls[i])
         self.selected = index
 

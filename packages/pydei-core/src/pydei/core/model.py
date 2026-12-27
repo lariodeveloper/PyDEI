@@ -1,30 +1,30 @@
-"""Pydantic model of a .pydeiform document."""
+"""Model of a .pydeiform document. Plain dataclasses: every app loads this when it starts, and
+importing Pydantic took longer than reading the form."""
 
 from collections.abc import Iterator
+from dataclasses import dataclass, field
 from typing import Any
-
-from pydantic import BaseModel, ConfigDict
 
 SCHEMA_VERSION = 1
 
 
-class Node(BaseModel):
-    model_config = ConfigDict(extra="allow")
-
+@dataclass(kw_only=True)
+class Node:
     id: str
     type: str
     name: str
-    props: dict[str, Any] = {}
-    events: dict[str, str] = {}
-    children: list["Node"] = []
+    props: dict[str, Any] = field(default_factory=dict)
+    events: dict[str, str] = field(default_factory=dict)
+    children: list["Node"] = field(default_factory=list)
+    extra: dict[str, Any] = field(default_factory=dict)  # fields this version does not know
 
 
-class FormDocument(BaseModel):
-    model_config = ConfigDict(extra="allow")
-
+@dataclass(kw_only=True)
+class FormDocument:
     schema_version: int
     form: Node
-    metadata: dict[str, Any] = {}
+    metadata: dict[str, Any] = field(default_factory=dict)
+    extra: dict[str, Any] = field(default_factory=dict)
 
     def iter_nodes(self) -> Iterator[Node]:
         """Depth-first walk, starting at the form node."""

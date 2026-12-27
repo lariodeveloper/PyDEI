@@ -5,7 +5,7 @@ requires-python = ">=3.12"
 authors = [{ name = "Lário Diniz", email = "lario.developer@gmail.com" }]
 license = "MIT-0"
 license-files = ["LICENSE"]
-dependencies = ["pydantic==2.14.4"]
+dependencies = []
 
 [build-system]
 requires = ["hatchling"]

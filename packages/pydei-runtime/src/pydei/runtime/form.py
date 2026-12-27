@@ -12,6 +12,7 @@ from pydei.core import Node, load_form
 from .components import COMPONENT_CLASSES, Button, Component
 from .events import Event, dispatch, report_error
 from .renderer import EVENT_ATTRS, build_control
+from .updates import reach
 
 
 class Form:
@@ -19,7 +20,7 @@ class Form:
 
     components: dict[str, Component]
     controls: list[ft.Control]
-    page: ft.Page | None
+    _page: ft.Page | None
 
     def __init__(self) -> None:
         cls = next((c for c in type(self).__mro__ if "__pydeiform__" in c.__dict__), None)
@@ -31,9 +32,20 @@ class Form:
         self._doc, issues = load_form(path)
         for issue in issues:
             warnings.warn(f"{path.name}: {issue.path}: {issue.message}", stacklevel=2)
-        self.page = None
+        self._page = None
         self.components = {}
         self.controls = [self._build(self._doc.form)]
+
+    @property
+    def page(self) -> ft.Page | None:
+        """The Flet page. What an event method changes in it shows when the method ends."""
+        if self._page is not None:
+            reach(self._page)
+        return self._page
+
+    @page.setter
+    def page(self, page: ft.Page | None) -> None:
+        self._page = page
 
     def _build(self, node: Node, parent: Node | None = None) -> ft.Control:
         parent_type = parent.type if parent else None
@@ -72,7 +84,7 @@ class Form:
         return on_submit
 
     def _stays(self) -> bool:
-        return self.page is not None
+        return self._page is not None
 
     def _button(self, role: str) -> Button | None:
         """The first button with the property `role`: "default" or "cancel"."""
@@ -84,8 +96,8 @@ class Form:
         button = self._button(role)
         if button is None:
             return False
-        if button._usable() and button.control.on_click is not None:
-            await button.control.on_click(None)
+        if button._usable() and button._control.on_click is not None:
+            await button._control.on_click(None)
         return True
 
     def _flet_handler(
@@ -98,7 +110,7 @@ class Form:
             if first is not None and not first(e):
                 return True
             data = getattr(e, "data", None)
-            return await dispatch(method, Event(event, component, data), report_error(self.page))
+            return await dispatch(method, Event(event, component, data), report_error(self._page))
 
         return on_event
 

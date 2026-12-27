@@ -33,7 +33,6 @@ uv run pytest packages/pydei-core/tests/test_validation.py -v   # one file
 uv run pytest packages/pydei-core packages/pydei-designer --cov=pydei.core --cov=pydei.designer --cov-branch --cov-fail-under=100
 uv run ruff check . && uv run ruff format --check .        # lint and format
 uv run --python 3.12 pytest                                # oldest supported Python
-uv run python -m pydei.core.schema                         # regenerate the JSON Schema
 uv run pydei-studio <project_dir>                          # open the Studio
 uv run --group docs mkdocs serve                           # preview the documentation site
 ```

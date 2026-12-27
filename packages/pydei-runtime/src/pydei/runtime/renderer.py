@@ -201,54 +201,55 @@ def _apply_check_label(control: ft.Checkbox, values: dict[str, object]) -> None:
 
 def apply_prop(
     control: ft.Control, box: ft.Control, type_name: str, name: str, values: dict[str, object]
-) -> None:
+) -> ft.Control:
     """Set PyDEI property `name` on the Flet control or on its box, translating names and
-    values. `values` has every property: some of them share one Flet property."""
+    values. `values` has every property: some of them share one Flet property. Returns what to
+    update: the box, with all it has inside, only when it changed too."""
     if type_name in ROOTS:
-        return  # its props go to the window (run()) or to the box of the dialog
+        return box  # its props go to the window (run()) or to the box of the dialog
     value = values[name]
     if type_name == "Button" and name in _BUTTON_STYLE:
         control.style = _button_style(values)
-        return
+        return control
     if type_name == "Button" and name in ("text", "semantics_label"):
         text, label = values["text"], values["semantics_label"]
         control.content = ft.Text(text, semantics_label=label) if label else text
-        return
+        return control
     if type_name == "CheckBox" and name in _CHECK_LABEL:
         _apply_check_label(control, values)
-        return
+        return control
     if type_name in _FIELDS and name in _TEXT_STYLE:
         control.text_style = _field_text_style(values)
-        return
+        return control
     if type_name in _FIELDS and name == "border_radius":
         control.border = None if value is None else ft.OutlineInputBorder(border_radius=value)
-        return
+        return control
     if type_name in _FIELDS and name == "semantics_label":
         box.content.content.label = value or None
-        return
+        return box
     if type_name == "Button" and name in ("default", "cancel", "result"):
-        return  # read when a key or a click needs them
+        return box  # read when a key or a click needs them
     if type_name == "Table" and name == "columns":
         control.set_columns(value)
-        return
+        return box
     if type_name == "Table" and name == "autofocus":
         control.keys.autofocus = value
-        return
+        return box
     if name == "selected_index":
         show_tab(control, value)
-        return
+        return box
     if type_name == "Tab" and name == "label":
         box.data.label = value
-        return
+        return box
     if type_name == "Row" and name in ("wrap", "scroll"):  # one that scrolls has no width to wrap
         control.wrap = values["wrap"]
         control.scroll = ft.ScrollMode.AUTO if values["scroll"] and not values["wrap"] else None
-        return
+        return control
     if name == "options":
         control.options = [ft.dropdownm2.Option(option) for option in value]
         if control.value not in value:
             control.value = None
-        return
+        return control
     if type_name == "Select" and name == "value" and check_props(type_name, values):
         value = None  # the file has one that is not an option
     elif type_name == "Select" and name == "size":
@@ -286,9 +287,9 @@ def apply_prop(
     elif name in ("bgcolor", "color"):
         value = flet_color(value)
     elif name == "padding":
-        value = _padding(value)
+        value = None if type_name in _LOOK_IN_BOX and not value else _padding(value)
     elif name == "margin":
-        value = ft.Margin(*spacing_sides(value))
+        value = ft.Margin(*spacing_sides(value)) if value else None
     elif name in ("font_family", "tooltip", "semantics_label"):
         value = value or None
     elif name == "max_lines":
@@ -296,7 +297,9 @@ def apply_prop(
     boxed = name in _BOX or (name in _BOX_LOOK and type_name in _LOOK_IN_BOX)
     if boxed and name == "border_radius":
         value = value or None  # with 0, Flet still cuts what passes the edge
-    setattr(box if boxed else control, _RENAMED.get((type_name, name), name), value)
+    changed = box if boxed else control
+    setattr(changed, _RENAMED.get((type_name, name), name), value)
+    return changed
 
 
 def build_control(

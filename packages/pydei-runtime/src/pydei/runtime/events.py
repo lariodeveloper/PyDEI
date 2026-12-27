@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING
 
 import flet as ft
 
+from .updates import show_reached
+
 if TYPE_CHECKING:
     from .components import Component
 
@@ -22,9 +24,10 @@ class Event:
 
 
 async def invoke(method: Callable, event: Event) -> object:
-    if inspect.iscoroutinefunction(method):
-        return await method(event)
-    return await asyncio.to_thread(method, event)
+    with show_reached():
+        if inspect.iscoroutinefunction(method):
+            return await method(event)
+        return await asyncio.to_thread(method, event)
 
 
 async def dispatch(

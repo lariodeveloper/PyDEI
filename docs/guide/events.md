@@ -92,4 +92,4 @@ When a method raises an exception, the app keeps running. It shows a short messa
 
 ## Beyond the PyDEI components
 
-PyDEI draws its components with [Flet](https://flet.dev). When you need something PyDEI does not offer yet, the Flet control is in `.control`, as in `self.name_field.control`. The page is in `self.page`, once the form is on screen. This code depends on Flet, so keep it to a minimum.
+PyDEI draws its components with [Flet](https://flet.dev). When you need something PyDEI does not offer yet, the Flet control is in `.control`, as in `self.name_field.control`. The page is in `self.page`, once the form is on screen. What your event method changes in them shows when the method ends. If you keep one of these controls in a variable and change it later, or in a function you gave to Flet, call its `update()`. This code depends on Flet, so keep it to a minimum.

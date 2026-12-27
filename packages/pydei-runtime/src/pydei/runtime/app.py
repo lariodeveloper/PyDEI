@@ -80,6 +80,9 @@ def run(form_class: type[Form]) -> None:
         name = form_class.__name__
         raise TypeError(f"{name} is a Dialog: run a Form, and open {name} from it with show()")
 
+    # Flet compares the whole page after each event. Here each change is sent when it is made.
+    ft.context.disable_auto_update()
+
     async def main(page: ft.Page) -> None:
         set_loop(asyncio.get_running_loop())
         set_page(page)

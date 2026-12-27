@@ -63,7 +63,7 @@ O repositório será um workspace do `uv` com quatro pacotes na versão 0.1:
 
 | Pacote | Módulo Python | Licença | Depende de | Responsabilidade |
 |---|---|---|---|---|
-| `pydei-core` | `pydei.core` | MIT-0 | `pydantic` | Modelo do formulário, registro de componentes, validação, serialização, JSON Schema. Sem nenhum framework de interface. |
+| `pydei-core` | `pydei.core` | MIT-0 | nenhuma | Modelo do formulário, registro de componentes, validação, serialização, JSON Schema. Sem nenhum framework de interface. |
 | `pydei-runtime` | `pydei.runtime` | MIT-0 | `pydei-core`, `flet` | Componentes PyDEI, renderizador Flet, classe base `Form`, despacho de eventos, função `run()`. |
 | `pydei-designer` | `pydei.designer` | MIT | `pydei-core`, `parso` | Lógica do designer sem interface: operações no formulário, nomes, geração do `_ui.py`, edição de código, criação de projetos e formulários. |
 | `pydei-studio` | `pydei.studio` | MIT | `pydei-designer`, `pydei-runtime`, `flet` | Interface do Studio em Flet. |
@@ -129,7 +129,6 @@ PyDEI/
 | Lint e formatação | `ruff` |
 | Flet | Versão fixada (`flet==1.1.4` e `flet-desktop==1.1.4` no momento da escrita) |
 | parso | Versão fixada |
-| Pydantic | v2, versão fixada |
 
 ---
 
@@ -244,7 +243,7 @@ Ao abrir um arquivo, o Core deve informar erros com o caminho do nó (por exempl
 
 ## 4.5. JSON Schema
 
-O JSON Schema é gerado a partir dos modelos Pydantic do Core e publicado em `packages/pydei-core/src/pydei/core/schema/pydeiform-1.schema.json`. Um teste garante que o arquivo publicado é igual ao gerado, para que nunca fique desatualizado.
+O JSON Schema fica em `packages/pydei-core/src/pydei/core/schema/pydeiform-1.schema.json` e é escrito à mão. Um teste garante que ele tem os mesmos campos do modelo do Core.
 
 ---
 
@@ -642,7 +641,7 @@ Decisões técnicas que os requisitos não definiam. Revise antes da implementa�
 
 1. **Quatro pacotes na 0.1** (`core`, `runtime`, `designer`, `studio`). Componentes e renderizador Flet ficam dentro do `runtime` até existir um segundo renderizador.
 2. **`pydei-designer` como pacote MIT sem interface**, com toda a lógica de design, para ser testável sem janelas e reaproveitado pela CLI na 0.5.
-3. **Pydantic no Core**, como previsto na seção 4.4 dos requisitos. Ele também gera o JSON Schema (RF-027).
+3. **Modelo do Core em `dataclasses`**. Era Pydantic até a 0.4 (item 68). O JSON Schema (RF-027) é escrito à mão, e um teste o compara com os campos do modelo.
 4. **Componentes PyDEI como camada sobre o Flet**, com atualização automática da tela e acesso ao controle Flet em `.control`.
 5. **Propriedades com valor padrão não são gravadas** no `.pydeiform`, deixando os arquivos menores e os diffs mais limpos.
 6. **Métodos síncronos rodam em thread de trabalho**, com as atualizações de tela repassadas ao loop principal.
@@ -707,3 +706,4 @@ Decisões técnicas que os requisitos não definiam. Revise antes da implementa�
 65. **Modo de confiança** (0.4): `studio.trusted` vem de `projects.ask_trust` (preferência `trust:<pasta>`), e `env_usable` em `main_window.py` só é verdadeiro num projeto confiável: é a única trava de Run, Debug, `uv sync` e language server. Quem criar outro caminho que execute algo do projeto precisa passar por ela; `test_trust.py` falha se qualquer processo começar no modo restrito. O `main()` muda para a pasta do pacote antes de tudo, porque o Flet executa `./build/windows/*.exe` e o Windows procura `uv.exe` na pasta atual, e outro Studio abre com `python -P`.
 66. **Substituir em arquivos** (0.4): cada `Match` guarda o `re.Match` com a linha inteira lida; `replace_matches` só troca se todas as linhas ainda forem iguais, senão o arquivo é pulado. Arquivo aberto muda na aba (`EditorArea.replace`), fechado grava no disco. `replaceable` tira os arquivos do designer. A busca recebe os textos não salvos por `texts` e se refaz com `EditorArea.on_text` e com o recarregar do Explorer.
 67. **Sessão, janelas e mover arquivos** (0.4): `window_place.py` guarda o lugar de cada janela nas preferências; maximizar na abertura só fica se posição e tamanho forem definidos no mesmo passo, então a principal sempre os recebe. As abas ficam em `tabs:<projeto>`, gravadas a cada mudança. `files.move` move um arquivo, pasta ou formulário inteiro, e desfaz se um dos arquivos do formulário não puder ir. No Flet, `DragTarget` ignora `expand`: quem expande é um `Container` em volta. Em testes com mouse simulado, o cursor real precisa estar sobre a mesma janela, senão o Windows cancela o arrasto.
+68. **Desempenho das aplicações geradas** (0.4, RNF-019): `run()` desliga a atualização automática do Flet para o app inteiro; nenhum evento compara a página, e quem mudar um controle no runtime precisa chamar `request_update`. As atualizações são agrupadas (`updates._waiting`) e saem uma vez por controle na próxima volta do loop. `apply_prop` devolve o que atualizar: o controle, ou a caixa quando ela mudou. Ler `.control` ou `form.page` num método de evento marca o controle (`updates.reach`), que é atualizado no fim do método e, no loop, antes envia o que estava na fila; por isso o código do runtime usa `_control` e `_page`. As linhas da `Table` são uma lista isolada: só são comparadas em `list.update()`. O Core não importa o Pydantic, e um formulário tem no máximo 100 níveis. `test_performance.py` usa uma sessão real do Flet sem janela

@@ -39,7 +39,7 @@ Os passos da release estão na tarefa 20.
 | 13 | Renomear formulários | §7.5 | — | Concluída |
 | 14 | Abrir projetos e modo de confiança | RF-001, RF-002, RF-003, §16.1 | — | Concluída |
 | 15 | Busca, abas e janelas | RF-015 | — | Concluída |
-| 16 | Desempenho do designer e testes de interface | RNF-002, RNF-003, §19.5 | 5, 8, 10 | Pendente |
+| 16 | Desempenho do designer e testes de interface | RNF-002, RNF-003, RNF-019, §19.5 | 5, 8, 10 | Em andamento |
 | 17 | Projeto padrão | RF-001, §5.1 | 14 | Pendente |
 | 18 | Projeto customizado | RF-001, §5.1 | 17 | Pendente |
 | 19 | Guia: designer e componentes | §19.6 | 3–12, 14, 17, 18 | Pendente |
@@ -378,6 +378,7 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - Refazer só o que mudou, se a medida pedir.
 - Testes automatizados das duas metas.
 - Verificar se o `flet test` roda no runner Windows do GitHub e, se rodar, criar um teste do designer e um da execução.
+- Apps gerados não mais lentos que os mesmos em Flet (RNF-019), pedido pelo dono do projeto em 26/12/2026. Feito no primeiro PR da tarefa; o designer e os testes de interface ficam no segundo.
 
 **Perguntas para o brainstorming:**
 - Se a janela não abrir no GitHub, vale manter os testes de interface só na máquina de desenvolvimento, num roteiro do repositório?

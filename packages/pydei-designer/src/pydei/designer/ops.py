@@ -3,6 +3,7 @@
 import re
 import uuid
 from collections.abc import Collection, Iterable, Iterator, Mapping
+from copy import deepcopy
 
 from pydei.core import (
     REGISTRY,
@@ -198,7 +199,7 @@ def paste_components(
     """Insert copies of `nodes`, which can be of another form. A name already used here gets
     another number."""
     parent = _container(doc, parent_id, index, [n.type for n in nodes])
-    copies = [node.model_copy(deep=True) for node in nodes]
+    copies = deepcopy(nodes)
     pasted = [n for copy in copies for n in _walk(copy)]
     here = {n.name for n in doc.iter_nodes()}
     used = here | {n.name for n in pasted}

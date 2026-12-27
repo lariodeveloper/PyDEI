@@ -143,6 +143,17 @@ def test_problems_tab_lists_and_counts(tmp_path):
     assert "a.py:3" in _texts_of(panel._problems.controls[0])
 
 
+def test_problems_tab_draws_only_the_first_ones(tmp_path):
+    panel = BottomPanel(on_exit_flushed=lambda: None)
+
+    async def on_open(problem): ...
+
+    panel.show_problems([_p(tmp_path, "a.py", n) for n in range(503)], tmp_path, on_open)
+    assert panel._problems_tab.label == "Problems (503)"
+    assert len(panel._problems.controls) == 501
+    assert "And 3 more" in _texts_of(panel._problems.controls[-1])[0]
+
+
 def test_problems_tab_empty(tmp_path):
     panel = BottomPanel(on_exit_flushed=lambda: None)
 

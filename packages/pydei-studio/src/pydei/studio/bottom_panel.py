@@ -17,6 +17,7 @@ from .tracebacks import split_links
 
 CONSOLE, _PROBLEMS, DEBUG = range(3)  # the tabs
 _HEIGHT = 200  # until the user drags the border
+_MAX_PROBLEMS = 500  # rows; the count in the tab has them all
 _MIN_HEIGHT = 80
 _FLUSH_SECONDS = 0.1
 _MAX_LINES = 5000
@@ -163,13 +164,17 @@ class BottomPanel:
             )
 
         if problems:
-            self._problems.controls = [row(p) for p in problems]
+            self._problems.controls = [row(p) for p in problems[:_MAX_PROBLEMS]]
+            if len(problems) > _MAX_PROBLEMS:
+                more = TEXT["more_problems"].format(count=len(problems) - _MAX_PROBLEMS)
+                self._problems.controls.append(ft.Container(ft.Text(more, size=12), padding=8))
             self._problems_tab.label = TEXT["problems_count"].format(count=len(problems))
         else:
             empty = ft.Text(TEXT["no_problems"], size=12, color=ft.Colors.ON_SURFACE_VARIANT)
             self._problems.controls = [ft.Container(empty, padding=8)]
             self._problems_tab.label = TEXT["problems"]
-        self._update()
+        self._update(self._problems)
+        self._update(self._problems_tab)
 
     def _show(self, open_: bool) -> None:
         self._open = open_
@@ -182,9 +187,9 @@ class BottomPanel:
         self._show(open_)
         self._update()
 
-    def _update(self) -> None:
+    def _update(self, control: ft.Control | None = None) -> None:
         try:
-            self.control.update()
+            (control or self.control).update()
         except RuntimeError:  # not on a page yet
             pass
 

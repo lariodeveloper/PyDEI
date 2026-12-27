@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import flet as ft
 import pytest
 
+from pydei.runtime import Form
 from pydei.runtime.app import (
     ask_before_closing,
     bring_to_front,
@@ -70,7 +71,7 @@ class ClosingPage:
         self.window = SimpleNamespace(destroy=self.destroy)
         self.destroyed, self.dialogs = 0, []
         self.show_dialog = self.dialogs.append
-        ask_before_closing(self, method)
+        self.close = ask_before_closing(self, method)
 
     async def destroy(self) -> None:
         self.destroyed += 1
@@ -134,6 +135,39 @@ def test_on_close_is_not_asked_twice_at_once():
         assert (len(calls), page.destroyed) == (1, 0)
         answer.set()
         await first
+        assert page.destroyed == 1
+
+    asyncio.run(main())
+
+
+def test_close_is_like_the_x_of_the_window():
+    closed = []
+
+    class Page:
+        window = SimpleNamespace(close=lambda: None)
+
+        def run_task(self, call):
+            closed.append(call)
+
+    form = Form.__new__(Form)
+    form._page = None
+    form.close()  # not on screen yet
+    assert closed == []
+    form._page = Page()
+    form.close()
+    form._close_window = print
+    form.close()
+    assert closed == [Page.window.close, print]
+
+
+def test_closing_from_the_code_asks_too():
+    answers = [False, None]
+
+    async def main():
+        page = ClosingPage(lambda event: answers.pop(0))
+        await page.close()
+        assert page.destroyed == 0
+        await page.close()
         assert page.destroyed == 1
 
     asyncio.run(main())

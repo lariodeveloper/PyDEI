@@ -1,9 +1,10 @@
 """Entry point of a PyDEI application (spec 7.3)."""
 
 import asyncio
+import contextlib
 import os
 import sys
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
 import flet as ft
 
@@ -48,14 +49,15 @@ def set_up_window(page: ft.Page, props: dict[str, object]) -> None:
         page.window.maximized = True
 
 
-def ask_before_closing(page: ft.Page, method: Callable) -> None:
+def ask_before_closing(page: ft.Page, method: Callable) -> Callable[[], Awaitable[None]]:
     """The window closes unless `method` returns False. After an error it stays open once, so
-    that nothing is lost; if closing fails again it closes, so that nobody is stuck."""
+    that nothing is lost; if closing fails again it closes, so that nobody is stuck.
+    Returns what does the same for the code: Flet's own close() does not ask."""
     asking = failed = False
 
-    async def on_event(e: ft.WindowEvent) -> None:
+    async def close() -> None:
         nonlocal asking, failed
-        if e.type != ft.WindowEventType.CLOSE or asking:
+        if asking:
             return
         asking = True
         try:
@@ -69,10 +71,16 @@ def ask_before_closing(page: ft.Page, method: Callable) -> None:
                 return
         finally:
             asking = False
-        await page.window.destroy()
+        with contextlib.suppress(RuntimeError):  # the window is gone before it can answer
+            await page.window.destroy()
+
+    async def on_event(e: ft.WindowEvent) -> None:
+        if e.type == ft.WindowEventType.CLOSE:
+            await close()
 
     page.window.prevent_close = True
     page.window.on_event = on_event
+    return close
 
 
 def run(form_class: type[Form]) -> None:
@@ -99,7 +107,7 @@ def run(form_class: type[Form]) -> None:
         closing = root.events.get("on_close")
         on_close = form.handler(closing) if closing else None
         if on_close is not None:
-            ask_before_closing(page, on_close)
+            form._close_window = ask_before_closing(page, on_close)
         page.add(*form.controls)
         await bring_to_front(page)
         event = form.load_event()

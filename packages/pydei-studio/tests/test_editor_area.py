@@ -386,6 +386,31 @@ def test_reset_clears_everything(tmp_path):
     assert area.problems.all() == [] and changed == [True]
 
 
+def test_news_during_the_reset_stay(tmp_path):
+    a, b = _write(tmp_path / "a.py"), _write(tmp_path / "b.py")
+
+    async def flow():
+        area, _ = _diag_area()
+        for path in (a, b):
+            await area.open(path, preview=False)
+            await area.show_diagnostics(path.as_uri(), [_diag(0, 1)])
+        area.editor.markers.clear()
+        set_markers = area.editor.set_markers
+
+        async def slow(uri, diagnostics):
+            await set_markers(uri, diagnostics)
+            if uri == a.as_uri() and not diagnostics:  # the new server talks about b now
+                await area.show_diagnostics(b.as_uri(), [_diag(0, 2)])
+
+        area.editor.set_markers = slow
+        await area.clear_diagnostics()
+        return area
+
+    area = asyncio.run(flow())
+    assert area.editor.markers[-1] == (b.as_uri(), [_diag(0, 2)])
+    assert len(area.problems.of(b.as_uri())) == 1
+
+
 def test_rename_away_from_python_removes_markers(tmp_path):
     """Final review Important 1: the Monaco model (and its markers) survives a rename."""
     a, txt = _write(tmp_path / "a.py"), tmp_path / "a.txt"

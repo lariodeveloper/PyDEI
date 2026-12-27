@@ -23,7 +23,9 @@ class Problem:
 
 
 def uri_path(uri: str) -> Path:
-    return Path(url2pathname(urlparse(uri).path))
+    parts = urlparse(uri)
+    server = f"//{parts.netloc}" if parts.netloc else ""  # \\\\server\\folder
+    return Path(url2pathname(server + parts.path))
 
 
 def _problem(path: Path, diagnostic: dict) -> Problem:

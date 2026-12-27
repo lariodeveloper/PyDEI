@@ -145,6 +145,8 @@ class _WithText(_Visual):
 
 
 class Column(_Visual):
+    """Its components, one under the other."""
+
     spacing: int
     alignment: str
     horizontal_alignment: str
@@ -153,6 +155,8 @@ class Column(_Visual):
 
 
 class Row(_Visual):
+    """Its components, side by side."""
+
     spacing: int
     alignment: str
     vertical_alignment: str
@@ -162,6 +166,8 @@ class Row(_Visual):
 
 
 class Grid(_Visual):
+    """Its components in columns of the same width, in as many lines as they need."""
+
     columns: int
     spacing: int
     run_spacing: int
@@ -169,17 +175,23 @@ class Grid(_Visual):
 
 
 class Stack(_Visual):
+    """Its components on top of each other, each at its own place."""
+
     width: int
     height: int
     disabled: bool
 
 
 class TabView(_Visual):
+    """Pages the user changes by clicking their tabs."""
+
     selected_index: int
     disabled: bool
 
 
 class Tab(Component):
+    """A page of a TabView: its components, one under the other."""
+
     label: str
     spacing: int
     alignment: str
@@ -191,6 +203,8 @@ class Tab(Component):
 
 
 class Label(_WithText):
+    """A text the user reads."""
+
     value: str
     size: int
     text_align: str
@@ -198,6 +212,8 @@ class Label(_WithText):
 
 
 class Button(_WithText):
+    """A button. `on_click` runs when the user clicks it."""
+
     text: str
     disabled: bool
     autofocus: bool
@@ -207,6 +223,8 @@ class Button(_WithText):
 
 
 class TextField(_WithText):
+    """A line of text the user types. What was typed is in `value`."""
+
     value: str
     label: str
     hint: str
@@ -219,6 +237,8 @@ class TextField(_WithText):
 
 
 class TextArea(_WithText):
+    """A text of many lines the user types. What was typed is in `value`."""
+
     value: str
     label: str
     hint: str
@@ -231,6 +251,8 @@ class TextArea(_WithText):
 
 
 class CheckBox(_WithText):
+    """A box the user checks. `value` is True when it is checked."""
+
     value: bool
     label: str
     disabled: bool
@@ -238,6 +260,8 @@ class CheckBox(_WithText):
 
 
 class Select(_WithText):
+    """A list to choose one of the `options`. The one chosen is in `value`, or None."""
+
     options: Sequence[str]
     value: str | None
     label: str
@@ -247,12 +271,16 @@ class Select(_WithText):
 
 
 class Image(_Visual):
+    """A picture: a file of the assets folder, or a web address."""
+
     src: str
     fit: str
     semantics_label: str
 
 
 class Table(_Visual):
+    """Rows of text in `columns`. Put the data in `rows`; the row chosen is in `selected_index`."""
+
     _control: TableView
     columns: Sequence[Mapping[str, object]]
     height: int

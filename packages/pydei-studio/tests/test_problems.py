@@ -67,6 +67,11 @@ def test_uri_with_space_and_accent(tmp_path):
     assert uri_path(p.as_uri()) == p
 
 
+def test_uri_of_a_network_folder():
+    path = Path("//server/share/a b.py")
+    assert uri_path(path.as_uri()) == path
+
+
 def test_summary():
     assert summary(2, 1) == "2 errors, 1 warning"
     assert summary(1, 0) == "1 error"

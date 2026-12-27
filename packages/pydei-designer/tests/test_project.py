@@ -146,8 +146,10 @@ def test_load_project_reads_python(tmp_path):
     assert load_project(tmp_path).python == "3.12"
 
 
-def test_load_project_rejects_non_string_python(tmp_path):
-    (tmp_path / "pyproject.toml").write_text("[tool.pydei]\npython = 3.12\n", encoding="utf-8")
+@pytest.mark.parametrize("python", ["3.12", '""', '"--offline"'])
+def test_load_project_rejects_what_is_not_a_python_version(tmp_path, python):
+    text = f"[tool.pydei]\npython = {python}\n"
+    (tmp_path / "pyproject.toml").write_text(text, encoding="utf-8")
     with pytest.raises(ProjectError, match="must be a string"):
         load_project(tmp_path)
 

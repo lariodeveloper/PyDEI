@@ -36,7 +36,6 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Pendência | Detalhe | Quando |
 |---|---|---|
 | Atualização do Studio | A área de novidades da tela inicial é o lugar para avisar de uma versão nova, baixar e instalar. Depende do instalador. | Depois do instalador (0.5) |
-| Recentes só mudam ao abrir o Studio | O menu File > Recent Projects é montado na abertura; um projeto aberto em outro Studio só aparece na próxima. | Quando incomodar |
 | Sem autocompletar no modo restrito | O language server começa na pasta do projeto e o Jedi roda o Python dele, então fica desligado. Um servidor em outra pasta, só com o Python do Studio, daria o autocompletar básico. | Quando fizer falta |
 | Só o `.gitignore` da raiz é lido | Arquivos `.gitignore` em subpastas e as regras globais do Git são ignorados. | Quando fizer falta |
 | Memória acima da meta | O Studio com um projeto e uma aba usa cerca de 1,1 GB (dois `flet.exe`, WebView2, Python e pylsp), contra a meta de 500 MB do RNF-007. Medida em `desenvolvimento/aceitacao-0.2.md`. Rever a meta ou reduzir o uso. | 1.0 |
@@ -55,11 +54,6 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 | Latência medida sem o Monaco | O teste automatizado mede do `change()` até o `publishDiagnostics` (p95 ≤ 1 s, cerca de 0,51 s hoje); a passagem ao Flet e o desenho do Monaco ficam fora. Na tela, o sublinhado apareceu antes do screenshot de 1,5 s, sem cronômetro. | Com testes de interface |
 | Teste de latência lento | `test_diagnostics_latency` leva cerca de 30 s (20 edições com 1,2 s entre elas) e dobra o tempo da suíte. Marcar como lento se incomodar no CI. | Quando incomodar |
 | Coluna errada em linhas com acento | Vem do `pylsp`: nos avisos do pyflakes a coluna inicial chega em bytes UTF-8 (em `s = "ação"; print(s, y)`, o `y` chega na coluna 23, e não 21), e nos erros de sintaxe ela chega deslocada em um caractere. A linha e a mensagem ficam certas; o sublinhado e a seleção do clique começam alguns caracteres à direita. Corrigir no cliente exige distinguir os dois casos; melhor resolver no `pylsp`. | Quando o `pylsp` corrigir, ou na 1.0 |
-| Publicação atrasada depois da desistência | Um `publishDiagnostics` ainda no pipe de um servidor que caiu pode chegar depois da limpeza; sem novo servidor (desistência), esses problemas ficam até a próxima sincronização. Repassar notificações só da execução atual. | Quando incomodar |
-| Limpeza e publicação intercaladas | `clear_diagnostics` limpa a lista e depois apaga as marcas aba por aba; uma publicação do servidor novo entre esses passos pode ficar sem marcas até a próxima edição. Improvável (o `pylsp` leva mais para subir). | Quando incomodar |
-| Caminho a partir do uri | `uri_path` perde o servidor de caminhos UNC (`\\servidor\pasta`) e, no Python 3.12, troca a letra do drive para maiúscula. Hoje o projeto sempre passa por `resolve()`; usar o caminho da aba em vez de converter o uri. | Quando incomodar |
-| Notificação durante o fechamento | `on_notification` não confere `studio.closing`; um diagnóstico publicado durante o fechamento só gera um traceback no stderr. | Quando incomodar |
-| Aba Problems redesenhada inteira | Cada mudança reconstrói todas as linhas e atualiza o painel todo. Atualizar só a lista e limitar o número de linhas (por exemplo 500). | Quando houver muitos problemas |
 | Teste de latência no CI | Mede cerca de 0,51 s contra o limite de 1 s; pode falhar num runner sobrecarregado. | Se falhar no CI |
 | Janelas do Studio sumiram num teste manual | Uma vez (2026-12-25), com o Studio dirigido por um script, as três janelas sumiram logo depois de uma captura de tela, com alterações por salvar. O Windows não registrou queda, a causa não foi encontrada e os mesmos passos não repetiram o caso. | Se acontecer de novo |
 | Janela do designer oculta na abertura | Uma vez (2026-12-25), com o Studio dirigido por um script, a janela do designer ficou oculta pouco depois de abrir, sem ninguém fechá-la. O estado é o mesmo de um clique no X ou de outro programa escondendo a janela. Em 18 aberturas, até quatro ao mesmo tempo e três com 55 s, não se repetiu. **View > Designer** traz a janela de volta, sem perder nada. Se repetir, registrar os eventos da janela e a posição do mouse. | Se acontecer de novo |
@@ -101,7 +95,6 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Canvas: foco dos componentes novos | O canvas não pode receber foco, senão o Tab do inspetor cai num controle que será refeito. O Flet não tem como excluir uma área do foco, então `_take_no_focus` trata cada tipo de controle à parte. Cada componente novo que aceite foco precisa entrar ali. | A cada componente novo |
 | Select: valor separado do texto | As opções são só texto, então dois registros com o mesmo nome não se distinguem. Um formato com valor e texto pode entrar sem quebrar os projetos. | Quando fizer falta |
 | CheckBox: rótulo longo | O Flet não quebra a linha do rótulo, e ele passa da borda. O guia ensina a pôr um Label ao lado. | Quando fizer falta |
-| CheckBox: rótulo desabilitado | Com `disabled`, a caixa fica cinza, mas o rótulo mantém a cor. | Quando fizer falta |
 | Image: arquivo trocado no disco | Uma imagem substituída por outra com o mesmo nome só aparece no designer depois de reabrir o Studio, porque o Flutter guarda a anterior. | Quando incomodar |
 | Grupo de foco emprestado | O Flet não tem grupo de foco, e o Tab misturaria os painéis do designer. Um `RadioGroup` sem opções faz esse papel. Na próxima mudança do cliente, um controle próprio com `FocusTraversalGroup` e `ExcludeFocus` substitui isso e o `_take_no_focus`. | Próxima mudança do cliente |
 | Preview: menu do Select | O menu aberto não acompanha o zoom: a 50% ele abre no tamanho normal, maior que o campo. A 100% está certo. | Quando incomodar |
@@ -122,7 +115,7 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Propriedades dos componentes | F12 em `self.status.value` não acha nada: o Jedi não devolve a definição das propriedades declaradas só por anotação nos componentes do runtime. `self.status` funciona. | Com as docstrings do runtime |
+| Propriedades dos componentes | F12 em `self.status.value` não acha nada: o Jedi não devolve a definição das propriedades declaradas só por anotação nos componentes do runtime. `self.status` funciona. | Quando fizer falta |
 | Avançar (Alt+→) | Só existe a volta. O histórico também não guarda saltos do Problems, da busca nem a troca de abas. | Quando fizer falta |
 | Histórico sem acompanhar mudanças | As posições guardadas não seguem edições (voltam para a mesma linha, limitada ao fim do arquivo) nem renomeações (voltar a um arquivo renomeado mostra o erro de arquivo inexistente). | Quando incomodar |
 | *Models* auxiliares não são descartados | Cada arquivo consultado fica na memória do Monaco até o Studio fechar. Descartar os antigos se pesar. | Quando pesar |
@@ -132,14 +125,11 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Pendência | Detalhe | Quando |
 |---|---|---|
 | Cancelar pedidos velhos | Pedidos que o Monaco abandonou continuam no `pylsp` até a resposta; mandar `$/cancelRequest`. | Quando pesar |
-| Documentação vazia nos componentes | O `completionItem/resolve` devolve o tipo, mas os componentes PyDEI não têm docstring (runtime). | Com as docstrings do runtime |
+| Documentação vazia em `self.<componente>` | O autocompletar mostra o texto do componente no nome da classe (`Label`), mas não em `self.status`: o Jedi não devolve a docstring de um atributo declarado só por anotação. As propriedades também não têm texto. | Quando fizer falta |
 | Sugestões em strings e comentários | `quickSuggestions` fica no padrão do Monaco: nada abre sozinho dentro de strings e comentários (o Ctrl+Espaço abre). | Quando fizer falta |
 | Parâmetros de métodos | O `pylsp` insere `nome($0)` para um parâmetro posicional (sem o nome dele) e só monta snippets nos 25 primeiros itens (`resolve_at_most`); `asyncio.wait_for` entra sem parâmetros. | Quando incomodar |
 | Referência a handler ganha parênteses | `botao.on_click = self.on_cl…` completa para `self.on_click()`. Aceitar, ou ligar `include_function_objects` (item duplicado sem parênteses). | Quando incomodar |
-| Caminhos dentro de strings | Com snippets ligados, o `pylsp` escapa `\` e `/` nos itens de arquivo e pasta sem marcar `insertTextFormat: 2`; o Monaco insere `forms\\`. Tratar os tipos 17 e 19 como snippet no `index.html`. | Quando incomodar |
 | Cancelamento no Monaco | As entradas de `waiting` no `index.html` só saem com a resposta; o token de cancelamento é ignorado. O Python sempre responde em até 5 s. | Quando incomodar |
-| Servidor que caiu durante o sync | Com o reinício de 1 s pendente, `is_running()` é falso e o sync não para o servidor; o temporizador pode religá-lo no meio do sync. Usar `lsp.environment` sem olhar `is_running()`. | Quando incomodar |
-| Corrida em `_give_up` | A conferência `run is self._run` e o `stop()` não ficam sob a mesma trava; um `start()` concorrente nesse intervalo seria parado. Janela mínima. | Quando incomodar |
 | Clique em Problems sem destaque | A linha da lista não muda de cor ao passar o mouse e não é alcançável pelo teclado. | 1.0 (acessibilidade) |
 
 ### Studio: language server (tarefa 9)
@@ -150,8 +140,6 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Arquivos alterados fora das abas | Sem `workspace/didChangeWatchedFiles`: o Jedi lê esses arquivos do disco quando precisa. | Quando incomodar |
 | `black` instalado sem uso | O `pylsp` 1.15 exige o `black` como dependência, mesmo sem o plugin de formatação. | Quando o `pylsp` deixar de exigir |
 | Erros do `pylsp` sem log | O stderr do servidor só aparece no console quando o Studio desiste de reiniciar (últimas 50 linhas). Não há arquivo de log. | Quando incomodar |
-| Pedidos do servidor tratados como notificações | `client/registerCapability` e `window/workDoneProgress/create` chegam ao `on_notification` como se fossem notificações e não recebem resposta. O `pylsp` funciona assim mesmo. | Quando incomodar |
-| Corridas raras no ciclo de vida | Fechar o Studio enquanto um `start()` ainda para o servidor antigo pode abrir um `pylsp` novo, que morre quando o Studio termina. Os pedidos pendentes são compartilhados entre execuções, então uma queda tratada depois de um novo `start()` pode falhar um pedido da execução nova. | Quando incomodar |
 | `pylsp` fora do Windows | O `Popen` do servidor não usa `start_new_session`, então o `kill_tree` (`killpg`) do Linux e do macOS falharia. | Etapa Linux |
 | Ctrl e Shift no clique fora do Windows | `studio/keys.py` pergunta ao Windows quais teclas estão pressionadas. No Linux e no macOS, o clique seleciona sempre um componente só. | Etapa Linux |
 
@@ -171,7 +159,6 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Renomear só alcança a classe do formulário | Usos em outros arquivos (`dialog.name` em quem abriu o diálogo) e por `getattr` não mudam; o Studio não os lista. | Quando incomodar |
 | Aviso de método inexistente não é ao vivo | O Inspector relê o código ao abrir o formulário, quando a janela do designer ganha o foco e depois das operações dele, não a cada tecla no editor. | Quando incomodar |
 | `on_close` do Dialog | O diálogo só tem `on_load`; Esc e o botão de cancelar fecham sem perguntar. | Quando incomodar |
-| Fechar o formulário pelo código | Falta um `self.close()` no Form que passe pelo `on_close`; hoje é preciso usar `self.page.window`. | Quando incomodar |
 | Foco em Button, Table e TabView | `on_focus` e `on_blur` só existem nos campos (TextField, TextArea, Select, CheckBox). | Quando incomodar |
 
 ### Studio: busca (tarefa 7)
@@ -244,7 +231,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 |---|---|---|
 | Projeto preso ao caminho do workspace | O `[tool.uv.sources]` aponta para o `pydei-runtime` do workspace do Studio (editável). O projeto só roda em máquinas com o workspace nesse caminho; o Studio corrige o caminho ao abrir. | Publicação no PyPI (0.5) |
 | Studio instalado fora do workspace não prepara ambientes | Sem o workspace, não há runtime para apontar; o Studio mostra `runtime_not_found` e desabilita o Run. | Publicação no PyPI (0.5) |
-| `[tool.pydei] python` vazio ou começando com `-` | `""` é ignorado sem aviso, e `-x` vira argumento do uv. O arquivo é do próprio usuário. | Sem prazo |
 | `flet[desktop]` como dependência do runtime | Necessário para `python src/main.py` (RF-021). Conferir na estratégia de empacotamento se o `flet build`/`flet pack` precisa remover o `flet-desktop` do app gerado. | 0.5 |
 
 ### Execução e console
@@ -263,9 +249,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 | Avisos de terceiros do editor na distribuição | O Monaco (MIT, com `ThirdPartyNotices.txt`) e o `webview_flutter_windows` (BSD-3) vão junto com o Studio. O instalador precisa levar as licenças e os avisos. | 0.5 |
 | Cliente do Studio baixado de uma release | Hoje quem desenvolve compila o cliente com `scripts/build_client.py` (cerca de 5 min na primeira vez). Publicar o cliente compilado numa release e baixá-lo. | 0.5 |
 | Monaco obsoleto no build AMD | A página usa `min/vs/loader.js`, que o Monaco marcou como obsoleto. Migrar para o build ESM quando o AMD sumir (ver `docs/operacao/monaco.md`). | Quando o Monaco remover o AMD |
-| Erros de rede e de tar no script do cliente | `IncompleteRead` e `tarfile.TarError` saem como traceback em vez de `error: ...` (sem estrago: a pasta não é tocada). | Quando incomodar |
-| Compilar com o Studio aberto | Com `flet.exe` em uso, a cópia para `build/studio-client` falha no meio. Copiar para uma pasta temporária e trocar, ou avisar para fechar o Studio. | Quando incomodar |
 | Versão do `flet-cli` fora da impressão | Mudar as versões fixadas em `scripts/build_client.py` não força recompilar; usar `--force`. | Ao atualizar o Flet |
 | Caminhos do `pydei-editor` só valem no workspace | `WEB_DIR` e `MONACO_DIR` partem da pasta do pacote no repositório; num wheel instalado não existem. | 0.5 (distribuição) |
 | Atraso visível da tecla no Monaco | A medição (p95 de 4,4 ms) é interna ao JavaScript e não inclui a cópia da textura para o quadro do Flutter. | 1.0 |
-| Testes de interface automatizados precisam de DPI e scan code | Um roteiro de teste precisa chamar `SetProcessDPIAware` e mandar o scan code das teclas, senão cliques e Ctrl não chegam ao Flutter. Teclas dentro do WebView vão para o Monaco, não para o Flutter. | Com testes de interface |

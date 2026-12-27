@@ -75,6 +75,8 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Ação única para um comando | No Delphi, o `TActionList` guarda o texto, o ícone, o atalho e o método num lugar só, e o menu, a barra e o botão apontam para ele. No PyDEI cada um aponta para o mesmo método; desabilitar o comando exige desabilitar cada um. Dá para acrescentar sem quebrar projetos. | Quando fizer falta |
 | Abrir o menu do aplicativo com Alt ou F10 | O Flet não dá foco a um menu pelo código, e o Tab pula a barra. Os atalhos dos itens funcionam. | 1.0 (acessibilidade) |
 | Itens do menu na área de design | A área mostra só os nomes dos menus da barra. Os itens ficam na árvore, e o menu aberto aparece no Preview. | Quando incomodar |
+| Salvar arquivo no Linux e no macOS | `save_file` usa a janela do Windows (`GetSaveFileNameW`), porque a do Flet esvazia o arquivo que a pessoa aceita substituir. As outras três funções usam o Flet. | Etapa Linux |
+| Campo de arquivo pronto e arrastar arquivos | Um campo com o caminho e o botão "…", e soltar arquivos do Windows no aplicativo. Hoje o campo se monta com um TextField e um Button. | Quando fizer falta |
 | Aba Favorites no Inspector | As propriedades mais usadas numa aba, como no Lazarus. A busca de propriedades entrou no lugar. | Se a busca não bastar |
 | Fontes no pacote do app | `font_family` só usa fontes instaladas; não há como levar uma fonte junto com o app. | 0.5 (empacotamento) |
 | Configuração do projeto: ícone fora do Windows | O runtime usa `icon.ico`, que só tem efeito no Windows, e o `flet build` ignora um `.ico` no Linux e no macOS. Lá será preciso um `icon.png`. | Com o Linux |

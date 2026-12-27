@@ -430,6 +430,7 @@ WHATS_NEW = [
         "Menus and shortcuts",
         "A main menu, a tool bar, a menu for the right button and keys such as Ctrl+N.",
     ),
+    ("Files and folders", "Your app can open and save files with the windows of Windows."),
     ("Screens in the same window", "A FormView shows other forms of your app inside a window."),
     (
         "Numbers, dates and masks",

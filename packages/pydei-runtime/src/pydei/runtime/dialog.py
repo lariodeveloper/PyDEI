@@ -26,6 +26,12 @@ def set_page(page: ft.Page | None) -> None:
     _page = page
 
 
+def app_page() -> ft.Page:
+    if _page is None:
+        raise RuntimeError(_NO_APP)
+    return _page
+
+
 class _Modal:
     """A box over the window, from `show` to its answer. `press` does the key of a role
     ("default" or "cancel") and says if something has it."""
@@ -74,7 +80,7 @@ class _Modal:
 _open: list[_Modal] = []  # the last one is on top
 
 
-def _on_loop(call: Callable[..., Coroutine], *args: object) -> object:
+def on_loop(call: Callable[..., Coroutine], *args: object) -> object:
     """Wait in a worker thread for what `call` returns."""
     loop = updates.app_loop()
     try:
@@ -100,15 +106,14 @@ class Dialog(Form):
 
     def show(self) -> object:
         """For `def` methods. The result is None when the user cancels."""
-        return _on_loop(self.show_async)
+        return on_loop(self.show_async)
 
     async def show_async(self) -> object:
         """For `async def` methods: `result = await dialog.show_async()`."""
-        if _page is None:
-            raise RuntimeError(_NO_APP)
+        page = app_page()
         if self._modal is not None:
             raise RuntimeError(f"{type(self).__name__} is already open")
-        self.page = _page
+        self.page = page
         self._modal = modal = _Modal(self.controls[0], partial(screens.press, self))
         try:
             if self._last is not None:  # the same controls cannot be in two boxes
@@ -170,8 +175,7 @@ class Dialog(Form):
 
 async def _ask(text: str, title: str, buttons: dict[str, object]) -> object:
     """A message with these buttons, and what each one answers. Enter is the first one."""
-    if _page is None:
-        raise RuntimeError(_NO_APP)
+    app_page()
 
     async def press(role: str) -> bool:
         if role == "cancel":
@@ -233,12 +237,12 @@ async def confirm_async(text: str, title: str = "") -> bool:
 
 def show_message(text: str, title: str = "") -> None:
     """Show a text and wait for the OK button. For `def` methods."""
-    _on_loop(show_message_async, text, title)
+    on_loop(show_message_async, text, title)
 
 
 def confirm(text: str, title: str = "") -> bool:
     """Ask before doing something: True for OK, False for Cancel. For `def` methods."""
-    return bool(_on_loop(confirm_async, text, title))
+    return bool(on_loop(confirm_async, text, title))
 
 
 async def on_key(e: ft.KeyboardEvent, form: Form) -> None:

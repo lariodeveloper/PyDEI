@@ -9,6 +9,7 @@ import flet as ft
 
 from pydei.core import Node, PropSpec, check_props, check_value, node_props
 
+from .mask_edit import MaskEdit
 from .numbers import rounded
 from .renderer import apply_prop
 from .table import TableView
@@ -17,7 +18,7 @@ from .updates import is_enabled, reach, request_update, run_on_page
 
 _OWN = frozenset({"name", "type"})
 # Properties the user changes on screen: read back from the Flet control.
-_EDITED_BY_USER = ("TextField", "TextArea", "CheckBox", "Select")  # its value
+_EDITED_BY_USER = ("TextArea", "CheckBox", "Select")  # its value
 
 
 class _ReadOnly(dict):
@@ -227,9 +228,12 @@ class Button(_WithText):
 
 
 class TextField(_WithText):
-    """A line of text the user types. What was typed is in `value`."""
+    """A line of text the user types. What was typed is in `value`; with a `mask`, without the
+    punctuation, which `text` has."""
 
+    _control: MaskEdit
     value: str
+    mask: str
     label: str
     hint: str
     text_align: str
@@ -238,6 +242,22 @@ class TextField(_WithText):
     max_length: int | None
     disabled: bool
     autofocus: bool
+
+    @property
+    def text(self) -> str:
+        """What the field shows."""
+        return self._control.value or ""
+
+    @property
+    def valid(self) -> bool:
+        """False when the text does not fill the mask. An empty field is valid."""
+        return self._control.valid
+
+    def __dir__(self) -> list[str]:
+        return [*super().__dir__(), "text", "valid"]
+
+    def __getattr__(self, name: str) -> object:
+        return self._control.raw if name == "value" else super().__getattr__(name)
 
 
 class TextArea(_WithText):

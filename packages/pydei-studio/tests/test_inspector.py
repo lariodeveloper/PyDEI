@@ -555,3 +555,14 @@ def test_dates(state, inspector, monkeypatch):
     assert "YYYY-MM-DD" in value.error
     write(value, "")
     assert "value" not in due.props
+
+
+def test_the_mask_of_a_text_field(state, inspector, monkeypatch):
+    picked(monkeypatch, "pick_mask", "00000-000", "")
+    field = add(state, "TextField")
+    press(inspector.pickers["mask"])
+    assert field.props["mask"] == inspector.editors["mask"].value == "00000-000"
+    write(inspector.editors["mask"], "99-99")
+    assert "'9' cannot be in a mask" in inspector.editors["mask"].error
+    press(inspector.pickers["mask"])
+    assert "mask" not in field.props

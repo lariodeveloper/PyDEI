@@ -90,6 +90,9 @@ TEXT: dict[str, str] = {
     "choose_font": "Choose a font",
     "choose_date": "Choose a date",
     "date_format": "YYYY-MM-DD",
+    "choose_mask": "Choose a mask",
+    "no_mask": "No mask",
+    "mask_or": "  or  ",
     "search_fonts": "Search fonts",
     "choose_image": "Choose an image",
     "no_images": "There are no images in src/assets",
@@ -386,6 +389,15 @@ TEXT: dict[str, str] = {
 
 # The start screen, on the right: rewritten for each version
 RELEASES_URL = "https://github.com/lariodeveloper/PyDEI/releases"
+# The masks the Object Inspector offers.
+MASKS = [
+    ("CPF", "000.000.000-00"),
+    ("CNPJ", "AA.AAA.AAA/AAAA-00"),
+    ("CPF or CNPJ", "000.000.000-00|AA.AAA.AAA/AAAA-00"),
+    ("Phone (Brazil)", "(00) 0000-0000|(00) 00000-0000"),
+    ("CEP", "00000-000"),
+    ("Phone (United States)", "(000) 000-0000"),
+]
 WHATS_NEW = [
     ("Project settings", "Give your app a name and an icon, and install libraries, in one window."),
     ("Undo and redo", "Every change in the designer can be undone, with Ctrl+Z and Ctrl+Y."),
@@ -394,6 +406,10 @@ WHATS_NEW = [
         "New components",
         "TextArea, CheckBox, Select, DatePicker, NumberField, Image, Table, Grid, Stack, TabView "
         "and dialogs.",
+    ),
+    (
+        "Numbers, dates and masks",
+        "Fields that check what the user types, such as an amount or a phone number.",
     ),
     ("Preview", "See a form working at any window size, without running the app."),
     ("Rename forms", "The files, the class and the code that uses the form change together."),

@@ -8,6 +8,7 @@ from pydei.core import (
     Date,
     FormDocument,
     FormError,
+    Mask,
     Node,
     Number,
     Options,
@@ -375,3 +376,20 @@ def test_a_number_is_between_its_limits():
     assert (issue.severity, issue.message) == ("warning", "10.01 is more than the max_value, 10")
     props["value"] = "-2"
     assert validate(doc_with(field))[0].message == "-2 is less than the min_value, -1"
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("", None),
+        ("000.000.000-00|AA.AAA.AAA/AAAA-00", None),
+        ("LLL-0A00", None),
+        (5, "expected a mask, got int"),
+        ("+55 (00)", "'5' cannot be in a mask: use 0, L, A, | and punctuation"),
+        ("0\n0", "'\\n' cannot be in a mask: use 0, L, A, | and punctuation"),
+        ("00|", "a mask must have at least one 0, L or A"),
+        ("--", "a mask must have at least one 0, L or A"),
+    ],
+)
+def test_masks(value, message):
+    assert check_value(PropSpec("mask", Mask, ""), value) == message

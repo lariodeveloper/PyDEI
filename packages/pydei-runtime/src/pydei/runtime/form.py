@@ -71,15 +71,15 @@ class Form:
         component = COMPONENT_CLASSES.get(node.type, Component)(node, control, box, parent_type)
         setattr(self, node.name, component)
         self.components[node.name] = component
+        submits = False
         for event, method_name in node.events.items():
             attr = EVENT_ATTRS.get((node.type, event))
             method = self.handler(method_name) if attr else None
             if method is not None:
                 first = getattr(control, attr)
                 setattr(control, attr, self._flet_handler(method, event, component, first))
-        if node.type == "TextField" and control.on_submit is None:
-            control.on_submit = self._default_clicker(control)
-        elif isinstance(control, TypedField):
+                submits = submits or attr == "on_submit"
+        if isinstance(control, TypedField) and not submits:
             control.on_enter = self._default_clicker(control)
         return box
 

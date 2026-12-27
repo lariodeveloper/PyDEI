@@ -319,6 +319,7 @@ Event: `on_click`.
 | `value` | empty | The text in the field, including what the user typed |
 | `label` | empty | Title of the field |
 | `hint` | empty | Hint shown while the field is empty |
+| `mask` | empty | The format of the text, such as `00000-000`. See below |
 | `password` | off | Hide what is typed |
 | `read_only` | off | The user can select and copy the text, but not change it |
 | `max_length` | auto | How many characters fit. A counter shows below the field |
@@ -327,6 +328,26 @@ Event: `on_click`.
 | `autofocus` | off | The field has the keyboard focus when the form opens |
 
 Events: `on_change`, `on_submit` (the user pressed ++enter++), `on_focus` and `on_blur` (the field got or lost the keyboard focus).
+
+**Masks.** With a `mask`, the user types only the letters and the digits, and the field writes the punctuation. The button next to `mask` offers some ready ones.
+
+| In the mask | The user types |
+|---|---|
+| `0` | A digit |
+| `L` | A letter |
+| `A` | A letter or a digit |
+| &#124; | Separates two masks: the field uses the first one where the text fits |
+
+Anything else is punctuation. For example, `(000) 000-0000` is a phone number of the United States. The letters become capitals.
+
+With a mask, `value` has no punctuation, so that your app can search and compare it. `text` is what the field shows, and `valid` is `False` while the text is incomplete:
+
+```python
+if not self.phone.valid:
+    show_message("Check the phone number")
+```
+
+Your code can assign `value` with or without the punctuation. A mask checks the format, not whether the document or the phone number exists.
 
 ### TextArea
 

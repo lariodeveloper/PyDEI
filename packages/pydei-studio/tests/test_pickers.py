@@ -9,9 +9,10 @@ from types import SimpleNamespace
 import flet as ft
 import pytest
 
-from pydei.core import COLOR_ROLES
+from pydei.core import COLOR_ROLES, Mask, PropSpec, check_value
 from pydei.studio import pickers
 from pydei.studio.fonts import installed_fonts
+from pydei.studio.strings import MASKS
 
 
 class FakePage:
@@ -198,3 +199,14 @@ def test_choose_a_date():
 
     assert answer(pickers.pick_date, "2026-12-31", choose) == "2026-05-06"
     assert answer(pickers.pick_date, None, lambda picker: picker.on_dismiss(None)) is None
+
+
+def test_choose_a_mask():
+    def choose(dialog):
+        lines = dialog.content.controls
+        assert len(lines) == len(MASKS) and all(
+            check_value(PropSpec("mask", Mask, ""), mask) is None for _, mask in MASKS
+        )
+        lines[0].on_click(None)
+
+    assert answer(pickers.pick_mask, "", choose) == MASKS[0][1]

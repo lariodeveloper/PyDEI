@@ -66,7 +66,7 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Pendência | Detalhe | Quando |
 |---|---|---|
 | Valores locais sem criptografia | O valor das variáveis locais de uma configuração de execução fica em texto puro nas preferências do Studio (`run_env`). O Gerenciador de Credenciais do Windows seria o lugar para senhas. | Quando incomodar |
-| Propriedades que o Delphi tem e o PyDEI não | Borda e ícone no botão, só números e maiúsculas no TextField (`NumbersOnly`, `CharCase`), cursor do mouse, menu de contexto, ordem do Tab, herança de fonte e cor do container e referência a outro componente (`FocusControl`). | Quando fizer falta |
+| Propriedades que o Delphi tem e o PyDEI não | Borda e ícone no botão, maiúsculas no TextField (`CharCase`), cursor do mouse, menu de contexto, ordem do Tab, herança de fonte e cor do container e referência a outro componente (`FocusControl`). | Quando fizer falta |
 | `width` numa Column com `stretch` | O Flutter dá ao filho a largura inteira e ignora `width` e `max_width`. O guia avisa. | Quando incomodar |
 | JSON Schema das propriedades | O schema publicado descreve `props` como um objeto aberto; tipos e valores são conferidos só pelo `validate`. | Quando alguém usar o schema fora do Studio |
 | Rótulo acessível num leitor de tela | O `semantics_label` foi conferido no depurador de semântica do Flutter, não no Narrador. | 1.0 (acessibilidade) |
@@ -76,13 +76,15 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Fontes no pacote do app | `font_family` só usa fontes instaladas; não há como levar uma fonte junto com o app. | 0.5 (empacotamento) |
 | Configuração do projeto: ícone fora do Windows | O runtime usa `icon.ico`, que só tem efeito no Windows, e o `flet build` ignora um `.ico` no Linux e no macOS. Lá será preciso um `icon.png`. | Com o Linux |
 | Configuração do projeto: README | O `README.md` do projeto padrão lista as bibliotecas do começo e não acompanha o que se marca depois. | Quando incomodar |
+| Máscara: dígito verificador | A máscara confere o formato do CPF e do CNPJ, não o número. Um validador pronto em `services/` ajudaria. | Quando incomodar |
+| Máscara: texto trocado por inteiro | Ao selecionar tudo e colar outro número, a pontuação só aparece ao sair do campo. | Quando incomodar |
 | NumberField: ponto do teclado numérico | Num Windows com vírgula decimal, um teclado americano manda ponto na tecla decimal, e `12.50` fica vermelho. O Delphi e o Excel trocam a tecla pelo separador do Windows. | Quando incomodar |
 | NumberField: colar com a moeda | Colar `R$ 1.234,56` não faz nada: o filtro do Flet recusa o texto inteiro se uma letra não serve. | Quando incomodar |
 | NumberField: grupos de dígitos | Os milhares são sempre de três em três; na Índia não são. | Quando alguém pedir |
 | DatePicker: hora | O componente só tem a data. Falta um campo de hora, ou de data e hora. | Quando incomodar |
 | DatePicker e NumberField fora do Windows | O formato e o idioma vêm do registro do Windows. Nos outros sistemas, a data aparece como `2026-12-31`, o número como `1,234.50` e o calendário, em inglês. | Com o Linux |
 | DatePicker num leitor de tela | O Flutter junta o botão do calendário com o campo na árvore de acessibilidade. Conferir se o Narrador anuncia o botão. | 1.0 (acessibilidade) |
-| DatePicker e NumberField: erro enquanto se digita | O texto de erro só some no Enter ou ao sair do campo, não durante a correção. | Quando incomodar |
+| DatePicker, NumberField e máscara: erro enquanto se digita | O texto de erro só some no Enter ou ao sair do campo, não durante a correção. | Quando incomodar |
 | Teste que falhou uma vez | Em 2026-12-27, um teste do Studio ou do runtime falhou numa execução com outras duas suítes em paralelo e não falhou nas seis seguintes. O nome se perdeu. Suspeita: um dos que medem tempo. | Se voltar, anotar o nome |
 | Leitura de extrato OFX | Fora do projeto padrão: o `ofxtools` é GPL-3.0 e o `ofxparse` não publica wheel. | Quando houver uma biblioteca adequada |
 | Migrations no app empacotado | O `upgrade()` lê os arquivos de `src/db/migrations/`. Conferir no `flet build`, que pode compilar os `.py`, e se o pytest fica de fora. | 0.5 (empacotamento) |

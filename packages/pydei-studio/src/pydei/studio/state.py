@@ -22,6 +22,8 @@ from pydei.designer import (
     Project,
     create_form,
     delete,
+    form_files,
+    move,
     ops,
     rename,
     write_ui_module,
@@ -108,6 +110,18 @@ class StudioState:
             self.form_path = new / self.form_path.relative_to(path)
             self._notify()
         return new
+
+    def move_path(self, path: Path, folder: Path) -> list[tuple[Path, Path]]:
+        """Move a project file, form or folder; the open form follows."""
+        moves_form = self._holds_form(path) or self.form_path in form_files(path)
+        if moves_form and self.dirty:
+            raise FileOpError("Save the form first")
+        moved = move(self.project, path, folder)
+        if moves_form:
+            old, new = next(m for m in moved if self._holds_form(m[0]))
+            self.form_path = new / self.form_path.relative_to(old)
+            self._notify()
+        return moved
 
     def form_moved(self, path: Path) -> None:
         """The open form has another name. The undo steps have the old one, so they go."""

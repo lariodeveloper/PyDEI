@@ -1030,3 +1030,80 @@ def test_unsaved_texts_are_the_ones_of_the_changed_tabs(tmp_path):
 
     assert asyncio.run(flow()) == {tmp_path / "b.py": "typed"}
     assert changed == [1]
+
+
+# Session and tabs (spec 2026-12-26-session-explorer)
+
+
+def test_tabs_come_back(tmp_path):
+    root = tmp_path / "app"
+    root.mkdir()
+    for path in (root / "a.py", root / "b.py", root / "gone.py", tmp_path / "library.py"):
+        path.write_text("x", "utf-8")
+    area, shown = _area()
+    area.root = root
+
+    async def leave():
+        await area.open(root / "a.py", preview=False)
+        await area.open(root / "gone.py", preview=False)
+        await area.open(tmp_path / "library.py", preview=False)
+        await area.open(root / "b.py")
+        await area.activate(area.tabs.find(root / "a.py"))
+
+    asyncio.run(leave())
+    text = area.session()
+    (root / "gone.py").unlink()
+    again, shown = _area()
+    again.root = root
+    asyncio.run(again.restore_session(text))
+    assert [(t.path.name, t.preview) for t in again.tabs.tabs] == [("a.py", False), ("b.py", True)]
+    assert again.tabs.active.path == root / "a.py" and shown == []
+
+
+@pytest.mark.parametrize("text", [None, "", "{", "[]", "3", '{"tabs": 3}', '{"tabs": [[1, 2]]}'])
+def test_damaged_session(tmp_path, text):
+    area, _ = _area()
+    area.root = tmp_path
+    asyncio.run(area.restore_session(text))
+    assert area.tabs.tabs == []
+
+
+def test_session_without_the_active_tab(tmp_path):
+    (tmp_path / "a.py").write_text("", "utf-8")
+    area, _ = _area()
+    area.root = tmp_path
+    text = json.dumps({"tabs": [["a.py", False]], "active": "gone.py"})
+    asyncio.run(area.restore_session(text))
+    assert area.tabs.active.path == tmp_path / "a.py"
+
+
+def test_deleted_mark_leaves_when_the_same_file_comes_back(tmp_path):
+    path = tmp_path / "a.py"
+    path.write_text("x", "utf-8")
+    area, _ = _area()
+
+    async def flow():
+        await area.open(path)
+        path.rename(tmp_path / "bin")
+        await area.check_disk()
+        assert area.tabs.active.deleted
+        (tmp_path / "bin").rename(path)  # the same time and size
+        await area.check_disk()
+        assert not area.tabs.active.deleted
+
+    asyncio.run(flow())
+
+
+def test_typed_preview_is_not_replaced(tmp_path):
+    for name in ("a.py", "b.py", "c.py"):
+        (tmp_path / name).write_text("x\r\n", "utf-8", newline="")
+    area, _ = _area()
+
+    async def flow():
+        await area.open(tmp_path / "a.py")
+        await area.open(tmp_path / "b.py")  # nothing typed: it takes the place of a.py
+        area.editor.docs[(tmp_path / "b.py").as_uri()] = "typed"  # the change event is late
+        await area.open(tmp_path / "c.py")
+
+    asyncio.run(flow())
+    assert [(t.path.name, t.preview) for t in area.tabs.tabs] == [("b.py", False), ("c.py", True)]

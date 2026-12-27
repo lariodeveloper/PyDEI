@@ -38,7 +38,7 @@ Os passos da release estão na tarefa 20.
 | 12 | Eventos e métodos em sincronia | RF-013, RF-014, §10.1 | 4 | Concluída |
 | 13 | Renomear formulários | §7.5 | — | Concluída |
 | 14 | Abrir projetos e modo de confiança | RF-001, RF-002, RF-003, §16.1 | — | Concluída |
-| 15 | Busca, abas e janelas | RF-015 | — | Pendente |
+| 15 | Busca, abas e janelas | RF-015 | — | Concluída |
 | 16 | Desempenho do designer e testes de interface | RNF-002, RNF-003, §19.5 | 5, 8, 10 | Pendente |
 | 17 | Projeto padrão | RF-001, §5.1 | 14 | Pendente |
 | 18 | Projeto customizado | RF-001, §5.1 | 17 | Pendente |
@@ -364,6 +364,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 **Decisões (2026-12-26):** a tarefa sai em dois PRs: o primeiro é a busca; o segundo, a sessão, as janelas, o Explorer e as abas.
 
 **Resultado do primeiro PR:** o painel de busca substitui um resultado, um arquivo ou tudo, com prévia; tem filtros de inclusão e exclusão, usa o texto não salvo das abas e se atualiza depois das edições.
+
+**Resultado do segundo PR:** as abas e o lugar das duas janelas voltam na próxima sessão, e a principal abre maximizada sempre. O Explorer mostra o que outros programas mudaram e move arquivos, pastas e formulários por arrasto. Todas as pendências do editor e do Explorer marcadas para a 0.4 saíram da lista; a do foco dos componentes novos é um cuidado permanente e ficou sem versão.
 
 ## 16. Desempenho do designer e testes de interface
 

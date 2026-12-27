@@ -18,7 +18,7 @@ from pydei.designer import (
     venv_python,
 )
 
-from . import projects
+from . import projects, window_place
 from .assets import LOGO_ICO, icon_path
 from .bottom_panel import CONSOLE
 from .breakpoints import Breakpoints
@@ -141,7 +141,8 @@ class _ActivityButton:
 
 async def main(page: ft.Page, studio: Studio) -> None:
     page.title = TEXT["app_title"]
-    page.window.maximized = True
+    studio.prefs = Preferences()
+    window_place.restore(page.window, studio.prefs, "main")
     page.window.icon = str(LOGO_ICO)
     page.bgcolor = ft.Colors.SURFACE
     page.padding = 0
@@ -159,13 +160,14 @@ async def main(page: ft.Page, studio: Studio) -> None:
     async def on_window_event(e: ft.WindowEvent) -> None:
         if e.type == ft.WindowEventType.CLOSE:
             await request_close()
-        elif e.type == ft.WindowEventType.FOCUS and studio.editor is not None:
-            await studio.editor.check_disk()  # files changed by other programs
+        elif e.type == ft.WindowEventType.FOCUS:
+            await studio.check_disk()  # files changed by other programs
+        else:
+            window_place.remember(page.window, studio.prefs, "main", e.type)
 
     page.window.prevent_close = True
     page.window.on_event = on_window_event
     page.update()
-    studio.prefs = Preferences()
     studio.theme_mode = mode_from_saved(
         studio.prefs.get("theme")
     )  # before `ready`: the designer reads it
@@ -674,7 +676,23 @@ async def main(page: ft.Page, studio: Studio) -> None:
     explorer = Explorer(studio, page, open_file, editor.renamed, editor.deleted)
     show_scripts()
     explorer.on_refreshed = on_refreshed
-    editor.on_tabs = explorer.sync
+    session_key = f"tabs:{project.root}"
+    session = studio.prefs.get(session_key)
+    restoring = True  # don't keep half of the tabs
+
+    def on_tabs() -> None:
+        nonlocal session
+        explorer.sync()
+        if not restoring and (now := editor.session()) != session:
+            session = now
+            studio.prefs.set(session_key, now)
+
+    async def check_disk() -> None:
+        explorer.check_disk()
+        await editor.check_disk()
+
+    studio.check_disk = check_disk
+    editor.on_tabs = on_tabs
     editor.on_text = refresh_search
     studio.files_changed = explorer.refresh
 
@@ -869,4 +887,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
     if studio.trusted:  # uv runs the Pythons it finds
         page.run_task(find_pythons)
     await studio.open_form(page, project.main_form)
+    await editor.restore_session(session)
+    restoring = False
+    on_tabs()  # some of the files may be gone
     await prepare_env()

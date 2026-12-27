@@ -35,16 +35,15 @@ As decisões de produto que ainda dependem de validação ficam na seção 23.2 
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Posição e tamanho das janelas não são lembrados | A principal abre maximizada e o designer com o tamanho padrão, a cada sessão. | 0.4 |
-| Explorer não vê mudanças feitas fora do Studio | A árvore é recarregada depois das operações do Studio e pelo botão Refresh. Vigiar o disco fica para depois; a tarefa 6 detecta mudanças no arquivo aberto. | 0.4 |
 | Atualização do Studio | A área de novidades da tela inicial é o lugar para avisar de uma versão nova, baixar e instalar. Depende do instalador. | Depois do instalador (0.5) |
 | Recentes só mudam ao abrir o Studio | O menu File > Recent Projects é montado na abertura; um projeto aberto em outro Studio só aparece na próxima. | Quando incomodar |
 | Sem autocompletar no modo restrito | O language server começa na pasta do projeto e o Jedi roda o Python dele, então fica desligado. Um servidor em outra pasta, só com o Python do Studio, daria o autocompletar básico. | Quando fizer falta |
 | Só o `.gitignore` da raiz é lido | Arquivos `.gitignore` em subpastas e as regras globais do Git são ignorados. | Quando fizer falta |
-| Arrastar arquivos no Explorer para mover | Fora do escopo da tarefa 5. | 0.4 |
 | Memória acima da meta | O Studio com um projeto e uma aba usa cerca de 1,1 GB (dois `flet.exe`, WebView2, Python e pylsp), contra a meta de 500 MB do RNF-007. Medida em `desenvolvimento/aceitacao-0.2.md`. Rever a meta ou reduzir o uso. | 1.0 |
 | Explorer relê o projeto inteiro a cada clique | `refresh()` chama `list_tree` em todo clique de pasta ou arquivo, inclusive nas pastas fechadas. Rápido em projetos pequenos; cachear a árvore ou listar só pastas abertas quando pesar. | Quando pesar |
-| Renomear uma pasta não atualiza os imports | Só renomear um formulário muda os arquivos que o usam. | Quando incomodar |
+| Mover, ou renomear uma pasta, não atualiza os imports | Só renomear um formulário muda os arquivos que o usam. As configurações de execução que apontam para o arquivo movido também não mudam. | Quando incomodar |
+| Mover arquivos só com o mouse | Falta um "Move to…" no menu do Explorer para quem usa o teclado. | Quando fizer falta |
+| Mudanças de fora só aparecem ao voltar ao Studio | O Explorer relê a pasta quando a janela ganha foco e quando o app termina; com o Studio visível ao lado de outro programa, é preciso clicar nele ou em Refresh. | Quando incomodar |
 | Nome do formulário em textos | Renomear não muda nem lista usos como `importlib.import_module("forms.main_window")`, nem os que estão em comentários e anotações entre aspas. | Quando incomodar |
 
 ### Studio: diagnósticos (tarefa 10)
@@ -93,7 +92,7 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Canvas: área do formulário em outras escalas | O que a borda e o título do Windows tomam da janela (14 × 38) foi medido a 125%. Em outras escalas, a área pode diferir até uns 2 px. | Quando incomodar |
 | Canvas: caminho do componente | A proposta mostra `main_window / column1 / row1` no rodapé. A árvore já mostra onde ele está. | Quando fizer falta |
 | Canvas: alça fora da tela | Soltar uma alça fora da área de design cancela a mudança, e o canvas não rola sozinho perto da borda. | Quando incomodar |
-| Canvas: foco dos componentes novos | O canvas não pode receber foco, senão o Tab do inspetor cai num controle que será refeito. O Flet não tem como excluir uma área do foco, então `_take_no_focus` trata cada tipo de controle à parte. Cada componente novo que aceite foco precisa entrar ali. | 0.4, com os componentes novos |
+| Canvas: foco dos componentes novos | O canvas não pode receber foco, senão o Tab do inspetor cai num controle que será refeito. O Flet não tem como excluir uma área do foco, então `_take_no_focus` trata cada tipo de controle à parte. Cada componente novo que aceite foco precisa entrar ali. | A cada componente novo |
 | Select: valor separado do texto | As opções são só texto, então dois registros com o mesmo nome não se distinguem. Um formato com valor e texto pode entrar sem quebrar os projetos. | Quando fizer falta |
 | CheckBox: rótulo longo | O Flet não quebra a linha do rótulo, e ele passa da borda. O guia ensina a pôr um Label ao lado. | Quando fizer falta |
 | CheckBox: rótulo desabilitado | Com `disabled`, a caixa fica cinza, mas o rótulo mantém a cor. | Quando fizer falta |
@@ -184,21 +183,12 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 |---|---|---|
 | Quebras de linha misturadas viram uma só | Um arquivo com LF e CRLF misturados é salvo todo em CRLF depois de editado. Arquivo salvo sem edição não é regravado. | Quando fizer falta |
 | Só UTF-8 e até 1 MB | Arquivos maiores ou em outra codificação não abrem (mensagem de erro). | Quando fizer falta |
-| Abas não são lembradas entre sessões | O Studio abre sem abas. | 0.4 |
-| Aba fica "(deleted)" quando o arquivo volta com a mesma data | Restaurar da Lixeira mantém o `mtime`; a assinatura bate e a marca não sai. | 0.4 |
-| Prévia substituída antes do evento de alteração | Digitar na aba de prévia e abrir outro arquivo em poucos milissegundos, antes de o `change` chegar, descarta o que foi digitado. | 0.4 |
+| Cursor e rolagem não são lembrados | As abas voltam na próxima sessão, mas no começo do arquivo. | Quando fizer falta |
 | "Reload" no aviso de salvar conta como salvo | Se o Reload falhar, o Run continua. O usuário já escolheu descartar as edições. | Sem prazo |
 
 ## Versão 0.1 (protótipo)
 
 Itens encontrados durante a implementação e a aceitação da versão 0.1 (relatório em `desenvolvimento/aceitacao-0.1.md`).
-
-### Studio: interface
-
-| Pendência | Detalhe | Quando |
-|---|---|---|
-| Painéis da coluna esquerda com larguras diferentes | A paleta e a árvore de componentes ficam com larguras diferentes. Uma saída possível é usar `horizontal_alignment=STRETCH` na coluna. | 0.4 |
-| Studio nem sempre abre maximizado | O `page.window.maximized = True` às vezes não tem efeito na primeira abertura. | 0.4 |
 
 ### Studio: eventos e execução
 

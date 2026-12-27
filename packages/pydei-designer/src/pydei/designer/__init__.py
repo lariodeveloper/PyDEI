@@ -38,6 +38,7 @@ from .files import (
     form_files,
     is_protected,
     list_tree,
+    move,
     rename,
 )
 from .form_rename import FileEdits, FormRename, plan_form_rename, rename_form
@@ -115,6 +116,7 @@ __all__ = [
     "disk_signature",
     "read_text_file",
     "write_text_file",
+    "move",
     "Entry",
     "FileOpError",
     "PartialDelete",

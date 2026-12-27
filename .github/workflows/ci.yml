@@ -32,6 +32,29 @@ jobs:
       - name: coverage (core + designer)
         run: uv run pytest packages/pydei-core packages/pydei-designer --cov=pydei.core --cov=pydei.designer --cov-branch --cov-fail-under=100
 
+  interface:
+    name: interface (real windows)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      PYDEI_UI_TESTS: 1
+      PYDEI_UI_SHOTS: ${{ github.workspace }}/shots
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv sync
+        working-directory: examples/hello
+      - run: uv run pytest -s packages/pydei-studio/tests/test_interface.py packages/pydei-studio/tests/test_startup_time.py
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: shots
+          path: shots/*.png
+
   lint:
     name: lint
     runs-on: windows-latest

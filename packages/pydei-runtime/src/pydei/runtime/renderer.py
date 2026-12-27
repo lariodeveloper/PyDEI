@@ -330,12 +330,19 @@ def build_control(
     box = ft.Container(content)
     if node.type == "Tab":
         box.data = ft.Tab(label="")
-    props = node_props(node.type, parent_type)
-    values = {p.name: node.props.get(p.name, p.default) for p in props}
-    for name in values:
-        apply_prop(control, box, node.type, name, values)
+    apply_props(node, control, box, parent_type)
     if node.type == "TextArea" and fill_height:
         control.fit_parent_size = True
     elif node.type == "TabView" and fill_height:
         _fill_page(control, True)
     return control, box
+
+
+def apply_props(
+    node: Node, control: ft.Control, box: ft.Control, parent_type: str | None = None
+) -> None:
+    """Set every property, with its default when the node has none."""
+    props = node_props(node.type, parent_type)
+    values = {p.name: node.props.get(p.name, p.default) for p in props}
+    for name in values:
+        apply_prop(control, box, node.type, name, values)

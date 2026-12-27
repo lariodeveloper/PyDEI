@@ -39,7 +39,7 @@ Os passos da release estão na tarefa 20.
 | 13 | Renomear formulários | §7.5 | — | Concluída |
 | 14 | Abrir projetos e modo de confiança | RF-001, RF-002, RF-003, §16.1 | — | Concluída |
 | 15 | Busca, abas e janelas | RF-015 | — | Concluída |
-| 16 | Desempenho do designer e testes de interface | RNF-002, RNF-003, RNF-019, §19.5 | 5, 8, 10 | Em andamento |
+| 16 | Desempenho do designer e testes de interface | RNF-002, RNF-003, RNF-019, §19.5 | 5, 8, 10 | Concluída |
 | 17 | Projeto padrão | RF-001, §5.1 | 14 | Pendente |
 | 18 | Projeto customizado | RF-001, §5.1 | 17 | Pendente |
 | 19 | Guia: designer e componentes | §19.6 | 3–12, 14, 17, 18 | Pendente |
@@ -384,6 +384,10 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - Se a janela não abrir no GitHub, vale manter os testes de interface só na máquina de desenvolvimento, num roteiro do repositório?
 
 **Pronto quando:** as duas metas são medidas por testes e atendidas, e há uma decisão registrada sobre os testes de interface.
+
+**Resultado do primeiro PR:** um app gerado não é mais lento que o mesmo em Flet ao responder a eventos (RNF-019). A abertura com 200 componentes leva 0,1 s a mais, e encher uma tabela de 1.000 linhas, 0,07 s a mais.
+
+**Resultado do segundo PR:** com 200 componentes, o arrasto trava o Studio por no máximo 16 ms (meta de 50 ms). Selecionar foi de cerca de 800 para 50 ms, e o travamento de vários segundos depois do clique acabou. Um projeto com 20 formulários abre em 2,6 s (meta de 3 s). Um job do CI abre as janelas reais, arrasta um componente e executa um app gerado.
 
 ## 17. Projeto padrão
 

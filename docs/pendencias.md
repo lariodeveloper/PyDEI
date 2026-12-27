@@ -227,7 +227,9 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Testes de interface com `flet test` | O CI não testa a interface. Os testes de integração do Flet exigem o Flutter SDK e um build do app, e não está provado que a janela abre no runner Windows do GitHub. | 0.4 |
+| Mais testes de interface | O job `interface` do CI cobre o arrasto de um componente e a abertura de um app gerado. O editor não entra, porque o cliente do Studio não é compilado no CI. | Quando fizer falta |
+| Inspector ao selecionar | Escolher um componente de outro tipo recria os campos do Inspector: cerca de 30 ms, sem depender do tamanho do formulário. Guardar os campos por tipo tiraria a maior parte. | Quando incomodar |
+| TabView e Dialog no designer | Trocar a aba à vista, ou mudar uma propriedade do TabView ou do próprio Dialog, ainda redesenha tudo o que há dentro dele. | Quando incomodar |
 | CI no Linux | O CI roda só em `windows-latest`. O core e o designer não dependem do Windows. | Com o suporte a Linux |
 
 ### Ambiente do projeto

@@ -138,3 +138,77 @@ def test_long_line_match_near_start_keeps_start(tmp_path):
     _write(tmp_path / "a.py", "NEEDLE" + "y" * 300)
     (match,), _ = search_project(tmp_path, compile_query("NEEDLE", True, False, False))
     assert match.text.startswith("NEEDLE") and match.text.endswith("…")
+
+
+# Replace, filters and unsaved text (spec 2026-12-26-find-replace)
+
+
+def _names(root, **kwargs):
+    matches, _ = search_project(root, compile_query("foo", True, False, False), **kwargs)
+    return [m.path.relative_to(root).as_posix() for m in matches]
+
+
+def test_filters(tmp_path):
+    for name in ("src/forms/a.py", "src/b.py", "src/b.txt", "tests/c.py", "d.py"):
+        _write(tmp_path / name, "foo")
+    everything = ["src/forms/a.py", "src/b.py", "src/b.txt", "tests/c.py", "d.py"]
+    assert _names(tmp_path, include=" , ") == everything
+    assert _names(tmp_path, include="*.txt, tests/") == ["src/b.txt", "tests/c.py"]
+    assert _names(tmp_path, include=r"src\forms") == ["src/forms/a.py"]
+    assert _names(tmp_path, exclude="tests, *.txt") == ["src/forms/a.py", "src/b.py", "d.py"]
+    assert _names(tmp_path, include="src/", exclude="forms/") == ["src/b.py", "src/b.txt"]
+
+
+def test_unsaved_text_is_searched_instead_of_the_disk(tmp_path):
+    _write(tmp_path / "a.py", "foo")
+    _write(tmp_path / "b.py", "bar")
+    texts = {tmp_path / "a.py": "bar", tmp_path / "b.py": "\nfoo"}
+    matches, _ = search_project(tmp_path, compile_query("foo", True, False, False), texts=texts)
+    assert [(m.path.name, m.line) for m in matches] == [("b.py", 2)]
+
+
+def test_start_is_the_match_inside_the_snippet(tmp_path):
+    _write(tmp_path / "a.py", "foo foo\n" + "x" * 300 + "foo" + "y" * 300)
+    matches, _ = search_project(tmp_path, compile_query("foo", True, False, False))
+    assert [m.start for m in matches[:2]] == [0, 4]
+    assert all(m.text[m.start :].startswith("foo") for m in matches)
+
+
+@pytest.mark.parametrize(
+    ("template", "expected"),
+    [
+        ("$2-$1", "b-a"),
+        ("$0$&", "abab"),
+        ("$$1", "$1"),
+        ("$3|$4|$12|$45|$", "|$4|a2|$45|$"),
+        (r"x\ny\t\\n\q", "x\ny\t\\n\\q"),
+    ],
+)
+def test_groups_in_the_replacement(template, expected):
+    found = compile_query("(a)(b)(c)?", True, False, True).search("ab")
+    assert search.replacement(found, template, True) == expected
+    assert search.replacement(found, template, False) == template
+
+
+def _replaced(root, text, query, template, regex=False, now=None):
+    _write(root / "a.py", text)
+    matches, _ = search_project(root, compile_query(query, True, False, regex))
+    return search.replace_matches(text if now is None else now, matches, template, regex)
+
+
+def test_replaces_every_match(tmp_path):
+    text = "😀foo foo\nbar\nfoo\n"
+    assert _replaced(tmp_path, text, "foo", "xfoo1") == "😀xfoo1 xfoo1\nbar\nxfoo1\n"
+    assert _replaced(tmp_path, "a\n", "^", "# ", True) == "# a\n# "
+
+
+def test_changed_line_replaces_nothing(tmp_path):
+    assert _replaced(tmp_path, "foo\nfoo\n", "foo", "x", now="foo\nfoo2\n") is None
+    assert _replaced(tmp_path, "foo\nfoo\n", "foo", "x", now="foo") is None
+
+
+def test_designer_files_are_not_replaceable(tmp_path):
+    for name in ("main.pydeiform", "main.py", "main_ui.py", "other_ui.py"):
+        _write(tmp_path / name, "")
+    names = [p.name for p in sorted(tmp_path.iterdir()) if search.replaceable(p)]
+    assert names == ["main.py", "other_ui.py"]

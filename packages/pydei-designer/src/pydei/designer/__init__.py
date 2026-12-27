@@ -69,7 +69,16 @@ from .run_config import (
     save_run_configs,
     split_args,
 )
-from .search import MAX_RESULTS, Match, SearchError, compile_query, search_project
+from .search import (
+    MAX_RESULTS,
+    Match,
+    SearchError,
+    compile_query,
+    replace_matches,
+    replaceable,
+    replacement,
+    search_project,
+)
 from .textfile import (
     MAX_BYTES,
     Signature,
@@ -95,6 +104,9 @@ __all__ = [
     "Match",
     "SearchError",
     "compile_query",
+    "replace_matches",
+    "replaceable",
+    "replacement",
     "search_project",
     "MAX_BYTES",
     "Signature",

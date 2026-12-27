@@ -13,10 +13,13 @@ from pathlib import Path
 import flet as ft
 
 from pydei.designer import (
+    Match,
     TextFileError,
     disk_signature,
     form_files,
     read_text_file,
+    replace_matches,
+    replacement,
     write_text_file,
 )
 from pydei.editor import CodeEditor, language_for
@@ -66,6 +69,7 @@ class EditorArea:
         self.on_evaluate: Callable[[str], Awaitable[str | None]] | None = None
         self.problems = Problems()
         self.on_tabs: Callable[[], None] = lambda: None  # the open, active or changed tabs changed
+        self.on_text: Callable[[], None] = lambda: None  # some text was edited
         # what the main window does for a shortcut pressed in the editor, e.g. "f5"
         self.commands: dict[str, Callable[[], Awaitable[None]]] = {}
         self.on_problems: Callable[[], None] = lambda: None  # the problem list changed
@@ -73,7 +77,7 @@ class EditorArea:
             expand=True,
             dark=is_dark(page),
             shortcuts=[
-                *("ctrl+s", "ctrl+w", "ctrl+shift+f", "alt+left"),
+                *("ctrl+s", "ctrl+w", "ctrl+shift+f", "ctrl+shift+h", "alt+left"),
                 *("f5", "ctrl+f5", "shift+f5", "ctrl+shift+f5"),
                 *("f4", "f6", "f9", "f10", "f11", "shift+f11"),
             ],
@@ -176,6 +180,7 @@ class EditorArea:
         tab = self._tab_of(data["uri"])
         if tab is not None and self._breakable(tab.path):
             self.on_edited(tab.path)
+        self.on_text()
 
     async def _ask(self, method: str, params: dict):
         """The server's answer, or an exception (stopped, failed or later than the deadline)."""
@@ -429,6 +434,43 @@ class EditorArea:
         await self.editor.edit_text(path.as_uri(), edits)
         self.tabs.set_dirty(path, True)
         self._redraw()
+
+    # Find and replace in files (spec 2026-12-26-find-replace)
+
+    def is_open(self, path: Path) -> bool:
+        return self.tabs.find(path) is not None
+
+    async def unsaved_texts(self) -> dict[Path, str]:
+        """The text of the tabs that differ from the disk."""
+        texts = {t.path: await self.text_of(t.path) for t in self.tabs.dirty_tabs()}
+        return {path: text for path, text in texts.items() if text is not None}
+
+    async def replace(self, path: Path, matches: list[Match], template: str, regex: bool) -> bool:
+        """Replace the matches found in `path`: in its tab, or on disk when it is not open.
+        False, with nothing replaced, when the text is not the one searched."""
+        text = await self.text_of(path)
+        if text is not None:
+            if replace_matches(text, matches, template, regex) is None:
+                return False
+            edits = [
+                {
+                    "line": m.line,
+                    "column": m.column,
+                    "length": m.length,
+                    "text": replacement(m.found, template, regex),
+                }
+                for m in matches
+            ]
+            await self.edit(path, edits)
+            return True
+        file = read_text_file(path)
+        new = replace_matches(file.text, matches, template, regex)
+        if new is None:
+            return False
+        write_text_file(path, new, file.bom, file.eol)
+        if self._breakable(path):
+            self.on_edited(path)
+        return True
 
     # Saving and closing
 

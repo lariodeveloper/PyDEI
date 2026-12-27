@@ -101,7 +101,7 @@ def build(type_name: str, children: list[ft.Control], parent: str | None) -> tup
         return bar, ft.Container(ft.Row([bar]))
     if type_name == "Separator":
         line = ft.Divider(height=_RULE)
-        if parent == "ToolBar":
+        if parent in ("ToolBar", "StatusBar"):
             line = ft.Container(width=1, height=24, bgcolor=ft.Colors.OUTLINE_VARIANT)
             line.margin = ft.Margin.symmetric(horizontal=4)
         return line, line

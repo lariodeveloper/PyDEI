@@ -51,7 +51,7 @@ Os passos da release estão na tarefa 30.
 | 25 | Telas na mesma janela | RF-011, §23.2 | 9 | Concluída |
 | 26 | Menu, barra de ferramentas e atalhos | RF-011, §8.1 | 24, 25 | Concluída |
 | 27 | Escolher arquivos e pastas | RF-011 | — | Concluída |
-| 28 | Componentes de apoio | RF-011, §8.1 | 7 | Pendente |
+| 28 | Componentes de apoio | RF-011, §8.1 | 7 | Em andamento (falta o gráfico) |
 | 29 | Guia: designer e componentes | §19.6 | 3–12, 14, 17–28 | Pendente |
 | 30 | Aceitação e release 0.4.0 | todos acima | 1–29 | Pendente |
 
@@ -562,6 +562,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Perguntas abertas:**
 - O que o designer mostra quando o projeto não tem a biblioteca? E o cliente do Studio, que é compilado à parte, traz o `flet-charts`?
+
+**Resultado (primeira parte):** `RadioGroup`, `ProgressBar` e `StatusBar` prontos no designer, no preview e no aplicativo. O gráfico vem no segundo PR, porque exige recompilar o cliente do Studio. Spec: `docs/desenvolvimento/specs/2026-12-27-support-components-design.md`.
 
 **Pronto quando:** os quatro são montados no designer e funcionam num aplicativo.
 

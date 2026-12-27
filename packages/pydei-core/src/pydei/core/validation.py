@@ -231,8 +231,8 @@ def check_value(prop: PropSpec, value: object) -> str | None:
 
 
 def check_props(type_name: str, props: Mapping[str, object]) -> str | None:
-    """The rule between properties: the value of a Select is one of its options, and the ones
-    of a DatePicker and of a NumberField are between their limits."""
+    """The rule between properties: the value of a Select or of a RadioGroup is one of its
+    options, and the ones of a DatePicker and of a NumberField are between their limits."""
     value = props.get("value")
     if type_name == "DatePicker" and value is not None:  # these texts are in the order of the dates
         low, high = props.get("min_date"), props.get("max_date")
@@ -246,7 +246,8 @@ def check_props(type_name: str, props: Mapping[str, object]) -> str | None:
             return f"{value} is less than the min_value, {low}"
         if high is not None and Decimal(value) > Decimal(high):
             return f"{value} is more than the max_value, {high}"
-    if type_name != "Select" or value is None or value in (props.get("options") or ()):
+    has_options = type_name in ("Select", "RadioGroup")
+    if not has_options or value is None or value in (props.get("options") or ()):
         return None
     return f"{value!r} is not one of the options"
 

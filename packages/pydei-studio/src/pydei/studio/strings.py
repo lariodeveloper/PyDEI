@@ -236,6 +236,8 @@ TEXT: dict[str, str] = {
     "add_menuitem": "Add item",
     "add_separator": "Add separator",
     "add_button": "Add button",
+    "add_label": "Add label",
+    "add_progressbar": "Add progress bar",
     "no_menu": "(none)",
     "shortcut_taken": "{name} has it too, and only one of them runs",
     "form_from_code": "(from the code)",
@@ -423,8 +425,8 @@ WHATS_NEW = [
     ("Copy, paste and select several", "Move, copy or change many components at once."),
     (
         "New components",
-        "TextArea, CheckBox, Select, DatePicker, NumberField, Image, Table, Grid, Stack, TabView "
-        "and dialogs.",
+        "TextArea, CheckBox, RadioGroup, Select, DatePicker, NumberField, Image, Table, "
+        "ProgressBar, Grid, Stack, TabView and dialogs.",
     ),
     (
         "Menus and shortcuts",

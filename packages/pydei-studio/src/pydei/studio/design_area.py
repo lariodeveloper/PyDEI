@@ -11,6 +11,7 @@ from pydei.core import SIDES, Node, get_spec, spacing_sides
 from pydei.designer import image_path, ops
 from pydei.runtime import menus
 from pydei.runtime.date_field import DateField
+from pydei.runtime.radio_field import RadioField
 from pydei.runtime.renderer import (
     FlatButton,
     apply_props,
@@ -104,8 +105,9 @@ class _Drawn:
     pulls: dict[str, tuple[Callable, Callable, Callable]] = field(default_factory=dict)
 
 
+_SIDE_BY_SIDE = ("Row", "ToolBar", "StatusBar")
 # Their controls stay when they change: only the list of what is in them does.
-_KEPT = ("Form", "Column", "Row", "ToolBar", "Grid", "Stack", "Tab")
+_KEPT = ("Form", "Column", "Row", "ToolBar", "StatusBar", "Grid", "Stack", "Tab")
 
 
 def _same(some: list[ft.Control], others: list[ft.Control]) -> bool:
@@ -142,6 +144,18 @@ def _take_no_focus(control: ft.Control) -> None:
         control.fill_color = {disabled: fill}
         control.border_side = {disabled: ft.BorderSide(2, border)}
         control.check_color = ft.Colors.ON_PRIMARY
+    elif isinstance(control, RadioField):
+        lines = control.content.controls[1].controls
+        for i, radio in enumerate(control.radios):
+            radio.autofocus = False
+            if not control.disabled:  # the same, but Flet fades the label of a disabled one
+                chosen = radio.value == control.value
+                color = ft.Colors.PRIMARY if chosen else ft.Colors.ON_SURFACE_VARIANT
+                radio.disabled, radio.fill_color = True, {disabled: color}
+                text, radio.label = ft.Text(radio.label, style=radio.label_style), None
+                lines[i] = ft.Row([radio, text], spacing=0, tight=True)
+    elif isinstance(control, ft.ProgressBar) and control.value is None:
+        control.value = 0.3  # one that moves would redraw the canvas all the time
     elif isinstance(control, ft.DropdownM2):  # without options it takes no focus
         control.options = []
         if not control.disabled:
@@ -216,6 +230,10 @@ def _bars(node: Node) -> int:
     return count if any(n.type in menus.BARS for n in top[:count]) else 0
 
 
+def _foot(node: Node) -> bool:
+    return bool(node.children) and node.children[-1].type == "StatusBar"
+
+
 def _menu_bar(node: Node, children: list[ft.Control]) -> tuple[ft.Control, ft.Control]:
     """As in the app, but nothing opens."""
     row = ft.Row(children, spacing=0)
@@ -251,7 +269,7 @@ def _overlay(**place: object) -> ft.Container:
 
 def _axis(node: Node) -> int:
     """0 if the components of the container are side by side, 1 if one is below the other."""
-    return 0 if node.type in ("Row", "Grid", "ToolBar", "MenuBar") else 1
+    return 0 if node.type in ("Row", "Grid", "ToolBar", "StatusBar", "MenuBar") else 1
 
 
 def _obeyed(node: Node, parent: Node | None, fill: bool) -> list[str]:
@@ -637,7 +655,7 @@ def build_design_area(
             i = node.children.index(child)
             can_fill, w, h = False, width, False
             expand = bool(child.props.get("expand", False))
-            if node.type in ("Row", "ToolBar"):
+            if node.type in _SIDE_BY_SIDE:
                 can_fill = width and not wrap and not scroll
                 w, h = can_fill and expand or bool(wrap), height
             elif node.type in ("Form", "Column", "Tab", "Dialog"):
@@ -645,7 +663,7 @@ def build_design_area(
                 h = can_fill and expand
             elif node.type == "TabView":
                 h = height and fills
-            tall = can_fill and expand and node.type not in ("Row", "ToolBar")
+            tall = can_fill and expand and node.type not in _SIDE_BY_SIDE
             children.append(render(child, w, h, can_fill, disabled, tall, node, i))
         parent_type = parent.type if parent else None
         shell = (node.type, parent_type)
@@ -702,7 +720,7 @@ def build_design_area(
             children = [ft.Container(hint, width=60, height=40, alignment=center, col=99)]
         kept = each is not None and node.type in _KEPT
         if kept and node.type == "Form":  # its bars are not with the rest
-            kept = not _bars(node) and each.box is each.control
+            kept = not _bars(node) and not _foot(node) and each.box is each.control
         if node.type == "MenuBar":
             control, box = _menu_bar(node, children)
         elif node.type == "Menu":

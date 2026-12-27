@@ -418,6 +418,23 @@ _SPECS = (
         ("on_change", "on_focus", "on_blur"),
     ),
     ComponentSpec(
+        "RadioGroup",
+        "Basic Controls",
+        False,
+        (
+            PropSpec("options", Options, ()),
+            PropSpec("value", str, None),
+            _LABEL,
+            PropSpec("horizontal", bool, False, category="Layout"),
+            _TOOLTIP,
+            *_text(_AUTO_SIZE),
+            *_box(0),
+            _DISABLED,
+            _AUTOFOCUS,
+        ),
+        ("on_change",),
+    ),
+    ComponentSpec(
         "DatePicker",
         "Basic Controls",
         False,
@@ -491,6 +508,21 @@ _SPECS = (
         ),
         ("on_select", "on_open", "on_check"),
     ),
+    ComponentSpec(
+        "ProgressBar",
+        "Data Display",
+        False,
+        (
+            PropSpec("value", float, 0, minimum=0),
+            PropSpec("max", float, 100, minimum=1),
+            PropSpec("indeterminate", bool, False, category="Behavior"),
+            _TOOLTIP,
+            PropSpec("color", Color, None, category="Appearance"),
+            PropSpec("semantics_label", str, "", category="Accessibility"),
+            *(replace(p, default=3 if p.name == "border_radius" else p.default) for p in _box(0)),
+        ),
+        (),
+    ),
     ComponentSpec("MenuBar", "Menus", True, (_BGCOLOR, _DISABLED, _VISIBLE), ()),
     ComponentSpec(
         "ToolBar",
@@ -500,6 +532,19 @@ _SPECS = (
             _TOOLTIP,
             replace(_SPACING, default=4),
             *(replace(p, default=4 if p.name == "padding" else p.default) for p in _box(0)),
+            _DISABLED,
+            _CONTEXT_MENU,
+        ),
+        (),
+    ),
+    ComponentSpec(
+        "StatusBar",
+        "Menus",
+        True,
+        (
+            _TOOLTIP,
+            _SPACING,
+            *(replace(p, default=6 if p.name == "padding" else p.default) for p in _box(0)),
             _DISABLED,
             _CONTEXT_MENU,
         ),
@@ -545,10 +590,11 @@ def node_props(type_name: str, parent_type: str | None = None) -> tuple[PropSpec
 _PLACES = {
     "Tab": ("TabView",),
     "MenuBar": ("Form",),
+    "StatusBar": ("Form",),
     "ContextMenu": ROOTS,
     "Menu": ("MenuBar", "Menu", "ContextMenu"),
     "MenuItem": ("Menu", "ContextMenu"),
-    "Separator": ("Menu", "ContextMenu", "ToolBar"),
+    "Separator": ("Menu", "ContextMenu", "ToolBar", "StatusBar"),
 }
 _TAKE_ONLY_THEM = ("TabView", "MenuBar", "Menu", "ContextMenu")  # ...and these take no others
 

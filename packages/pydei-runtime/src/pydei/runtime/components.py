@@ -13,6 +13,7 @@ from . import screens
 from .events import report_error
 from .mask_edit import MaskEdit
 from .numbers import rounded
+from .radio_field import RadioField
 from .renderer import apply_prop, flet_color
 from .select_field import SearchField, SelectField, has_option
 from .table import TableView
@@ -392,22 +393,19 @@ class CheckBox(_WithText):
     autofocus: bool
 
 
-class Select(_WithText):
-    """A list to choose one of the `options`: texts, or a dict with the text of each value. The
-    value chosen is in `value`, or None, and its text in `text`."""
+class _Choice(_WithText):
+    """One of the `options`: texts, or a dict with the text of each value."""
 
-    _control: SelectField | SearchField
+    _control: SelectField | SearchField | RadioField
     options: Sequence[str] | Mapping[Hashable, str]
     value: Hashable | None
     label: str
-    hint: str
-    search: bool
     disabled: bool
     autofocus: bool
 
     @property
     def text(self) -> str:
-        """What the field shows."""
+        """The text of the option chosen."""
         return self._control.text
 
     def __dir__(self) -> list[str]:
@@ -417,8 +415,6 @@ class Select(_WithText):
         return self._control.choice if name == "value" else super().__getattr__(name)
 
     def __setattr__(self, name: str, value: object) -> None:
-        if name == "search":
-            raise AttributeError(f"{self.name}.search: set it in the designer")
         by_value = isinstance(self.options, Mapping)
         if name == "options" and isinstance(value, Mapping):
             for key, text in value.items():
@@ -439,6 +435,26 @@ class Select(_WithText):
             return
         self._values[name] = _frozen(value)
         request_update(apply_prop(self._control, self._box, self.type, name, self._values))
+
+
+class Select(_Choice):
+    """A list to choose one of the `options`: texts, or a dict with the text of each value. The
+    value chosen is in `value`, or None, and its text in `text`."""
+
+    hint: str
+    search: bool
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if name == "search":
+            raise AttributeError(f"{self.name}.search: set it in the designer")
+        super().__setattr__(name, value)
+
+
+class RadioGroup(_Choice):
+    """The `options` all in sight, to choose one: texts, or a dict with the text of each value.
+    The value chosen is in `value`, or None, and its text in `text`."""
+
+    horizontal: bool
 
 
 class _Typed(_WithText):
@@ -636,6 +652,17 @@ class Table(_Visual):
         run_on_page(self._control, self._control.show_selected)
 
 
+class ProgressBar(_Visual):
+    """How much of a work is done: `value`, from 0 to `max`. A `def` method can change it while it
+    works."""
+
+    value: float
+    max: float
+    indeterminate: bool
+    color: str | None
+    semantics_label: str
+
+
 class MenuBar(Component):
     """The menus of the form, side by side at its top."""
 
@@ -682,10 +709,18 @@ class ToolBar(_Visual):
     context_menu: str
 
 
+class StatusBar(_Visual):
+    """Its components side by side, at the bottom of the window."""
+
+    spacing: int
+    disabled: bool
+    context_menu: str
+
+
 _LAYOUTS = (Column, Row, Grid, Stack, FormView, TabView, Tab)
 _CONTROLS = (Label, Button, TextField, TextArea, CheckBox, Select, DatePicker, NumberField)
-_CONTROLS += (Image, Table)
-_MENUS = (MenuBar, Menu, MenuItem, Separator, ContextMenu, ToolBar)
+_CONTROLS += (RadioGroup, Image, Table, ProgressBar)
+_MENUS = (MenuBar, Menu, MenuItem, Separator, ContextMenu, ToolBar, StatusBar)
 COMPONENT_CLASSES: dict[str, type[Component]] = {
     c.__name__: c for c in _LAYOUTS + _CONTROLS + _MENUS
 }

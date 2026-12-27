@@ -77,8 +77,9 @@ def _container(doc: FormDocument, node_id: str, index: int, types: Iterable[str]
 
 
 def _insert(parent: Node, index: int, nodes: list[Node]) -> None:
-    """The properties that only the old container gives are lost."""
+    """The properties that only the old container gives are lost. A StatusBar is always last."""
     parent.children[index:index] = nodes
+    parent.children.sort(key=lambda node: node.type == "StatusBar")
     for node in nodes:
         for name in _CHILD_PROPS - {p.name for p in node_props(node.type, parent.type)}:
             node.props.pop(name, None)
@@ -86,11 +87,20 @@ def _insert(parent: Node, index: int, nodes: list[Node]) -> None:
 
 def home(doc: FormDocument, type_name: str) -> tuple[str, int]:
     """Where a new MenuBar, ToolBar or ContextMenu goes: at the start of the form, the MenuBar
-    before the others."""
+    before the others. A StatusBar goes to the end."""
     children = doc.form.children
+    if type_name == "StatusBar":
+        return doc.form.id, len(children)
     top = ("MenuBar", "ToolBar", "ContextMenu")
     first = next((i for i, n in enumerate(children) if n.type not in top), len(children))
     return doc.form.id, 0 if type_name == "MenuBar" else first
+
+
+def _only_one(doc: FormDocument, types: Iterable[str]) -> None:
+    there = [n.type for n in doc.form.children]
+    for type_name in types:
+        if type_name in ("MenuBar", "StatusBar") and type_name in there:
+            raise OperationError(f"The form already has a {type_name}")
 
 
 def add_component(
@@ -100,13 +110,13 @@ def add_component(
     index: int,
     at: tuple[int, int] | None = None,
 ) -> Node:
-    """`at`: left and top, in a Stack. A MenuBar and a ContextMenu go to the form."""
+    """`at`: left and top, in a Stack. A MenuBar, a StatusBar and a ContextMenu go to the
+    form."""
     if get_spec(type_name) is None or type_name in ROOTS:
         raise OperationError(f"Cannot add a component of type {type_name!r}")
-    if type_name in ("MenuBar", "ContextMenu"):
+    if type_name in ("MenuBar", "StatusBar", "ContextMenu"):
         (parent_id, index), at = home(doc, type_name), None
-    if type_name == "MenuBar" and any(n.type == "MenuBar" for n in doc.form.children):
-        raise OperationError("The form already has a MenuBar")
+    _only_one(doc, [type_name])
     parent = _container(doc, parent_id, index, [type_name])
     node = Node(id=str(uuid.uuid4()), type=type_name, name=next_component_name(doc, type_name))
     _insert(parent, index, [node])
@@ -124,6 +134,8 @@ def add_component(
             add_component(doc, "Tab", node.id, i)
     if type_name in ("MenuBar", "Menu", "ContextMenu"):
         add_component(doc, "Menu" if type_name == "MenuBar" else "MenuItem", node.id, 0)
+    elif type_name == "StatusBar":
+        add_component(doc, "Label", node.id, 0).props["value"] = "Ready"
     return node
 
 
@@ -235,6 +247,7 @@ def paste_components(
 ) -> list[Node]:
     """Insert copies of `nodes`, which can be of another form. A name already used here gets
     another number."""
+    _only_one(doc, [n.type for n in nodes])
     parent = _container(doc, parent_id, index, [n.type for n in nodes])
     copies = deepcopy(nodes)
     pasted = [n for copy in copies for n in _walk(copy)]

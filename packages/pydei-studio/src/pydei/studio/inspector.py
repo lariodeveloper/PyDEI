@@ -427,7 +427,9 @@ class Inspector:
             self.editors[prop.name] = editor
             return ft.Column([head, _labelled(prop.name, editor)], spacing=0)
         nodes = self._nodes(node_ids)
-        one_select = prop.name == "value" and [n.type for n in nodes] == ["Select"]
+        one_select = (
+            prop.name == "value" and len(nodes) == 1 and nodes[0].type in ("Select", "RadioGroup")
+        )
         names, nothing = [], TEXT["form_from_code"]
         if prop.type is FormName:
             names = ["", *list_screens(self.state.form_path)]

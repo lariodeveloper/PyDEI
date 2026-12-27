@@ -710,6 +710,24 @@ def test_where_menus_and_tool_bars_go(make_doc):
     assert ops.home(doc, "ContextMenu") == (doc.form.id, 3)
 
 
+def test_the_status_bar_is_always_the_last(make_doc):
+    doc = make_doc(["button1"])
+    column = doc.form.children[0]
+    bar = add_component(doc, "StatusBar", column.id, 0, (3, 4))
+    [ready] = bar.children
+    assert (ready.type, ready.props, bar.props) == ("Label", {"value": "Ready"}, {})
+    row = add_component(doc, "Row", doc.form.id, 2)
+    assert doc.form.children == [column, row, bar]
+    move_components(doc, [bar.id], doc.form.id, 0)
+    assert doc.form.children == [column, row, bar]
+    [label] = paste_components(doc, [ready], doc.form.id, 3, True)
+    assert doc.form.children == [column, row, label, bar]
+    with pytest.raises(OperationError, match="already has a StatusBar"):
+        add_component(doc, "StatusBar", doc.form.id, 0)
+    with pytest.raises(OperationError, match="already has a StatusBar"):
+        paste_components(doc, [bar], doc.form.id, 0, True)
+
+
 def test_a_new_menu_has_an_item(make_doc):
     doc = make_doc([])
     bar = add_component(doc, "MenuBar", doc.form.id, 0)

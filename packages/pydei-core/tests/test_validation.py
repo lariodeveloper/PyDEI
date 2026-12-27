@@ -257,8 +257,9 @@ def test_options(value, message):
     assert check_value(PropSpec("options", Options, ()), value) == message
 
 
-def test_a_select_value_must_be_an_option():
-    select = node("Select", "s", props={"options": ["SP"], "value": "RJ"})
+@pytest.mark.parametrize("kind", ["Select", "RadioGroup"])
+def test_the_value_must_be_an_option(kind):
+    select = node(kind, "s", props={"options": ["SP"], "value": "RJ"})
     [issue] = validate(doc_with(select))
     assert (issue.severity, issue.path) == ("warning", "form.children[0].children[0].props.value")
     assert issue.message == "'RJ' is not one of the options"

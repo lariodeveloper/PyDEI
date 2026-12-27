@@ -193,7 +193,8 @@ def test_a_key_sends_nothing(app):
 )
 def test_every_property_assigned_reaches_the_screen(app, type_name):
     """After any assignment, comparing the whole page finds nothing left to send."""
-    values = {bool: True, int: 7, str: "x", Color: "#112233", Spacing: 3, Options: ["a", "x"]}
+    values = {bool: True, int: 7, float: 7.5, str: "x", Color: "#112233"}
+    values |= {Spacing: 3, Options: ["a", "x"]}
     values |= {Columns: [{"title": "B"}], Date: date(2026, 12, 31), Number: 5, Mask: "00-00"}
     values |= {IconName: "add", MenuName: "menu", Shortcut: "F2"}
     props = {"columns": [{"title": "A"}]} if type_name == "Table" else {}

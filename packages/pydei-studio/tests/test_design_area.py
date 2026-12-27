@@ -226,6 +226,25 @@ def test_select_in_the_canvas(state):
     assert not field.can_request_focus
 
 
+def test_radio_group_in_the_canvas(state):
+    disabled = ft.ControlState.DISABLED
+    props = {"options": ["SP", "RJ"], "value": "RJ", "autofocus": True}
+    field = draw(state, "RadioGroup", ft.RadioGroup, **props)
+    assert all(r.disabled and not r.autofocus for r in field.radios)
+    colors = [r.fill_color[disabled] for r in field.radios]
+    assert colors == [ft.Colors.ON_SURFACE_VARIANT, ft.Colors.PRIMARY]
+    assert texts(field) == ["", "SP", "RJ"]
+    field = draw(state, "RadioGroup", ft.RadioGroup, horizontal=True, **props)
+    assert texts(field) == ["", "SP", "RJ"]
+    field = draw(state, "RadioGroup", ft.RadioGroup, disabled=True, **props)
+    assert field.radios[0].fill_color is None
+
+
+def test_a_progress_bar_does_not_move_in_the_canvas(state):
+    assert draw(state, "ProgressBar", ft.ProgressBar, indeterminate=True).value is not None
+    assert draw(state, "ProgressBar", ft.ProgressBar, value=50).value == 0.5
+
+
 def test_text_area_in_the_canvas(state):
     assert not draw(state, "TextArea", ft.TextField).fit_parent_size
     assert draw(state, "TextArea", ft.TextField, expand=True).fit_parent_size
@@ -764,6 +783,21 @@ def test_bars_in_the_canvas(state):
     assert "#112233" in [getattr(c, "bgcolor", None) for c in ancestors(area, found[menu.id])]
     state.apply(ops.remove_components, [bar.id, tools.id])
     assert [page.padding for page in pages()] == [10]
+
+
+def test_the_status_bar_in_the_canvas(state):
+    column = state.doc.form.children[0]
+    area = build_design_area(state, None)
+    state.add("StatusBar")
+    [bar] = [n for n in state.doc.form.children if n.type == "StatusBar"]
+    assert state.selected == [bar.id]
+    found = frames(area, {})
+    around = ancestors(area, found[bar.id])
+    root = next(c for c in around if isinstance(c, ft.Column) and found[bar.id] in c.controls)
+    assert root.controls[-1] is found[bar.id] and root.controls[0].padding == 10
+    assert found[column.id] not in root.controls and "Ready" in texts(root)
+    state.apply(ops.remove_components, [bar.id])
+    assert "Ready" not in texts(area)
 
 
 def test_a_button_of_a_tool_bar_in_the_canvas(state):

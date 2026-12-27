@@ -14,6 +14,12 @@ def has_option(options: Mapping[object, str], value: object) -> bool:
     return isinstance(value, Hashable) and value in options
 
 
+def option_keys(options: Mapping[object, str]) -> dict[str, object]:
+    """The value of each key. The key is the number of the option, after a character no text has:
+    1 and "1" can both be there."""
+    return {v if isinstance(v, str) else f"\ue000{i}": v for i, v in enumerate(options)}
+
+
 @ft.control
 class SelectField(ft.DropdownM2):
     """Not ft.Dropdown: that one shows no focus and only fills the width with `expand`. Flutter
@@ -52,11 +58,11 @@ class SelectField(ft.DropdownM2):
 
     def set_options(self, options: Mapping[object, str]) -> None:
         choice = self.choice
-        # The number of the option, after a character no text has: 1 and "1" can both be there.
-        keys = [v if isinstance(v, str) else f"\ue000{i}" for i, v in enumerate(options)]
-        self._by_key = dict(zip(keys, options, strict=True))
-        texts = options.values()
-        self.options = [ft.dropdownm2.Option(k, t) for k, t in zip(keys, texts, strict=True)]
+        self._by_key = option_keys(options)
+        self.options = [
+            ft.dropdownm2.Option(key, text)
+            for key, text in zip(self._by_key, options.values(), strict=True)
+        ]
         self.set_choice(choice)
 
     def set_choice(self, value: object) -> None:

@@ -167,13 +167,13 @@ Every component has the ones marked *all*, except the Form, the Dialog, the Tab 
 | `bgcolor` | auto | all | Background color |
 | `border_radius` | `0`, auto in `Button`, `TextField`, `TextArea`, `Select`, `DatePicker` and `NumberField` | all | How round the corners are |
 | `visible` | on | all | Off hides the component, and the others take its place. The designer shows it faded |
-| `context_menu` | empty | `Column`, `Row`, `Grid`, `Stack`, `FormView`, `TabView`, `Label`, `Button`, `Image`, `Table`, `ToolBar` | The [ContextMenu](#contextmenu) that the right button opens |
-| `disabled` | off | `Column`, `Row`, `Grid`, `Stack`, `FormView`, `TabView`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField`, `Table`, `ToolBar` | It cannot be used. In a container, neither can what is inside |
-| `color` | auto | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField` | Color of the text |
-| `font_family` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField` | Name of a font installed in Windows, such as `Consolas` |
-| `bold` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField` | Bold text |
-| `italic` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField` | Italic text |
-| `semantics_label` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField`, `Image` | What a screen reader says instead of the text, such as `Close` for a button that shows `X`. For an Image, what it shows |
+| `context_menu` | empty | `Column`, `Row`, `Grid`, `Stack`, `FormView`, `TabView`, `Label`, `Button`, `Image`, `Table`, `ToolBar`, `StatusBar` | The [ContextMenu](#contextmenu) that the right button opens |
+| `disabled` | off | `Column`, `Row`, `Grid`, `Stack`, `FormView`, `TabView`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `RadioGroup`, `DatePicker`, `NumberField`, `Table`, `ToolBar`, `StatusBar` | It cannot be used. In a container, neither can what is inside |
+| `color` | auto | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `RadioGroup`, `DatePicker`, `NumberField` | Color of the text |
+| `font_family` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `RadioGroup`, `DatePicker`, `NumberField` | Name of a font installed in Windows, such as `Consolas` |
+| `bold` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `RadioGroup`, `DatePicker`, `NumberField` | Bold text |
+| `italic` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `RadioGroup`, `DatePicker`, `NumberField` | Italic text |
+| `semantics_label` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `RadioGroup`, `DatePicker`, `NumberField`, `Image` | What a screen reader says instead of the text, such as `Close` for a button that shows `X`. For an Image, what it shows |
 
 !!! note
     In a Column with `horizontal_alignment` set to `stretch`, `width` and `max_width` have no effect.
@@ -425,6 +425,28 @@ With `search`, the field opens a window where the user writes a part of the text
 
 Events: `on_change`, `on_focus` and `on_blur`.
 
+### RadioGroup
+
+The user chooses one of a few options, all of them in sight. For a long list, use a [Select](#select).
+
+| Property | Default | What it does |
+|---|---|---|
+| `options` | empty | The texts of the options, all different. The button opens a box where you write one on each line |
+| `value` | auto | The chosen option. While nothing is chosen, it is `None` in your code |
+| `label` | empty | Title of the group |
+| `horizontal` | off | The options are side by side, and continue on the next line when they do not fit |
+| `size` | auto | Size of the text |
+| `autofocus` | off | It has the keyboard focus when the form opens |
+
+In your code, `options`, `value` and `text` work as in a Select, also with a `dict`:
+
+```python
+self.kind.options = {"pay": "To pay", "receive": "To receive"}
+self.kind.value = "pay"
+```
+
+The arrows go from one option to the next, and choose it. Event: `on_change`.
+
 ### DatePicker
 
 The user types a date, or chooses it in a calendar with the button of the field.
@@ -558,6 +580,29 @@ When the columns do not fit, the table scrolls sideways. In a Row, a Table needs
 !!! note
     Without pages, a table draws all its rows. With 5,000 of them, the first time takes a few seconds. With a `page_size` of 50, it is immediate.
 
+### ProgressBar
+
+How much of a job is done.
+
+| Property | Default | What it does |
+|---|---|---|
+| `value` | `0` | How much is done, from 0 to `max` |
+| `max` | `100` | The `value` of a full bar, 1 or more |
+| `indeterminate` | off | The bar moves all the time, for a job with no known end |
+| `color` | auto | Color of the part that is done. `bgcolor` is the color of the rest |
+| `border_radius` | `3` | How round the corners are |
+| `semantics_label` | empty | What a screen reader says the bar is about |
+
+It is 200 wide and 6 high, unless you set `width` or `height`. Change it while the work goes on, in a normal `def` method, so the window does not freeze:
+
+```python
+def export_click(self, event):
+    self.progress.max = len(self.bills)
+    for number, bill in enumerate(self.bills, 1):
+        export(bill)
+        self.progress.value = number
+```
+
 ### MenuBar
 
 The main menu, at the top of a Form. A new one has a menu with one item. See [Menus and shortcuts](#menus-and-shortcuts).
@@ -601,7 +646,7 @@ def on_show_paid_item_click(self, event):
 
 ### Separator
 
-A line between the items of a menu or the buttons of a ToolBar.
+A line between the items of a menu or the components of a ToolBar or a StatusBar.
 
 | Property | Default | What it does |
 |---|---|---|
@@ -621,6 +666,23 @@ A Row for the buttons used most. The buttons in it have no background. At the st
 |---|---|---|
 | `spacing` | `4` | Space between the components |
 | `padding` | `4` | Space between the edge of the bar and its components |
+
+### StatusBar
+
+A Row at the bottom of the window, for short messages. A form has only one, and it is always the last component. Right-click it to add a Label, a ProgressBar or a Separator.
+
+| Property | Default | What it does |
+|---|---|---|
+| `spacing` | `10` | Space between the components |
+| `padding` | `6` | Space between the edge of the bar and its components |
+
+A new one has a Label. Change its text to say what happened:
+
+```python
+self.status.value = f"{len(self.bills)} bills"
+```
+
+To push a component to the right, turn on `expand` in the Label before it.
 
 ## Menus and shortcuts
 

@@ -439,9 +439,10 @@ def test_mixed_color_picker(state, inspector, monkeypatch):
     assert label.props["color"] == button.props["color"] == "error"
 
 
-def test_options_and_value_of_a_select(state, inspector, monkeypatch):
+@pytest.mark.parametrize("kind", ["Select", "RadioGroup"])
+def test_options_and_value(state, inspector, monkeypatch, kind):
     asked = picked(monkeypatch, "pick_options", ["SP", "RJ"], None, ["RJ"], ["MG"])
-    select = add(state, "Select")
+    select = add(state, kind)
     button, value = inspector.editors["options"], inspector.editors["value"]
     assert button.content == "0 options" and value.options == []
     press(button)

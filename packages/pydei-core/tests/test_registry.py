@@ -11,16 +11,18 @@ from pydei.core.registry import (
 
 def test_registry_has_the_components():
     fields = {"TextField", "TextArea", "CheckBox", "Select", "DatePicker", "NumberField"}
+    fields |= {"RadioGroup"}
     layouts = {"Column", "Row", "Grid", "Stack", "FormView", "TabView", "Tab"}
     roots = {"Form", "Dialog"}
     menus = {"MenuBar", "ToolBar", "ContextMenu", "Menu", "MenuItem", "Separator"}
-    others = {"Label", "Button", "Image", "Table"}
+    menus |= {"StatusBar"}
+    others = {"Label", "Button", "Image", "Table", "ProgressBar"}
     assert set(REGISTRY) == roots | others | layouts | fields | menus
 
 
 def test_containers():
     layouts = {t for t, s in REGISTRY.items() if s.category == "Layouts"}
-    menus = {"MenuBar", "ToolBar", "ContextMenu", "Menu"}
+    menus = {"MenuBar", "ToolBar", "StatusBar", "ContextMenu", "Menu"}
     found = {t for t, s in REGISTRY.items() if s.is_container}
     assert found == {"Form", "Dialog"} | menus | layouts - {"FormView"}
 
@@ -44,12 +46,12 @@ def test_where_the_menus_go():
     def places(child):
         return {t for t, s in REGISTRY.items() if s.is_container and can_contain(t, child)}
 
-    assert places("MenuBar") == {"Form"}
+    assert places("MenuBar") == places("StatusBar") == {"Form"}
     assert places("ContextMenu") == {"Form", "Dialog"}
     assert places("Menu") == {"MenuBar", "Menu", "ContextMenu"}
     assert places("MenuItem") == {"Menu", "ContextMenu"}
-    assert places("Separator") == {"Menu", "ContextMenu", "ToolBar"}
-    assert places("Button") == places("ToolBar")
+    assert places("Separator") == {"Menu", "ContextMenu", "ToolBar", "StatusBar"}
+    assert places("Button") == places("ToolBar") >= {"StatusBar"}
     assert not places("Button") & {"TabView", "MenuBar", "Menu", "ContextMenu"}
 
 

@@ -21,14 +21,16 @@ SUPPLIERS = {
 }
 
 
-def make(**props):
-    node = Node(id=str(uuid.uuid4()), type="Select", name="who", props=props)
-    return COMPONENT_CLASSES["Select"](node, *build_control(node, []))
+def make(kind="Select", **props):
+    node = Node(id=str(uuid.uuid4()), type=kind, name="who", props=props)
+    return COMPONENT_CLASSES[kind](node, *build_control(node, []))
 
 
-@pytest.mark.parametrize("search", [False, True])
-def test_a_value_for_each_text(search):
-    who = make(search=search)
+@pytest.mark.parametrize(
+    ("kind", "props"), [("Select", {}), ("Select", {"search": True}), ("RadioGroup", {})]
+)
+def test_a_value_for_each_text(kind, props):
+    who = make(kind, **props)
     who.options = SUPPLIERS
     assert who.value is None and who.text == ""
     who.value = 10  # another one has the same name
@@ -70,6 +72,16 @@ def test_the_menu_shows_the_texts():
     assert len(set(keys)) == 4 and [o.text for o in who.control.options] == [*SUPPLIERS.values()]
     who.control.value = keys[2]  # the user chose it
     assert who.value == 9
+
+
+def test_a_radio_for_each_option():
+    who = make("RadioGroup")
+    who.options = SUPPLIERS
+    radios = who.control.radios
+    assert who.control.content.controls[1].controls == radios
+    assert [r.label for r in radios] == [*SUPPLIERS.values()]
+    who.control.value = radios[2].value  # the user chose it
+    assert (who.value, who.text) == (9, "Mercado")
 
 
 def test_what_is_found():

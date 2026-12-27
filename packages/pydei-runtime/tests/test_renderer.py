@@ -57,6 +57,66 @@ def test_children_and_form():
     assert isinstance(form, ft.Column) and form.controls == [child] and form.expand
 
 
+@pytest.mark.parametrize("tools", [False, True])
+@pytest.mark.parametrize("status", [False, True])
+def test_the_bars_are_around_the_components(tools, status):
+    middle = [n("Label"), n("ContextMenu")]
+    node = n("Form")
+    node.children = [n("ToolBar")] * tools + middle + [n("StatusBar")] * status
+    top, label, bottom = ft.Row(), ft.Text(), ft.Row()
+    column, root = renderer.build_control(node, [top] * tools + [label] + [bottom] * status)
+    assert column.controls == [label]
+    if not (tools or status):
+        assert root is column and renderer.page_padding(root, 10) == 10
+        return
+    body = root.controls[int(tools)]
+    assert root.controls == [top] * tools + [body] + [bottom] * status
+    assert (body.padding.top, body.padding.bottom) == (10 * tools, 10 * status)
+    assert renderer.page_padding(root, 24) == 0 and body.padding == 24
+
+
+def test_status_bar():
+    assert box(n("StatusBar")).bgcolor == ft.Colors.SURFACE_CONTAINER
+    assert box(n("StatusBar")).padding == ft.Padding.all(6)
+    line = renderer.build_control(n("Separator"), [], False, "StatusBar")[0]
+    assert line.width == 1
+
+
+def test_progress_bar():
+    bar, around = renderer.build_control(n("ProgressBar", value=30, padding=4, bgcolor="red"), [])
+    assert (bar.value, bar.border_radius, bar.bgcolor) == (0.3, 3, "red")
+    assert around.padding == ft.Padding.all(4) and around.bgcolor is None
+    assert build_control(n("ProgressBar", value=30, max=20), []).value == 1
+    assert build_control(n("ProgressBar", value=30, indeterminate=True), []).value is None
+
+
+def test_radio_group():
+    props = {"options": ["SP", "RJ"], "value": "RJ", "label": "State", "autofocus": True}
+    field = build_control(n("RadioGroup", **props, bold=True, size=20), [])
+    title, line = field.content.controls
+    assert (title.value, title.visible, title.style.weight) == ("State", True, ft.FontWeight.BOLD)
+    assert isinstance(line, ft.Column) and [r.label for r in line.controls] == ["SP", "RJ"]
+    assert [r.autofocus for r in line.controls] == [False, True]  # the one chosen
+    assert line.controls[0].label_style.size == 20
+    field = build_control(n("RadioGroup", options=["SP"], horizontal=True, value="MG"), [])
+    title, line = field.content.controls
+    assert isinstance(line, ft.Row) and line.wrap and not title.visible
+    assert [part.tight for part in line.controls] == [True]
+    assert field.value is None  # it is not one of them
+
+
+def test_a_disabled_radio_group_is_faded():
+    field = build_control(n("RadioGroup", options=["SP"], color="red", disabled=True), [])
+    title, line = field.content.controls
+    assert title.opacity == 0.38
+    assert line.controls[0].label_style.color == ft.Colors.with_opacity(0.38, "red")
+
+
+def test_radio_group_label_for_screen_readers():
+    assert box(n("RadioGroup", label="State")).content.label == "State"
+    assert box(n("RadioGroup", label="State", semantics_label="UF")).content.label == "UF"
+
+
 def test_button_and_textfield():
     assert build_control(n("Button", text="Go"), []).content == "Go"
     tf = build_control(n("TextField", hint="name", password=True), [])

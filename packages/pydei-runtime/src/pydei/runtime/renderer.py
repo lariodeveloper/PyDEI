@@ -13,6 +13,7 @@ from .date_field import DateField
 from .dates import region
 from .mask_edit import MaskEdit
 from .number_edit import NumberEdit
+from .radio_field import RadioField
 from .select_field import SearchField, SelectField
 from .table import TableView
 from .updates import request_update
@@ -25,6 +26,7 @@ EVENT_ATTRS: dict[tuple[str, str], str] = {
     ("TextArea", "on_change"): "on_change",
     ("CheckBox", "on_change"): "on_change",
     ("Select", "on_change"): "on_change",
+    ("RadioGroup", "on_change"): "on_change",
     ("DatePicker", "on_change"): "on_typed",
     ("NumberField", "on_change"): "on_typed",
     ("TabView", "on_change"): "on_change",
@@ -102,26 +104,27 @@ class _Body(ft.Container):
 
 
 def _with_bars(node: Node, children: list[ft.Control]) -> tuple[ft.Column, ft.Column]:
-    """The column of the components, and what has it. The bars at the start of the form are
-    outside it."""
+    """The column of the components, and what has it. The bars at the start of the form, and the
+    StatusBar at its end, are outside it."""
     kinds = [child.type for child in node.children if child.type != "ContextMenu"]
     count = next((i for i, kind in enumerate(kinds) if kind not in menus.BARS), len(kinds))
-    column = ft.Column(children[count:], expand=True)
-    if not count:
+    end = len(children) - (kinds[-1:] == ["StatusBar"])
+    column = ft.Column(children[count:end], expand=True)
+    around = ft.Padding.only(top=10 if count else 0, bottom=10 if end < len(children) else 0)
+    if not (around.top or around.bottom):
         return column, column
-    body = _Body(column, expand=True, padding=ft.Padding.only(top=10))
+    parts = [*children[:count], _Body(column, expand=True, padding=around), *children[end:]]
     stretch = ft.CrossAxisAlignment.STRETCH
-    bars = children[:count]
-    return column, ft.Column([*bars, body], spacing=0, expand=True, horizontal_alignment=stretch)
+    return column, ft.Column(parts, spacing=0, expand=True, horizontal_alignment=stretch)
 
 
 def page_padding(root: ft.Column, padding: int) -> int:
     """The one the page needs so that the components have `padding` around them. The bars touch
     the borders of the window."""
-    last = root.controls[-1] if root.controls else None
-    if not isinstance(last, _Body):
+    body = next((part for part in root.controls if isinstance(part, _Body)), None)
+    if body is None:
         return padding
-    last.padding = padding
+    body.padding = padding
     return 0
 
 
@@ -130,6 +133,7 @@ _FACTORIES = {
     "Column": lambda children: ft.Column(controls=children),
     "Row": lambda children: ft.Row(controls=children),
     "ToolBar": lambda children: ft.Row(controls=children),
+    "StatusBar": lambda children: ft.Row(controls=children),
     "Grid": lambda children: ft.ResponsiveRow(controls=children),
     "Stack": lambda children: ft.Stack(controls=children),
     "FormView": lambda children: ft.Container(alignment=ft.Alignment.TOP_LEFT),
@@ -145,10 +149,12 @@ _FACTORIES = {
     ),
     "CheckBox": lambda children: ft.Checkbox(),
     "Select": lambda children: SelectField(),
+    "RadioGroup": lambda children: RadioField(content=ft.Column()),
     "DatePicker": lambda children: DateField(),
     "NumberField": lambda children: NumberEdit(),
     "Image": lambda children: ft.Image(src=""),
     "Table": lambda children: TableView(),
+    "ProgressBar": lambda children: ft.ProgressBar(bar_height=6),
 }
 # A box with a label, drawn alike.
 _FIELDS = ("TextField", "TextArea", "Select", "DatePicker", "NumberField")
@@ -172,11 +178,13 @@ _BOX = frozenset(
 )
 # ...and, where Material has no equivalent, these too.
 _BOX_LOOK = frozenset({"bgcolor", "padding", "border_radius"})
-_LAYOUTS = ("Column", "Row", "Grid", "Stack", "FormView", "TabView", "Tab", "ToolBar")
-_LOOK_IN_BOX = (*_LAYOUTS, "Label", "CheckBox", "Image", "Table")
+_LAYOUTS = ("Column", "Row", "Grid", "Stack", "FormView", "TabView", "Tab")
+_LAYOUTS += ("ToolBar", "StatusBar")
+_LOOK_IN_BOX = (*_LAYOUTS, "Label", "CheckBox", "RadioGroup", "Image", "Table")
 _TEXT_STYLE = frozenset({"font_family", "bold", "italic"})
 _BUTTON_STYLE = _TEXT_STYLE | {"size", "padding", "border_radius"}
 _BUTTON_CONTENT = ("text", "icon", "semantics_label")
+_RADIO_LOOK = _TEXT_STYLE | {"options", "label", "horizontal", "size", "color", "autofocus"}
 _CHECK_LABEL = _TEXT_STYLE | {"label", "size", "color", "semantics_label", "disabled"}
 
 
@@ -186,6 +194,10 @@ def flet_color(value: str | None) -> str | None:
 
 def _padding(value: int | dict | None) -> ft.Padding | None:
     return None if value is None else ft.Padding(*spacing_sides(value))
+
+
+def _by_value(options: object) -> Mapping[object, str]:
+    return options if isinstance(options, Mapping) else {text: text for text in options}
 
 
 def _button_style(values: dict[str, object], flat: bool) -> ft.ButtonStyle | None:
@@ -252,6 +264,19 @@ def _apply_check_label(control: ft.Checkbox, values: dict[str, object]) -> None:
         )
 
 
+def _apply_radio_look(control: RadioField, values: dict[str, object]) -> None:
+    color = flet_color(values["color"])
+    style = ft.TextStyle(
+        size=values["size"],
+        color=ft.Colors.with_opacity(0.38, color) if color and values["disabled"] else color,
+        weight=ft.FontWeight.BOLD if values["bold"] else None,
+        italic=values["italic"],
+        font_family=values["font_family"] or None,
+    )
+    look = (values["label"], values["horizontal"], style, values["disabled"], values["autofocus"])
+    control.set_look(*look)
+
+
 def apply_prop(
     control: ft.Control, box: ft.Control, type_name: str, name: str, values: dict[str, object]
 ) -> ft.Control:
@@ -278,6 +303,18 @@ def apply_prop(
         _apply_check_label(control, values)
         if name != "disabled":  # which the box has too
             return control
+    if type_name == "RadioGroup" and name in ("semantics_label", "label"):
+        box.content.label = values["semantics_label"] or values["label"] or None
+    if type_name == "RadioGroup" and (name in _RADIO_LOOK or name == "disabled"):
+        if name == "options":
+            control.set_options(_by_value(value))
+        _apply_radio_look(control, values)
+        if name != "disabled":
+            return box if name == "label" else control
+    if type_name == "ProgressBar" and name in ("value", "max", "indeterminate"):
+        part = min(values["value"] / values["max"], 1)
+        control.value = None if values["indeterminate"] else part
+        return control
     if type_name in _FIELDS and name in _TEXT_STYLE:
         control.text_style = _field_text_style(values)
         return control
@@ -323,9 +360,9 @@ def apply_prop(
         control.scroll = ft.ScrollMode.AUTO if values["scroll"] and not values["wrap"] else None
         return control
     if name == "options":
-        control.set_options(value if isinstance(value, Mapping) else {text: text for text in value})
+        control.set_options(_by_value(value))
         return control
-    if type_name == "Select" and name == "value":
+    if type_name in ("Select", "RadioGroup") and name == "value":
         control.set_choice(value)
         return control
     if (type_name, name) in (("Select", "search"), ("FormView", "form")):
@@ -371,7 +408,7 @@ def apply_prop(
         if name == "bgcolor" and value is None:
             if flat:
                 value = ft.Colors.TRANSPARENT
-            elif type_name == "ToolBar":
+            elif type_name in ("ToolBar", "StatusBar"):
                 value = ft.Colors.SURFACE_CONTAINER
     elif name == "padding":
         value = None if type_name in _LOOK_IN_BOX and not value else _padding(value)
@@ -382,6 +419,7 @@ def apply_prop(
     elif name == "max_lines":
         control.overflow = ft.TextOverflow.ELLIPSIS if value else None
     boxed = name in _BOX or (name in _BOX_LOOK and type_name in _LOOK_IN_BOX)
+    boxed = boxed or (type_name, name) == ("ProgressBar", "padding")
     if boxed and name == "border_radius":
         value = value or None  # with 0, Flet still cuts what passes the edge
     changed = box if boxed else control
@@ -421,6 +459,10 @@ def build_control(
     content = control
     if node.type == "Select":  # the width of a TextField, unless the box has one
         content = ft.Container(control, width=300)
+    elif node.type == "ProgressBar":  # in a Row, Flutter refuses one without a limit
+        content = ft.Container(control, width=200)
+    elif node.type == "RadioGroup":
+        content = ft.Semantics(content=control)
     if node.type in _FIELDS:  # Semantics alone does not reach the screen reader
         content = ft.MergeSemantics(ft.Semantics(content=content))
     box = ft.Container(content)

@@ -47,6 +47,7 @@ _PARTS = {
     "Menu": _ITEMS,
     "ContextMenu": _ITEMS,
     "ToolBar": ("Button", "Separator"),
+    "StatusBar": ("Label", "ProgressBar", "Separator"),
 }
 
 
@@ -392,7 +393,7 @@ class StudioState:
         if self.doc is None:
             return
         place = self._place(type_name)
-        if type_name in ("MenuBar", "ToolBar", "ContextMenu"):
+        if type_name in ("MenuBar", "ToolBar", "StatusBar", "ContextMenu"):
             place = ops.home(self.doc, type_name)
         if node := self.attempt(ops.add_component, type_name, *place):
             self.select(node.id)

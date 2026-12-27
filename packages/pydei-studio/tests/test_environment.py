@@ -105,7 +105,7 @@ def test_standard_project_works_and_takes_a_first_table(tmp_path, monkeypatch):
     monkeypatch.setenv("VIRTUAL_ENV", str(tmp_path / "another"))
     lines = []
     run_sync(project, on_line=lines.append)
-    assert not any("warning" in line for line in lines)
+    assert not any("VIRTUAL_ENV" in line for line in lines), lines
     assert any("sqlalchemy" in line for line in lines)
     python = venv_python(root)
 

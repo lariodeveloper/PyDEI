@@ -1,0 +1,87 @@
+# {{name}}
+
+A Windows app made with PyDEI.
+
+## Folders
+
+| Folder | What goes there |
+|---|---|
+| `src/main.py` | Where the app starts: it updates the database and opens the main window |
+| `src/forms/` | The windows and dialogs, made in the Designer |
+| `src/components/` | Pieces of screen that your code uses in more than one form |
+| `src/db/models/` | The tables, one file per model |
+| `src/db/migrations/` | The history of the tables, written by Alembic |
+| `src/services/` | The rules of the business, and the calls to other systems |
+| `src/reports/` | PDF files and spreadsheets |
+| `src/assets/` | Images, icons and fonts |
+| `tests/` | Tests of the code |
+
+## Libraries
+
+| Library | Use it to |
+|---|---|
+| `sqlalchemy` | Read and write the database |
+| `alembic` | Change the tables without losing what is in them |
+| `cryptography` | Save passwords (`services/passwords.py`) and encrypt data |
+| `keyring` | Keep the keys and passwords of other systems in Windows, not in your code |
+| `httpx` | Call web APIs |
+| `platformdirs` | Find the folder where the app can save its files |
+| `openpyxl` | Read and write Excel spreadsheets |
+| `reportlab` | Make PDF files |
+| `pillow` | Resize, crop and convert images |
+| `pytest` | Run the tests. It does not go into the app |
+
+Add another one with `uv add <name>`, in a terminal in this folder.
+
+## Your first table
+
+1. Create `src/db/models/customer.py`:
+
+   ```python
+   from sqlalchemy.orm import Mapped, mapped_column
+
+   from db.base import Base
+
+
+   class Customer(Base):
+       __tablename__ = "customer"
+
+       id: Mapped[int] = mapped_column(primary_key=True)
+       name: Mapped[str]
+   ```
+
+2. In a terminal in this folder, bring your database up to date and let Alembic write the change:
+
+   ```
+   uv run alembic upgrade head
+   uv run alembic revision --autogenerate -m "create customer"
+   ```
+
+   Read the new file in `src/db/migrations/versions/` before you go on.
+
+3. Run the app. It updates the database when it starts, also on your users' computers.
+
+4. Use the table:
+
+   ```python
+   from sqlalchemy import select
+
+   from db.connection import Session
+   from db.models.customer import Customer
+
+   with Session.begin() as session:  # saves at the end, or nothing if there is an error
+       session.add(Customer(name="Ana"))
+
+   with Session() as session:
+       customers = session.scalars(select(Customer)).all()
+   ```
+
+Repeat step 2 each time you change a model.
+
+The database is the file `app.db`, in the folder `%LOCALAPPDATA%\{{name}}`.
+
+## Tests
+
+```
+uv run pytest
+```

@@ -80,6 +80,11 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Seletor de cor completo | O diálogo tem as cores do tema e uma paleta de 72 cores fixas; outra cor precisa ser digitada. Faltam matiz e saturação. | Quando incomodar |
 | Aba Favorites no Inspector | As propriedades mais usadas numa aba, como no Lazarus. A busca de propriedades entrou no lugar. | Se a busca não bastar |
 | Fontes no pacote do app | `font_family` só usa fontes instaladas; não há como levar uma fonte junto com o app. | 0.5 (empacotamento) |
+| Configuração do projeto | Menu Project com uma tela de duas abas. Na primeira, o nome da aplicação, a versão etc. Na segunda, a lista de bibliotecas que o PyDEI indica, com caixas de marcar: a pessoa marca, salva e o Studio instala. Num projeto padrão, as bibliotecas dele já vêm marcadas. Até lá, `uv add` no terminal. Pedido em 2026-12-27. | A definir |
+| Campo de data | O PyDEI não tem um componente de data; um vencimento, por exemplo, é digitado num TextField. | A definir |
+| Leitura de extrato OFX | Fora do projeto padrão: o `ofxtools` é GPL-3.0 e o `ofxparse` não publica wheel. | Quando houver uma biblioteca adequada |
+| Migrations no app empacotado | O `upgrade()` lê os arquivos de `src/db/migrations/`. Conferir no `flet build`, que pode compilar os `.py`, e se o pytest fica de fora. | 0.5 (empacotamento) |
+| Abertura do projeto padrão | Importar o SQLAlchemy e o Alembic soma cerca de 0,55 s à abertura do app, com ou sem o PyDEI. | Quando incomodar |
 | Componentes novos na biblioteca | Radio, Switch, Slider, Panel e DataGrid ficam fora da 1.0 (decidido em 2026-12-26). | Depois da 1.0 |
 | Grid: largura por tamanho de janela | Cada filho ocupa um número fixo de colunas. O Flet aceita um número por largura (`xs`, `md`), para reorganizar a grade numa janela estreita. | Depois da 1.0, ou se fizer falta |
 | TabView: abas pelo código | O código do usuário não cria, esconde nem reordena abas com o app aberto, e uma aba não tem ícone. | Quando fizer falta |
@@ -245,7 +250,6 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
-| Teste de tempo de abertura fora do CI | `test_startup_time.py` (RNF-006) é pulado no CI e quando `examples/hello/.venv` não existe. Medido em 1,97 s na máquina de desenvolvimento. | Com testes de interface no CI |
 | Restart demora quando o app trava a saída | Se o app não fecha os pipes em 2 s depois do Stop, as linhas atrasadas da execução antiga são descartadas. | Sem prazo |
 | Saída atrasada depois do separador | Se o `join` de 2 s estourar, linhas da execução antiga podem aparecer depois do separador da nova, porque o contador de execução só muda no `start()`. | Sem prazo |
 

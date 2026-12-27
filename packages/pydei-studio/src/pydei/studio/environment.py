@@ -13,6 +13,7 @@ from pathlib import Path
 from pydei.designer import Project, is_runtime_dir, sync_command
 
 REMOVE_TIMEOUT = 5  # seconds
+_NOTHING_NEW = ("Resolved ", "Checked ", "Audited ")  # all uv says when nothing changed
 MIN_PYTHON = (3, 12)  # requires-python of pydei-runtime
 
 
@@ -79,33 +80,45 @@ def run_sync(
     project: Project,
     uv: str = "uv",
     on_start: Callable[[subprocess.Popen], None] = lambda process: None,
+    on_line: Callable[[str], None] | None = None,
 ) -> None:
     """Run `uv sync` in the project (blocking). Raises UvNotFoundError or SyncError.
 
     on_start receives the uv process, so the caller can kill it (closing the Studio).
+    on_line receives what uv does, line by line, but not its error: that goes in the SyncError.
     """
     if not project.root.is_dir():
         # Checked first: a missing cwd also raises FileNotFoundError on Windows.
         raise SyncError(f"project folder not found: {project.root}")
     command = [uv, *sync_command(project)[1:]]
-    # it would make uv sync that folder instead of the project's .venv
-    env = {k: v for k, v in os.environ.items() if k != "UV_PROJECT_ENVIRONMENT"}
+    # the Studio's own: uv would sync the first instead of the project's .venv, and warn about
+    # the second on every run
+    ours = ("UV_PROJECT_ENVIRONMENT", "VIRTUAL_ENV")
+    env = {k: v for k, v in os.environ.items() if k not in ours}
     try:
         process = subprocess.Popen(
             command,
             cwd=project.root,
             env=env,
-            stdout=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
+            encoding="utf-8",
+            errors="replace",
         )
     except FileNotFoundError as exc:
         raise UvNotFoundError(uv) from exc
     except OSError as exc:
         raise SyncError(str(exc)) from exc
     on_start(process)
-    _, stderr = process.communicate()
+    output = []
+    with process:
+        for line in process.stderr:
+            if on_line is None or output or line.lstrip().startswith(("error", "\u00d7")):
+                output.append(line)
+            elif not line.startswith(_NOTHING_NEW):
+                on_line(line.rstrip())
     if process.returncode != 0:
-        raise SyncError(stderr.decode("utf-8", errors="replace"))
+        raise SyncError("".join(output))
 
 
 def _remove(folder: Path) -> None:
@@ -125,7 +138,8 @@ def recreate(
     project: Project,
     uv: str = "uv",
     on_start: Callable[[subprocess.Popen], None] = lambda process: None,
+    on_line: Callable[[str], None] | None = None,
 ) -> None:
     """Delete the project's .venv and sync again. Raises SyncError when it can't be deleted."""
     _remove(project.root / ".venv")
-    run_sync(project, uv, on_start)
+    run_sync(project, uv, on_start, on_line)

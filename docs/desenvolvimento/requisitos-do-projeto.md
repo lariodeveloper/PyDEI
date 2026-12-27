@@ -430,8 +430,10 @@ my_project/
 │   │   ├── main_window.pydeiform
 │   │   ├── main_window.py
 │   │   └── main_window_ui.py   # gerado pelo PyDEI
-│   ├── models/                 # sugestão do template
-│   └── services/               # sugestão do template
+│   ├── components/             # partes de tela reaproveitáveis
+│   ├── db/                     # conexão, models/ (um arquivo por tabela) e migrations/
+│   ├── reports/                # PDFs e planilhas
+│   └── services/               # regras do negócio e APIs
 └── tests/
 ```
 
@@ -440,7 +442,7 @@ Regras:
 - **Configuração do projeto:** fica na seção `[tool.pydei]` do `pyproject.toml`. Não existirá um arquivo de projeto separado. Nome, versão e versão do Python são lidos das seções padrão do `pyproject.toml`, sem duplicação.
 - **Dependências:** declaradas no `pyproject.toml` e fixadas no `uv.lock`. Não haverá `requirements.txt`.
 - **`src/main.py` e `src/assets/`:** seguem a convenção do `flet build`, permitindo o empacotamento sem configuração adicional.
-- **`models/` e `services/`:** são apenas sugestões do template. O Studio não deverá exigir essas pastas nem qualquer outra organização de código do usuário.
+- **`components/`, `db/`, `reports/` e `services/`:** são apenas sugestões do template. O Studio não deverá exigir essas pastas nem qualquer outra organização de código do usuário.
 - **Formulários:** podem ficar em qualquer pasta. `forms/` é apenas o padrão do template.
 - **Abertura de projetos:** o Studio abre um projeto a partir da pasta que contém um `pyproject.toml` com a seção `[tool.pydei]`.
 
@@ -1589,6 +1591,7 @@ Os principais resultados esperados são:
 | Documentação do projeto | Site MkDocs + Material (`mkdocs.yml` na raiz, fontes em `docs/`); documentos de desenvolvimento em português em `docs/desenvolvimento/`; site em inglês, com o guia do usuário em `docs/guide/` a partir da versão 0.2, publicado no GitHub Pages a cada release (`main`) |
 | Nomes de componentes | Identificador Python único, sem palavras reservadas, sem prefixos `_` e `on_`, e sem os nomes usados pela classe `Form` (`components`, `controls`, `handler`, `load_event`, `page`). Num Dialog, também não valem `show`, `show_async` e `close` |
 | Tela inicial e criação de projetos (0.4) | Sem pasta na linha de comando, o Studio mostra New Project, Existing Project e as novidades da versão; o designer só abre com um projeto. New Project oferece projeto padrão (tarefa 17), em branco (só o mínimo para rodar) e customizado (tarefa 18), e a caixa Use Git, que roda `git init` e cria o `.gitignore`. Com um projeto aberto, outro projeto abre em outro Studio. |
+| Projeto padrão (0.4) | Entrega bibliotecas e arquitetura, sem telas nem tabelas prontas: SQLAlchemy, Alembic, cryptography, keyring, httpx, platformdirs, openpyxl, reportlab, Pillow e pytest (só no desenvolvimento), todas com licença permissiva. O `httpx` foi preferido ao `requests` porque o Flet já o traz. O banco e as migrations vêm ligados, com um arquivo por modelo em `src/db/models/` (spec `2026-12-27-standard-project-design.md`) |
 | Modo de confiança (0.4) | A resposta fica por pasta nas preferências do Studio, inclusive a de abrir restrito. No modo restrito não há Run, Debug, `uv` nem language server; o designer e o preview funcionam, porque não importam código do projeto. File > Stop Trusting This Project revoga na hora. |
 
 ## 23.2. Pontos que precisam de validação

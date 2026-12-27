@@ -70,6 +70,72 @@ def test_sync_creates_working_venv(tmp_path):
     assert imports_runtime()
 
 
+_MODEL = """\
+from sqlalchemy.orm import Mapped, mapped_column
+
+from db.base import Base
+
+
+class Customer(Base):
+    __tablename__ = "customer"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str]
+"""
+_USE = """\
+from db.connection import Session, upgrade
+from db.models.customer import Customer
+import alembic, cryptography, httpx, keyring, openpyxl, PIL, platformdirs, reportlab, sqlalchemy
+
+upgrade()
+with Session.begin() as session:
+    session.add(Customer(name="Ana"))
+with Session() as session:
+    print(session.get(Customer, 1).name)
+"""
+
+
+@pytest.mark.slow
+@needs_uv
+def test_standard_project_works_and_takes_a_first_table(tmp_path, monkeypatch):
+    """What its README says, with the database in a folder of the test."""
+    monkeypatch.setenv("WIN_PD_OVERRIDE_LOCAL_APPDATA", str(tmp_path / "data"))
+    root = tmp_path / "50% app"  # a % is special in Alembic's settings
+    project = create_project(root, "app", find_runtime_dir(), standard=True)
+    monkeypatch.setenv("VIRTUAL_ENV", str(tmp_path / "another"))
+    lines = []
+    run_sync(project, on_line=lines.append)
+    assert not any("warning" in line for line in lines)
+    assert any("sqlalchemy" in line for line in lines)
+    python = venv_python(root)
+
+    def run(*args: str, ok: bool = True) -> str:
+        done = subprocess.run([python, *args], cwd=root, capture_output=True, text=True)
+        assert (done.returncode == 0) is ok, done.stdout + done.stderr
+        return done.stdout
+
+    run("-m", "pytest", "-q", "-W", "error")
+    (root / "src" / "db" / "models" / "customer.py").write_text(_MODEL, encoding="utf-8")
+    run("-m", "pytest", "-q", ok=False)  # a model with no migration
+    run("-m", "alembic", "upgrade", "head")
+    run("-m", "alembic", "revision", "--autogenerate", "-m", "create customer")
+    run("-m", "pytest", "-q", "-W", "error")
+    (root / "src" / "use.py").write_text(_USE, encoding="utf-8")
+    assert run("src/use.py").strip() == "Ana"
+    assert (tmp_path / "data" / "app" / "app.db").is_file()
+
+
+@needs_uv
+def test_progress_and_error_do_not_repeat_each_other(tmp_path):
+    text = '[project]\nname = "x"\nversion = "0"\ndependencies = ["./no such thing"]\n'
+    (tmp_path / "pyproject.toml").write_text(text, encoding="utf-8")
+    lines = []
+    with pytest.raises(SyncError) as info:
+        run_sync(Project(tmp_path, "x", tmp_path / "f"), on_line=lines.append)
+    assert info.value.output.startswith("error")
+    assert not any(line in info.value.output for line in lines)
+
+
 def _with_venv(tmp_path, monkeypatch):
     """A project with a .venv, and the list of what the sync found in its place."""
     synced: list = []

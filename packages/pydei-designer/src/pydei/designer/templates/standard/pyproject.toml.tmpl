@@ -1,0 +1,30 @@
+[project]
+name = "{{name}}"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "pydei-runtime",
+    "alembic>=1.20",
+    "cryptography>=51.0",
+    "httpx>=0.29",
+    "keyring>=25.7",
+    "openpyxl>=3.1",
+    "pillow>=13.0",
+    "platformdirs>=4.16",
+    "reportlab>=5.2",
+    "sqlalchemy>=2.1",
+]
+
+[dependency-groups]
+dev = ["pytest>=9.2"]
+
+[tool.pydei]
+main_form = "src/forms/main_window.pydeiform"
+
+[tool.alembic]
+script_location = "%(here)s/src/db/migrations"
+prepend_sys_path = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

@@ -1352,7 +1352,7 @@ Tudo o que não for necessário para esse ciclo fica para depois da versão 1.0.
 | Sistema de plugins e SDK público | Uma API pública congela decisões cedo demais. Na 1.0, o registro de componentes existe, mas é interno. |
 | Data Binding (seção 11) | Escopo grande. Na 1.0, a lógica lê e escreve os componentes diretamente. Previsto para a versão 1.1. |
 | Container `Canvas` (posicionamento absoluto) | Caso de nicho; os layouts responsivos cobrem a maioria dos casos. |
-| Demais componentes da seção 8.1 (DataGrid, TreeView, Menu, DatePicker, Slider, entre outros) | Serão adicionados gradualmente, conforme a necessidade. |
+| Demais componentes da seção 8.1 (DataGrid, TreeView, Menu, Slider, entre outros; o DatePicker entra na 0.4) | Serão adicionados gradualmente, conforme a necessidade. |
 | Integração com git | O git pode ser usado fora do Studio. |
 | Implantação, CI/CD e templates adicionais | Na 1.0, basta gerar o instalador. |
 | Tradução do Studio | A 1.0 será apenas em inglês. |
@@ -1593,6 +1593,7 @@ Os principais resultados esperados são:
 | Tela inicial e criação de projetos (0.4) | Sem pasta na linha de comando, o Studio mostra New Project, Existing Project e as novidades da versão; o designer só abre com um projeto. New Project oferece projeto padrão (tarefa 17), em branco (só o mínimo para rodar) e customizado (tarefa 18), e a caixa Use Git, que roda `git init` e cria o `.gitignore`. Com um projeto aberto, outro projeto abre em outro Studio. |
 | Projeto padrão (0.4) | Entrega bibliotecas e arquitetura, sem telas nem tabelas prontas: SQLAlchemy, Alembic, cryptography, keyring, httpx, platformdirs, openpyxl, reportlab, Pillow e pytest (só no desenvolvimento), todas com licença permissiva. O `httpx` foi preferido ao `requests` porque o Flet já o traz. O banco e as migrations vêm ligados, com um arquivo por modelo em `src/db/models/` (spec `2026-12-27-standard-project-design.md`) |
 | Projeto customizado (0.4) | A pessoa marca as bibliotecas numa lista rolável, que começa vazia. SQLAlchemy e Alembic são um item só, e Database traz App folders junto. As pastas são as do projeto padrão, mas o código pronto, os testes e o README só trazem o que foi marcado. Os dois projetos usam a mesma lista, `LIBRARIES` (spec `2026-12-27-custom-project-design.md`) |
+| Configuração do projeto (0.4) | Menu Project > Project Settings…, com os dados do aplicativo e as bibliotecas. O nome que as pessoas veem fica em `product` de `[tool.flet]`; o `name` de `[project]` não muda, porque a pasta dos dados do aplicativo depende dele. O título é de cada formulário, mas o do principal nasce com o nome do aplicativo e o acompanha até ser trocado. O ícone é `src/assets/icon.ico`. A tela instala e remove bibliotecas, mas não cria código (spec `2026-12-27-project-settings-design.md`). |
 | Modo de confiança (0.4) | A resposta fica por pasta nas preferências do Studio, inclusive a de abrir restrito. No modo restrito não há Run, Debug, `uv` nem language server; o designer e o preview funcionam, porque não importam código do projeto. File > Stop Trusting This Project revoga na hora. |
 
 ## 23.2. Pontos que precisam de validação

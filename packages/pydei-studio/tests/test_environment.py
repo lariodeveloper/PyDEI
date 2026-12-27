@@ -236,3 +236,47 @@ def test_sync_ignores_another_environment_of_the_machine(tmp_path, monkeypatch):
         run_sync(Project(tmp_path, "x", tmp_path / "f"))
     assert "UV_PROJECT_ENVIRONMENT" not in seen["env"]
     assert seen["env"]["UV_CACHE_DIR"] == "kept"
+
+
+@pytest.fixture
+def small(tmp_path):
+    text = '\ufeff[project]\r\nname = "x"\r\nversion = "0"\r\ndependencies = ["httpx"]\r\n'
+    (tmp_path / "pyproject.toml").write_bytes(text.encode("utf-8"))
+    (tmp_path / "uv.lock").write_bytes(b"lock")
+    return tmp_path
+
+
+@needs_uv
+def test_edit_libraries_and_undo(small):
+    config = small / "pyproject.toml"
+    before = config.read_bytes()
+    undo = environment.edit_libraries(small, {"spreadsheets"}, {"web"})
+    text = config.read_bytes().decode("utf-8")
+    assert "openpyxl>=3.1" in text and "httpx" not in text
+    assert text.startswith("\ufeff[project]\r\n") and "\n" not in text.replace("\r\n", "")
+    (small / "uv.lock").write_bytes(b"other")
+    undo()
+    assert config.read_bytes() == before and (small / "uv.lock").read_bytes() == b"lock"
+
+
+@needs_uv
+def test_undo_keeps_what_the_user_wrote_meanwhile(small):
+    undo = environment.edit_libraries(small, {"spreadsheets"}, set())
+    (small / "pyproject.toml").write_text("mine", "utf-8")
+    undo()
+    assert (small / "pyproject.toml").read_text("utf-8") == "mine"
+
+
+def test_edit_libraries_failure_changes_nothing(small, monkeypatch):
+    before = (small / "pyproject.toml").read_bytes()
+    with pytest.raises(UvNotFoundError):
+        environment.edit_libraries(small, {"web", "pdf"}, set(), uv="uv-does-not-exist-xyz")
+
+    def run(command, **kwargs):  # the first command works and the second fails
+        (small / "pyproject.toml").write_text(command[1], "utf-8")
+        return SimpleNamespace(returncode=int(command[1] == "add"), stderr=b"no\xff")
+
+    monkeypatch.setattr(environment.subprocess, "run", run)
+    with pytest.raises(SyncError, match="no"):
+        environment.edit_libraries(small, {"pdf"}, {"web"})
+    assert (small / "pyproject.toml").read_bytes() == before

@@ -2,6 +2,7 @@
 
 import copy
 import enum
+import json
 import os
 import re
 import sys
@@ -16,7 +17,6 @@ _STUDIO_LINE = re.compile(
     r'^pydei-runtime\s*=\s*\{\s*path\s*=\s*"([^"]*)"\s*,\s*editable\s*=\s*true\s*\}[ \t]*\r?$',
     re.MULTILINE,
 )
-_PYDEI_HEADER = re.compile(r"^\[tool\.pydei\][^\n]*\n?", re.MULTILINE)
 _SOURCES_HEADER = re.compile(r"^\[tool\.uv\.sources\][ \t]*\r?$", re.MULTILINE)
 
 
@@ -62,40 +62,55 @@ def _read_config(file: Path) -> tuple[bytes, str, str, dict]:
 
 def set_project_python(root: Path, version: str) -> None:
     """Write `python` in [tool.pydei], touching nothing else."""
-    _set_text(root, "python", version)
+    set_texts(root, {("tool.pydei", "python"): version})
 
 
 def set_main_form(root: Path, path: str) -> None:
     """Write `main_form` in [tool.pydei], touching nothing else. `path` is from the project's
     folder, with /."""
-    _set_text(root, "main_form", path)
+    set_texts(root, {("tool.pydei", "main_form"): path})
 
 
-def _set_text(root: Path, key: str, value: str) -> None:
+def set_texts(root: Path, values: dict[tuple[str, str], str]) -> None:
+    """Write texts in pyproject.toml, as {(table, key): text}, touching nothing else."""
     file = root / "pyproject.toml"
     bom, text, nl, config = _read_config(file)
-    line = f'{key} = "{value}"'
-    # what comes after a plain text, such as a comment, stays
-    found = rf"""^{key}[ \t]*=[ \t]*("[^"\n]*"|'[^'\n]*'|[^\r\n]*)"""
-    header = _PYDEI_HEADER.search(text)
-    if header is not None:
-        head, body = text[: header.end()], text[header.end() :]
-        table = re.search(r"^\[", body, re.MULTILINE)
-        rest = body[table.start() :] if table else ""
-        body = body[: len(body) - len(rest)]
-        body, replaced = re.subn(found, lambda m: line, body, count=1, flags=re.MULTILINE)
-        if not replaced:
-            body = ("" if head.endswith("\n") else nl) + line + nl + body
-        text = head + body + rest
-    # The regexes see text, not TOML: make sure the edit landed in the real table.
-    config.setdefault("tool", {}).setdefault("pydei", {})[key] = value
+    written = []
+    for (table, key), value in values.items():
+        line = f"{key} = {json.dumps(value, ensure_ascii=False)}"  # also how TOML escapes it
+        text = _with_line(text, nl, table, key, line)
+        written.append(f"[{table}] {line}")
+        found = config
+        for name in table.split("."):
+            found = found.setdefault(name, {})
+        found[key] = value
+    # The regexes see text, not TOML: make sure the edits landed in the real tables.
     try:
         safe = tomllib.loads(text) == config
     except tomllib.TOMLDecodeError:
         safe = False
     if not safe:
-        raise ProjectError(f"Cannot update pyproject.toml safely; set under [tool.pydei]: {line}")
+        lines = "\n".join(written)
+        raise ProjectError(f"Cannot update pyproject.toml safely; set this yourself:\n{lines}")
     file.write_bytes(bom + text.encode("utf-8"))
+
+
+def _with_line(text: str, nl: str, table: str, key: str, line: str) -> str:
+    """`text` with the line in the table: in the place of the old one, or at the start."""
+    header = re.search(rf"^\[{re.escape(table)}\][^\n]*\n?", text, re.MULTILINE)
+    if header is None:
+        end = "" if not text or text.endswith("\n") else nl
+        return f"{text}{end}{nl}[{table}]{nl}{line}{nl}"
+    head, body = text[: header.end()], text[header.end() :]
+    following = re.search(r"^\[", body, re.MULTILINE)
+    rest = body[following.start() :] if following else ""
+    body = body[: len(body) - len(rest)]
+    # what comes after a plain text, such as a comment, stays
+    found = rf"""^{key}[ \t]*=[ \t]*("(?:[^"\\\n]|\\.)*"|'[^'\n]*'|[^\r\n]*)"""
+    body, replaced = re.subn(found, lambda m: line, body, count=1, flags=re.MULTILINE)
+    if not replaced:
+        body = ("" if head.endswith("\n") else nl) + line + nl + body
+    return head + body + rest
 
 
 def ensure_runtime_source(root: Path, runtime_dir: Path) -> SourceResult:

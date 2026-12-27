@@ -153,6 +153,35 @@ TEXT: dict[str, str] = {
     "blank_project_text": (
         "Only what an app needs to run: pyproject.toml, main.py and one empty form."
     ),
+    "menu_project": "Project",
+    "project_settings_item": "Project Settings…",
+    "project_settings": "Project Settings",
+    "application": "Application",
+    "libraries": "Libraries",
+    "app_icon": "App icon",
+    "choose_icon": "Choose the icon",
+    "choose_icon_button": "Choose icon…",
+    "remove_icon": "Remove icon",
+    "app_name": "App name",
+    "app_version": "Version",
+    "app_description": "Description",
+    "app_company": "Company",
+    "app_copyright": "Copyright",
+    "main_form": "Main form",
+    "change_main_form": "Change the main form",
+    "change": "Change",
+    "main_by_hand": "PyDEI does not know how src/main.py starts the app, so it won't change "
+    "it. The app starts with {form} only after you change src/main.py.",
+    "main_changed": "src/main.py changed meanwhile. Nothing was saved.",
+    "libraries_text": "The Studio installs what you check and removes what you uncheck.",
+    "libraries_restricted": "Trust the project to change its libraries.",
+    "libraries_busy": "The environment is being prepared. Try again when it is ready.",
+    "remove_libraries": "Remove the libraries",
+    "remove": "Remove",
+    "still_imported": "These files import what you are removing and may stop working:\n{files}",
+    "libraries_ready": "The libraries are ready",
+    "libraries_failed": "The libraries did not change: the Console shows the error. The other "
+    "settings were saved.",
     "custom_project": "Custom project",
     "custom_project_text": "You choose which of the standard libraries to start with.",
     "custom_text": "Choose the libraries to start with. You can add others later.",
@@ -356,6 +385,7 @@ TEXT: dict[str, str] = {
 # The start screen, on the right: rewritten for each version
 RELEASES_URL = "https://github.com/lariodeveloper/PyDEI/releases"
 WHATS_NEW = [
+    ("Project settings", "Give your app a name and an icon, and install libraries, in one window."),
     ("Undo and redo", "Every change in the designer can be undone, with Ctrl+Z and Ctrl+Y."),
     ("Copy, paste and select several", "Move, copy or change many components at once."),
     (

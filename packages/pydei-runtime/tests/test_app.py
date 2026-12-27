@@ -171,3 +171,22 @@ def test_closing_from_the_code_asks_too():
         assert page.destroyed == 1
 
     asyncio.run(main())
+
+
+def test_the_window_has_the_icon_of_the_app(monkeypatch, tmp_path):
+    monkeypatch.setattr("sys.argv", [str(tmp_path / "main.py")])
+    monkeypatch.delenv("FLET_ASSETS_DIR", raising=False)
+    page = SimpleNamespace(window=SimpleNamespace(icon=None))
+    set_up_window(page, {})
+    assert page.window.icon is None
+    icon = tmp_path / "assets" / "icon.ico"
+    icon.parent.mkdir()
+    icon.touch()
+    set_up_window(page, {})
+    assert page.window.icon == str(icon)
+    other = tmp_path / "other"  # where a packaged app has them
+    other.mkdir()
+    (other / "icon.ico").touch()
+    monkeypatch.setenv("FLET_ASSETS_DIR", str(other))
+    set_up_window(page, {})
+    assert page.window.icon == str(other / "icon.ico")

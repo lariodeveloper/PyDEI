@@ -28,6 +28,7 @@ from .editor_area import EditorArea
 from .environment import (
     SyncError,
     UvNotFoundError,
+    edit_libraries,
     installed_pythons,
     recreate,
     run_sync,
@@ -37,6 +38,7 @@ from .explorer import Explorer
 from .lsp import LanguageServer
 from .preferences import Preferences
 from .problems import Problem, reveal_length
+from .project_settings import open_settings
 from .run_dialog import RunDialog
 from .run_targets import RunTargets, Target
 from .runner import AppRunner
@@ -424,7 +426,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
         show_python()
         page.update()
 
-    async def prepare_env(sync=run_sync) -> bool:
+    async def prepare_env(sync=run_sync, can_recreate: bool = True) -> bool:
         """Sync the project's .venv; True when it is ready to run the app."""
         nonlocal preparing
         if not env_usable or preparing:
@@ -460,6 +462,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
                 for line in exc.output.splitlines():
                     bottom.write("err", line)
                 bottom.expand()
+                if not can_recreate:
+                    break
                 title = TEXT["env_error_title"]
                 no = TEXT["close"]
                 if await ask(page, title, TEXT["sync_failed"], yes=TEXT["recreate"], no=no):
@@ -475,6 +479,38 @@ async def main(page: ft.Page, studio: Studio) -> None:
         preparing = False
         refresh_run_controls()
         return ready
+
+    async def install(add: set[str], remove: set[str]) -> None:
+        """Change the libraries of the project; if that fails, it goes back to what it was."""
+        await asyncio.to_thread(runner.stop)
+        try:
+            undo = await asyncio.to_thread(edit_libraries, project.root, add, remove)
+        except UvNotFoundError:
+            await show_error(page, TEXT["env_error_title"], TEXT["uv_not_found"])
+            return
+        except SyncError as exc:
+            for line in exc.output.splitlines():
+                bottom.write("err", line)
+            bottom.expand()
+        else:
+            await editor.check_disk()  # pyproject.toml may be open
+            if await prepare_env(can_recreate=False):
+                show_message(page, TEXT["libraries_ready"])
+                return
+            if studio.closing:
+                return
+            undo()
+            await editor.check_disk()
+            await prepare_env(can_recreate=False)
+        await show_error(page, TEXT["env_error_title"], TEXT["libraries_failed"])
+
+    async def project_settings(e: ft.Event | None = None) -> None:
+        locked = None
+        if not env_usable:
+            locked = TEXT["runtime_not_found" if studio.trusted else "libraries_restricted"]
+        elif preparing:
+            locked = TEXT["libraries_busy"]
+        await open_settings(page, studio, locked, install)
 
     async def trust(e: ft.Event) -> None:
         nonlocal env_usable
@@ -794,6 +830,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
                 (TEXT["replace_in_files"], replace_in_files),
             ],
         ),
+        menu(TEXT["menu_project"], [(TEXT["project_settings_item"], project_settings)]),
         menu(
             TEXT["menu_run"],
             [

@@ -74,8 +74,9 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Seletor de cor completo | O diálogo tem as cores do tema e uma paleta de 72 cores fixas; outra cor precisa ser digitada. Faltam matiz e saturação. | Quando incomodar |
 | Aba Favorites no Inspector | As propriedades mais usadas numa aba, como no Lazarus. A busca de propriedades entrou no lugar. | Se a busca não bastar |
 | Fontes no pacote do app | `font_family` só usa fontes instaladas; não há como levar uma fonte junto com o app. | 0.5 (empacotamento) |
-| Configuração do projeto | Menu Project com uma tela de duas abas. Na primeira, o nome da aplicação, a versão etc. Na segunda, a lista de bibliotecas que o PyDEI indica, com caixas de marcar: a pessoa marca, salva e o Studio instala. Num projeto padrão, as bibliotecas dele já vêm marcadas. A lista (`LIBRARIES`) e as caixas de marcar já existem, da tarefa 18. Até lá, `uv add` no terminal. Pedido em 2026-12-27. | A definir |
-| Campo de data | O PyDEI não tem um componente de data; um vencimento, por exemplo, é digitado num TextField. | A definir |
+| Configuração do projeto: ícone fora do Windows | O runtime usa `icon.ico`, que só tem efeito no Windows, e o `flet build` ignora um `.ico` no Linux e no macOS. Lá será preciso um `icon.png`. | Com o Linux |
+| Configuração do projeto: README | O `README.md` do projeto padrão lista as bibliotecas do começo e não acompanha o que se marca depois. | Quando incomodar |
+| Campo de data | O PyDEI não tem um componente de data; um vencimento, por exemplo, é digitado num TextField. | 0.4 (tarefa 20) |
 | Teste que falhou uma vez | Em 2026-12-27, um teste do Studio ou do runtime falhou numa execução com outras duas suítes em paralelo e não falhou nas seis seguintes. O nome se perdeu. Suspeita: um dos que medem tempo. | Se voltar, anotar o nome |
 | Leitura de extrato OFX | Fora do projeto padrão: o `ofxtools` é GPL-3.0 e o `ofxparse` não publica wheel. | Quando houver uma biblioteca adequada |
 | Migrations no app empacotado | O `upgrade()` lê os arquivos de `src/db/migrations/`. Conferir no `flet build`, que pode compilar os `.py`, e se o pytest fica de fora. | 0.5 (empacotamento) |

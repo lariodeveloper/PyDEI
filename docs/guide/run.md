@@ -71,7 +71,9 @@ Drag the top edge of the panel to change its height, or click the arrow to colla
 
 ## Add a package
 
-A project is a normal uv project. To use a library, open a terminal in the project's folder and add it:
+The most common libraries are in **Project > Project Settings…**, on the **Libraries** tab: check one and save.
+
+For any other, use uv, because a project is a normal uv project. Open a terminal in the project's folder and add it:
 
 ```bash
 uv add httpx

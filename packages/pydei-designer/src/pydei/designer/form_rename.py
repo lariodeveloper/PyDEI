@@ -162,6 +162,13 @@ class _Names:
         return [self.edits[at] for at in sorted(self.edits)]
 
 
+def form_name_edits(
+    project: Project, path: Path, old: Path, new: Path, text: str
+) -> list[NameEdit]:
+    """What `text`, the code of `path`, has to change to use the form `new`, not `old`."""
+    return _Names(project, path, old, new).find(text)
+
+
 def _key(root: Path, path: Path) -> str:
     return path.relative_to(root).as_posix()
 

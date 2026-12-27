@@ -13,7 +13,7 @@ import pytest
 from pydei.designer import create_project
 from pydei.studio import __main__, main_window, projects, window
 from pydei.studio.editor_area import EditorArea
-from pydei.studio.environment import find_runtime_dir
+from pydei.studio.environment import SyncError, find_runtime_dir
 from pydei.studio.preferences import Preferences
 from pydei.studio.strings import TEXT
 
@@ -224,3 +224,42 @@ def _editor_without_client(page):
     area.editor = AsyncMock()
     area.editor.get_text.return_value = None
     return area
+
+
+@pytest.mark.parametrize("answer", ["open_restricted", "trust_open"])
+def test_libraries_change_only_in_a_trusted_project(monkeypatch, tmp_path, answer):
+    root = create_project(tmp_path / "app", "app", find_runtime_dir()).root
+    config = root / "pyproject.toml"
+    before = config.read_bytes()
+    synced, seen, fail = [], [], []
+
+    def sync(project, on_start, on_line):
+        synced.append(b"httpx" in config.read_bytes())
+        if fail and synced[-1]:
+            raise SyncError("error: no internet")
+
+    async def open_settings(page, studio, locked, install):
+        seen.append((locked, install))
+
+    monkeypatch.setattr(main_window, "run_sync", sync)
+    monkeypatch.setattr(main_window, "open_settings", open_settings)
+
+    async def steps(page, studio, view):
+        studio.runner.stop, studio.lsp = MagicMock(), MagicMock(environment=None)
+        await button(view, TEXT["project_settings_item"]).on_click(None)
+        locked, install = seen[0]
+        if answer == "open_restricted":
+            assert locked == TEXT["libraries_restricted"] and synced == []
+            return
+        assert locked is None and synced == [False]
+        fail.append(True)
+        await install({"web"}, set())
+        assert synced == [False, True, False]  # and the environment goes back too
+        assert config.read_bytes() == before
+        assert main_window.show_error.call_args.args[2] == TEXT["libraries_failed"]
+        fail.clear()
+        await install({"web"}, set())
+        assert synced[3:] == [True] and b"httpx" in config.read_bytes()
+        assert studio.runner.stop.called
+
+    run_main(monkeypatch, tmp_path, root, TEXT[answer], steps)

@@ -21,6 +21,7 @@ from .environment import (
     ensure_runtime_source,
     is_runtime_dir,
     runtime_source_path,
+    set_main_form,
     set_project_python,
     sync_command,
     venv_python,
@@ -81,6 +82,15 @@ from .search import (
     replacement,
     search_project,
 )
+from .settings import (
+    AppInfo,
+    importers,
+    libraries_in,
+    library_commands,
+    plan_main_form,
+    read_app_info,
+    write_app_info,
+)
 from .textfile import (
     MAX_BYTES,
     Signature,
@@ -92,6 +102,14 @@ from .textfile import (
 )
 
 __all__ = [
+    "AppInfo",
+    "importers",
+    "libraries_in",
+    "library_commands",
+    "plan_main_form",
+    "read_app_info",
+    "write_app_info",
+    "set_main_form",
     "LIBRARIES",
     "with_needed",
     "IMAGE_TYPES",

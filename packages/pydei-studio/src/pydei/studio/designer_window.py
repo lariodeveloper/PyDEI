@@ -8,7 +8,7 @@ from pydei.designer import OperationError, ProjectError, check_form_name, ops
 
 from . import window_place
 from .assets import LOGO_ICO
-from .canvas_view import CanvasView
+from .canvas_view import CanvasView, refresh
 from .component_menu import press_key
 from .design_area import build_design_area
 from .dialogs import show_message
@@ -79,6 +79,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
     no_form = ft.Text(TEXT["no_form"], color=ft.Colors.ON_SURFACE_VARIANT)
     view = CanvasView(studio.prefs)
     surface = build_design_area(state, studio.open_event_method, lambda: tree.focus(), view)
+    surface.visible = False
     design = ft.Column(
         [no_form, surface],
         expand=True,
@@ -218,16 +219,25 @@ async def main(page: ft.Page, studio: Studio) -> None:
     )
 
     def refresh_title() -> None:
-        no_form.visible = state.form_path is None
-        surface.visible = not no_form.visible
-        preview_button.disabled = state.doc is None
-        undo_button.disabled, redo_button.disabled = not state.can_undo, not state.can_redo
-        if state.form_path is None:
-            page.title = TEXT["designer_title"]
-        else:
-            star = " *" if state.dirty else ""
-            page.title = f"{TEXT['designer_title']} — {state.form_path.stem}{star}"
-        page.update()
+        """Update only what is different: the page has every panel in it."""
+        if no_form.visible != (state.form_path is None):
+            no_form.visible = state.form_path is None
+            surface.visible = not no_form.visible
+            refresh(design)
+        for button, can in (
+            (preview_button, state.doc is not None),
+            (undo_button, state.can_undo),
+            (redo_button, state.can_redo),
+        ):
+            if button.disabled == can:
+                button.disabled = not can
+                refresh(button)
+        title = TEXT["designer_title"]
+        if state.form_path is not None:
+            title += f" — {state.form_path.stem}{' *' if state.dirty else ''}"
+        if page.title != title:
+            page.title = title
+            page.update()
         if previewed is not None and state.form_path != previewed:
             page.run_task(show_preview, False)
 

@@ -79,8 +79,16 @@ class CanvasView:
     def show(self, form: Node | None, content: ft.Control | None, on_title) -> None:
         """Draw `content`, the form, inside its window. A Dialog has only its box. Without
         `on_title`, what does not fit is cut, as in the app."""
+        self.fixed.clear()
         self._space.content = self._frame(form, content, on_title) if form else None
         refresh(self._space)
+
+    def change(self, form: Node) -> None:
+        """The form on screen may have another name, title or size."""
+        self._name.value = form.name
+        if form.type == "Form":
+            self._title.value = form.props.get("title", "")
+        self.resize(form)
 
     def resize(self, form: Node) -> None:
         """Another size for the form on screen, which stays as it is."""
@@ -110,7 +118,7 @@ class CanvasView:
             sheet.content = self._sheet = ft.Container(content)
             parts.insert(0, self._title_bar(form, on_title))
         muted = {"size": 12, "color": ft.Colors.ON_SURFACE_VARIANT, "no_wrap": True}
-        name = ft.Text(form.name, left=0, bottom=6, **muted)
+        name = self._name = ft.Text(form.name, left=0, bottom=6, **muted)
         size = self._size_text = ft.Text(right=0, bottom=6, **muted)
         caption = ft.Stack(
             [
@@ -137,7 +145,7 @@ class CanvasView:
 
     def _title_bar(self, form: Node, on_title) -> ft.Control:
         icons = (ft.Icons.REMOVE, ft.Icons.CROP_SQUARE, ft.Icons.CLOSE)
-        title = ft.Text(
+        title = self._title = ft.Text(
             form.props.get("title", ""),
             size=12,
             color=ft.Colors.ON_SURFACE,

@@ -1,14 +1,14 @@
 """Design area (spec 8.3): the form drawn by the runtime renderer, in design mode."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import flet as ft
 
 from pydei.core import SIDES, Node, get_spec, spacing_sides
 from pydei.designer import image_path, ops
-from pydei.runtime.renderer import build_control, flet_color, show_tab
+from pydei.runtime.renderer import apply_props, build_control, flet_color, show_tab
 from pydei.runtime.table import TableView
 
 from .canvas_view import WINDOW, CanvasView, refresh
@@ -63,6 +63,42 @@ class _Spot:
     mark: str
     side: str = "all"
     at: tuple[int, int] | None = None  # in a Stack: the corner of what is dragged
+
+
+@ft.control("Container", isolated=True)
+class _Slot(ft.Container):
+    """The place of a component. Flet does not compare what is in it along with what is around it,
+    so it must be updated by itself."""
+
+
+@dataclass(eq=False)
+class _Drawn:
+    """A component on screen, kept while it has the same type and the same type of container.
+    Each `..._key` has all that its part was drawn from: another key, and the part is redrawn."""
+
+    slot: _Slot
+    shell: tuple
+    stack: ft.Stack
+    mark: ft.Container
+    drag: ft.Draggable | None
+    control: ft.Control | None = None
+    box: ft.Control | None = None
+    body: ft.Control | None = None
+    kids: list[ft.Control] = field(default_factory=list)
+    body_key: tuple = ()
+    trim_key: tuple = ()
+    outline: ft.Container | None = None
+    tag: ft.Container | None = None
+    fit: Callable[[], None] | None = None  # hides the handles without room
+    pulls: dict[str, tuple[Callable, Callable, Callable]] = field(default_factory=dict)
+
+
+# Their controls stay when they change: only the list of what is in them does.
+_KEPT = ("Form", "Column", "Row", "Grid", "Stack", "Tab")
+
+
+def _same(some: list[ft.Control], others: list[ft.Control]) -> bool:
+    return len(some) == len(others) and all(a is b for a, b in zip(some, others, strict=True))
 
 
 def _take_no_focus(control: ft.Control) -> None:
@@ -173,7 +209,7 @@ def _obeyed(node: Node, parent: Node | None, fill: bool) -> list[str]:
     return [n for n in ("width", "height") if spec and spec.prop(n) and n not in decided]
 
 
-def _nothing() -> None:
+def _nothing(*args: object) -> None:
     pass
 
 
@@ -189,7 +225,7 @@ def build_design_area(
     on_picked: Callable[[], None] = lambda: None,
     view: CanvasView | None = None,
 ) -> ft.Control:
-    """Rebuilt from `state.doc` whenever the state notifies its listeners. A double click opens
+    """Follows `state.doc` whenever the state notifies its listeners. A double click opens
     the component's default event method: `on_event_method(node_id, event, name, is_async)`.
     `on_picked` is called after a click or a drop, to give the keys to the tree.
 
@@ -197,17 +233,21 @@ def build_design_area(
     the sizes are the ones of the app."""
     view = view or CanvasView()
     clicks = DoubleClick()
-    outlines: list[ft.Container] = []  # of what is selected
-    pulls: dict[str, tuple[Callable, Callable, Callable]] = {}  # the handles on screen
+    drawn: dict[str, _Drawn] = {}  # by component id
+    # The components of now: an undo replaces them all. Each has its container and its number.
+    places: dict[str, tuple[Node, Node | None, int]] = {}
+
+    def pull(e: ft.DragTargetEvent, step: int) -> Callable:
+        """What a handle does while it is pulled, at the end, and if it is let go outside."""
+        alone = drawn.get(state.selected[0]) if len(state.selected) == 1 else None
+        return alone.pulls.get(e.src.data, (_nothing,) * 3)[step] if alone else _nothing
 
     def on_pull(e: ft.DragTargetEvent) -> None:
-        if e.src.data in pulls:
-            pulls[e.src.data][0](e)
+        pull(e, 0)(e)
 
     def on_pulled(e: ft.DragTargetEvent) -> None:
-        if e.src.data in pulls:
-            on_pull(e)
-            pulls[e.src.data][1]()
+        on_pull(e)
+        pull(e, 1)()
 
     # Out of the canvas, a handle is let go without a change.
     pulling = ft.DragTarget(
@@ -215,17 +255,20 @@ def build_design_area(
         group=_SIZE,
         on_move=on_pull,
         on_accept=on_pulled,
-        on_leave=lambda e: pulls[e.src.data][2]() if e.src.data in pulls else None,
+        on_leave=lambda e: pull(e, 2)(),
     )
     menu = ComponentMenu(state, pulling)
     sizes: dict[str, tuple[float, float]] = {}
-    marks: dict[str, ft.Container] = {}
-    fit_handles: Callable[[], None] = _nothing  # hides the ones without room
+    changed: list[tuple[_Drawn, list[ft.Control]]] = []  # in this turn, and what they had in them
     opened = None  # the form on screen
+    framed_as: ft.Control | None = None  # what the window of the form has in it
     shown: _Spot | None = None  # the line on screen
     last: _Spot | None = None  # the last one of this drag
 
-    async def on_click(node: Node) -> None:
+    async def on_click(node_id: str) -> None:
+        if node_id not in places:  # deleted while the click was on its way
+            return
+        node = places[node_id][0]
         if any(held_keys()):
             state.toggle(node.id)
         elif clicks.again(node.id):
@@ -240,9 +283,9 @@ def build_design_area(
         if before and spot and (before.mark, before.side) == (spot.mark, spot.side):
             return
         for each, visible in ((before, False), (spot, True)):
-            mark = marks.get(each.mark) if each else None
-            if mark is None:
+            if each is None or each.mark not in drawn:
                 continue
+            mark = drawn[each.mark].mark
             mark.visible = visible
             for side, other in _OPPOSITE.items():
                 setattr(mark, side, None if each.side == other else 0)
@@ -251,19 +294,20 @@ def build_design_area(
             whole = each.side == "all"
             mark.bgcolor = None if whole else _SELECTED
             mark.border = ft.Border.all(_LINE, _SELECTED) if whole else None
-            mark.update()
+            refresh(mark)
 
     def beside(parent: Node, index: int, after: bool) -> _Spot:
         """Before or after the component at `index`."""
         side = (("left", "right"), ("top", "bottom"))[_axis(parent)][after]
         return _Spot(parent, index + after, parent.children[index].id, side)
 
-    def on_component(parent: Node, index: int) -> Callable[[ft.DragTargetEvent], _Spot]:
+    def on_component(node_id: str) -> Callable[[ft.DragTargetEvent], _Spot]:
         """Before or after a component: the half of it under the mouse."""
-        axis = _axis(parent)
 
         def where(e: ft.DragTargetEvent) -> _Spot:
-            size = sizes.get(parent.children[index].id, (0, 0))[axis]
+            _, parent, index = places[node_id]
+            axis = _axis(parent)
+            size = sizes.get(node_id, (0, 0))[axis]
             return beside(parent, index, mouse(e)[axis] > size / 2)
 
         return where
@@ -314,11 +358,11 @@ def build_design_area(
         left, top, *_ = (sum(pair) for pair in sides)
         return left, top
 
-    def on_container(container: Node) -> Callable[[ft.DragTargetEvent], _Spot]:
+    def on_container(node_id: str) -> Callable[[ft.DragTargetEvent], _Spot]:
         """On the container itself, not on a component in it."""
 
         def where(e: ft.DragTargetEvent) -> _Spot:
-            target = container
+            container = target = places[node_id][0]
             if target.type == "TabView":
                 target = ops.open_tab(target, state.shown_tabs) or target
             children = target.children
@@ -362,21 +406,24 @@ def build_design_area(
             group=GROUP,
             content=content,
             # Flutter also tells the ones of another group.
-            on_move=lambda e: None if e.src.data in pulls else show(where(e)),
+            on_move=lambda e: None if str(e.src.data).startswith("size:") else show(where(e)),
             on_leave=lambda e: show(None),
             on_accept=lambda e: drop(e, where(e)),
         )
         return ft.Container(found, **place) if place else found
 
-    def edges(parent: Node, index: int) -> list[ft.Control]:
+    def edges(node: Node, parent: Node) -> list[ft.Control]:
         """The borders of a container, for what goes beside it: its content can cover it all."""
         names = ("left", "right") if _axis(parent) == 0 else ("top", "bottom")
         length = "width" if _axis(parent) == 0 else "height"
         found = []
         for after, name in enumerate(names):
             place = {side: 0 for side in _OPPOSITE if side != _OPPOSITE[name]} | {length: _EDGE}
-            spot = beside(parent, index, bool(after))
-            found.append(target(ft.Container(), lambda e, spot=spot: spot, **place))
+
+            def where(e: ft.DragTargetEvent, after: bool = bool(after)) -> _Spot:
+                return beside(*places[node.id][1:], after)
+
+            found.append(target(ft.Container(), where, **place))
         return found
 
     def tag(node: Node, parent: Node | None) -> ft.Container:
@@ -393,11 +440,13 @@ def build_design_area(
             bottom=None,
             visible=node is not state.doc.form,  # the window already has it
         )
-        return view.keep_size(found, ft.Alignment.TOP_LEFT if inside else ft.Alignment.BOTTOM_LEFT)
+        corner = ft.Alignment.TOP_LEFT if inside else ft.Alignment.BOTTOM_LEFT
+        found.scale = ft.Scale(1 / view.scale, alignment=corner)  # the same size at any zoom
+        return found
 
-    def handles(node: Node, names: list[str], label: ft.Container) -> list[ft.Control]:
+    def handles(each: _Drawn, node: Node, names: list[str]) -> list[ft.Control]:
         """The squares that change the size. The new size is only an outline until the end."""
-        nonlocal fit_handles
+        label, named = each.tag, each.tag.visible
         props, spec = node.props, get_spec(node.type)
         outline = _overlay(border=ft.Border.all(1, _SELECTED), right=None, bottom=None)
         outline.visible = False
@@ -439,7 +488,7 @@ def build_design_area(
                 label.update()
 
             def stop() -> None:
-                outline.visible, label.visible = False, node is not state.doc.form
+                outline.visible, label.visible = False, named
                 label.content.value = node.name
                 outline.update()
                 label.update()
@@ -463,7 +512,7 @@ def build_design_area(
                 hover_interval=20,
             )
             data = "size:" + " ".join(names)
-            pulls[data] = (follow, finish, stop)
+            each.pulls[data] = (follow, finish, stop)
             # Not `on_pan_update`: a slow pull would move the component instead, whose Draggable
             # starts after a shorter way. Between two of them, the one inside starts.
             nothing = ft.Container(width=0, height=0)
@@ -478,14 +527,14 @@ def build_design_area(
         def fit() -> None:
             size = dict(zip(("width", "height"), sizes.get(node.id, (0, 0)), strict=True))
             room = {"width": 3 * _GRIP, "height": 2 * _GRIP}
-            for each in found:
-                each.visible = all(size[n] * view.scale >= room[n] for n in each.data)
+            for grip in found:
+                grip.visible = all(size[n] * view.scale >= room[n] for n in grip.data)
                 # Not a scale, as the name: it would take the mouse only in its first size.
-                square = each.content.content.content
+                square = grip.content.content.content
                 square.width = square.height = _GRIP / view.scale
-                refresh(each)
+                refresh(grip)
 
-        fit_handles = fit
+        each.fit = fit
         return [outline, *found]
 
     def render(
@@ -515,6 +564,7 @@ def build_design_area(
         if node.type == "Dialog":  # without one, it has the height of its content
             height = props.get("height") is not None
         fills = fills_height or props.get("height") is not None
+        places[node.id] = (node, parent, index)
         children: list[ft.Control] = []
         wrap, scroll = props.get("wrap", False), props.get("scroll", False)
         for i, child in enumerate(node.children if is_container else ()):
@@ -530,23 +580,75 @@ def build_design_area(
                 h = height and fills
             tall = can_fill and expand and node.type != "Row"
             children.append(render(child, w, h, can_fill, disabled, tall, node, i))
+        parent_type = parent.type if parent else None
+        shell = (node.type, parent_type)
+        opened_tab = ops.open_tab(node, state.shown_tabs) if node.type == "TabView" else None
+        body_key = (repr(node.props), node.name, width, height, disabled, fills_height)
+        if opened_tab is not None:  # the headers are of the TabView
+            body_key += (opened_tab.id, *(repr(tab.props) for tab in node.children))
+        each = drawn.get(node.id)
+        if each is not None and each.shell != shell:
+            each = None
+        if each is None or each.body_key != body_key or not _same(each.kids, children):
+            if each is not None:
+                changed.append((each, each.kids))
+            each = draw_body(each, node, children, shell, width, disabled, fills_height, opened_tab)
+            each.body_key, each.kids = body_key, children
+            drawn[node.id] = each
+        slot = each.slot
+        if parent is not None:
+            expand = (fill and props.get("expand", False)) or None
+            if node.type == "Tab":  # the TabView decides it
+                expand = slot.expand
+            opacity = 1 if props.get("visible", True) else 0.4
+            if (slot.expand, slot.opacity) != (expand, opacity):
+                # None, not False: Flet treats False as set in a Row(wrap).
+                slot.expand, slot.opacity = expand, opacity
+                changed.append((each, each.kids))
+        selected = node.id in state.selected
+        count = len(state.selected) if selected else 0
+        used = ("scroll", "horizontal_alignment", "vertical_alignment")  # by `tag` and `_obeyed`
+        around = (parent.id, *map(parent.props.get, used)) if parent else ()
+        trim_key = (count, repr(node.props), node.name, fill, around)
+        if each.trim_key != trim_key:
+            changed.append((each, each.kids))
+            each.trim_key = trim_key
+            draw_trim(each, node, parent, is_container, count, fill)
+        return slot
+
+    def draw_body(
+        each: _Drawn | None,
+        node: Node,
+        children: list[ft.Control],
+        shell: tuple,
+        width: bool,
+        disabled: bool,
+        fills_height: bool,
+        opened_tab: Node | None,
+    ) -> _Drawn:
+        """The component as in the app, in the place it already has if there is one."""
+        props, parent_type = node.props, shell[1]
+        is_container = get_spec(node.type) is not None and get_spec(node.type).is_container
         if is_container and not children and node.type != "TabView":
             hint = ft.Text(TEXT["drop_here"], size=11, no_wrap=True)
             center = ft.Alignment.CENTER
             children = [ft.Container(hint, width=60, height=40, alignment=center, col=99)]
-        parent_type = parent.type if parent else None
-        control, box = build_control(node, children, fills_height, parent_type)
+        if each is not None and node.type in _KEPT:
+            control, box = each.control, each.box
+            if not _same(control.controls, children):
+                control.controls = children
+            if node.type != "Form":
+                box.content = control
+                apply_props(node, control, box, parent_type)
+        else:
+            control, box = build_control(node, children, fills_height, parent_type)
         if node.type == "Image":
             find_image(state.project.root, control, box)
-        elif node.type == "TabView" and node.children:
-            opened = ops.open_tab(node, state.shown_tabs)
-            show_tab(control, node.children.index(opened))
+        elif opened_tab is not None:
+            show_tab(control, node.children.index(opened_tab))
             control.on_change = None
-
-            async def on_tab(e: ft.Event) -> None:
-                await on_click(node.children[int(e.data)])
-
-            control.content.controls[0].on_click = on_tab
+            tabs = [tab.id for tab in node.children]
+            control.content.controls[0].on_click = lambda e: on_click(tabs[int(e.data)])
         elif node.type in ("Grid", "Table") and not width:
             text = TEXT["needs_width"].format(name=node.name)
             box.content = ft.Text(text, size=11, color=ft.Colors.ERROR)
@@ -558,10 +660,11 @@ def build_design_area(
             control.list.opacity = 0.5
         # Hidden or disabled in the app, but it must still be seen, selected and dragged here.
         box.visible, box.tooltip = True, None
-        # The place in the container is the one of the outermost control, below.
+        # The place in the container is the one of the outermost control, the slot.
         place = {name: getattr(box, name) for name in ("col", *SIDES)}
         for name in place:
             setattr(box, name, None)
+        body = box
         if is_container:
             control.disabled = False
         else:
@@ -569,109 +672,144 @@ def build_design_area(
             _take_no_focus(control)
             if node.type == "Select" and control.value:
                 box.content.content.content.content = _chosen_option(control)
-            box = ft.Container(content=box, ignore_interactions=True)
-        is_form = node is state.doc.form
-        is_dialog = node.type == "Dialog"
-        if is_dialog:
-            box = root_box(node, box)
+            body = ft.Container(content=box, ignore_interactions=True)
+        if node.type == "Dialog":
+            body = root_box(node, box)
             if props.get("title"):
 
                 def on_title_size(e: ft.LayoutSizeChangeEvent) -> None:
                     sizes["title"] = (e.width, e.height)
 
-                box.content.controls[0].on_size_change = on_title_size
-        elif is_form:
-            box = root_box(node, box)
-        selected = node.id in state.selected
-        outline, tools = [], []
-        if selected or is_container:
-            color = _SELECTED if selected else ft.Colors.OUTLINE_VARIANT
-            # Outside a text, which it would cover.
-            around = dict.fromkeys(_OPPOSITE, 0 if is_container else -2)
-            around["border_radius"] = _DIALOG_RADIUS if is_dialog else None
-            thickness = 2 / view.scale if selected else 1
-            outline = [_overlay(border=ft.Border.all(thickness, color), **around)]
-            if selected:
-                outlines.extend(outline)
-        if selected:
-            label = tag(node, parent)
-            alone = len(state.selected) == 1
-            tools = [*(handles(node, _obeyed(node, parent, fill), label) if alone else []), label]
-        mark = marks[node.id] = _overlay(visible=False)
-        in_flow = parent is not None and parent.type not in ("Stack", "TabView")
+                body.content.controls[0].on_size_change = on_title_size
+        elif node.type == "Form" and each is not None:
+            body = each.body
+            body.bgcolor = flet_color(props.get("bgcolor"))
+        elif node.type == "Form":
+            body = root_box(node, box)
+        if each is None:
+            each = draw_shell(node, shell, is_container)
+        each.control, each.box, each.body = control, box, body
+        for name, value in place.items():
+            setattr(each.slot, name, value if name != "col" else value or 12)  # 12: Flet's
+        each.slot.data = box.data  # the header of a Tab
+        each.trim_key = ()
+        return each
+
+    def draw_shell(node: Node, shell: tuple, is_container: bool) -> _Drawn:
+        """What takes the mouse, around a component. It stays: what it needs to know of the
+        component comes from `places`."""
+        node_id, parent_type = node.id, shell[1]
+        mark = _overlay(visible=False)
 
         def on_size(e: ft.LayoutSizeChangeEvent) -> None:
-            sizes[node.id] = (e.width, e.height)
-            if state.selected == [node.id]:
+            sizes[node_id] = (e.width, e.height)
+            if state.selected == [node_id]:
                 fit_handles()
 
-        content = ft.Stack(
-            [
-                box,
-                *outline,
-                *(edges(parent, index) if is_container and in_flow else []),
-                *tools,
-                mark,
-            ],
-            fit=ft.StackFit.PASS_THROUGH,
-            clip_behavior=ft.ClipBehavior.NONE,
-            on_size_change=on_size,
+        content = stack = ft.Stack(
+            fit=ft.StackFit.PASS_THROUGH, clip_behavior=ft.ClipBehavior.NONE, on_size_change=on_size
         )
         if is_container:
-            content = target(content, on_container(node))
-        elif in_flow:
-            content = target(content, on_component(parent, index))
+            content = target(content, on_container(node_id))
+        elif parent_type not in (None, "Stack", "TabView"):
+            content = target(content, on_component(node_id))
         framed = ft.GestureDetector(
-            on_tap=lambda e: on_click(node),
-            on_secondary_tap_up=lambda e: menu.open(node.id, global_position=e.global_position),
+            on_tap=lambda e: on_click(node_id),
+            on_secondary_tap_up=lambda e: menu.open(node_id, global_position=e.global_position),
             content=content,
         )
-        if props.get("scroll"):
-            framed.on_scroll = lambda e: setattr(view, "in_scroll", True)
-        if is_form:
-            return framed
-        count = len(state.selected) if selected else 1
-        text = node.name if count == 1 else TEXT["components_selected"].format(count=count)
-        drag = draggable(f"move:{node.id}", framed, feedback(text))
-        if is_container and parent.type == "Stack":
+        drag = None
+        if parent_type is not None:
+            drag = draggable(f"move:{node_id}", framed, feedback(node.name))
+            if is_container and parent_type == "Stack":
 
-            def on_drag_start(e: ft.Event) -> None:
-                """Uncover the Stack: a short move ends over the component itself."""
-                w, h = sizes.get(node.id, (0, 0))
-                border = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
-                drag.content_when_dragging = ft.Container(width=w, height=h, border=border)
-                drag.update()
+                def on_drag_start(e: ft.Event) -> None:
+                    """Uncover the Stack: a short move ends over the component itself."""
+                    w, h = sizes.get(node_id, (0, 0))
+                    border = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
+                    drag.content_when_dragging = ft.Container(width=w, height=h, border=border)
+                    refresh(drag)
 
-            drag.on_drag_start = on_drag_start
-        # A Draggable ignores `expand`. None, not False: Flet treats False as set in a Row(wrap).
-        return ft.Container(
-            drag,
-            expand=(fill and props.get("expand", False)) or None,
-            opacity=1 if props.get("visible", True) else 0.4,
-            data=box.data,  # the header of a Tab
-            **place,
-        )
+                drag.on_drag_start = on_drag_start
+        # A Draggable ignores `expand`, and a slot does not.
+        slot = _Slot(drag or framed)
+        return _Drawn(slot, shell, stack, mark, drag)
+
+    def draw_trim(
+        each: _Drawn, node: Node, parent: Node | None, is_container: bool, count: int, fill: bool
+    ) -> None:
+        """What is over the component: the outline, the handles, the name and the edges.
+        `count`: how many are selected with it, or 0 if it is not."""
+        each.outline = each.tag = each.fit = None
+        each.pulls = {}
+        outline, tools = [], []
+        if count or is_container:
+            color = _SELECTED if count else ft.Colors.OUTLINE_VARIANT
+            # Outside a text, which it would cover.
+            around = dict.fromkeys(_OPPOSITE, 0 if is_container else -2)
+            around["border_radius"] = _DIALOG_RADIUS if node.type == "Dialog" else None
+            thickness = 2 / view.scale if count else 1
+            outline = [_overlay(border=ft.Border.all(thickness, color), **around)]
+        if count:
+            each.outline, each.tag = outline[0], tag(node, parent)
+            tools = [each.tag]
+            if count == 1:
+                tools = [*handles(each, node, _obeyed(node, parent, fill)), each.tag]
+        in_flow = parent is not None and parent.type not in ("Stack", "TabView")
+        beyond = edges(node, parent) if is_container and in_flow else []
+        each.stack.controls = [each.body, *outline, *beyond, *tools, each.mark]
+        if each.drag is not None:
+            several = TEXT["components_selected"].format(count=count)
+            text = node.name if count < 2 else several
+            each.drag.content_feedback = feedback(text)
+        framed = each.drag.content if each.drag else each.slot.content
+        scrolls = node.props.get("scroll")
+        framed.on_scroll = (lambda e: setattr(view, "in_scroll", True)) if scrolls else None
+
+    def fit_handles() -> None:
+        for node_id in state.selected:
+            if node_id in drawn and drawn[node_id].fit:
+                drawn[node_id].fit()
+
+    def send() -> None:
+        """Update what changed. A component that goes from one container to another must leave
+        before it arrives: Flet forgets the controls that leave, even the ones it just got."""
+        order: dict[int, tuple[bool, _Drawn]] = {}
+        for each, before in changed:
+            left = {id(kid) for kid in before} - {id(kid) for kid in each.kids}
+            order[id(each)] = (bool(left) or order.get(id(each), (False,))[0], each)
+        for _, each in sorted(order.values(), key=lambda pair: not pair[0]):
+            refresh(each.slot)
 
     def rebuild() -> None:
-        nonlocal shown, last, fit_handles, opened
-        marks.clear()
-        view.fixed.clear()
-        pulls.clear()
-        outlines.clear()
-        shown = last = None
-        fit_handles = _nothing
+        nonlocal last, opened, framed_as
+        show(None)
+        last = None
+        form = state.doc.form if state.doc is not None else None
         if state.form_path != opened:
             opened, view.fresh = state.form_path, True
-        form = state.doc.form if state.doc is not None else None
-        drawn = render(form) if form else None
+            drawn.clear()
+        changed.clear()
+        places.clear()
+        slot = render(form) if form else None
+        for node_id in drawn.keys() - places.keys():
+            del drawn[node_id]
+        if slot is None or slot is not framed_as:
+            framed_as = slot
+            view.show(form, slot, lambda e: on_click(form.id))
+        else:
+            view.change(form)
+            send()
         fit_handles()
-        view.show(form, drawn, lambda e: on_click(form))
 
     def on_zoom() -> None:
         fit_handles()
-        for outline in outlines:
-            outline.border = ft.Border.all(2 / view.scale, _SELECTED)
-            refresh(outline)
+        for each in drawn.values():
+            if each.outline:
+                each.outline.border = ft.Border.all(2 / view.scale, _SELECTED)
+                each.tag.scale.scale = 1 / view.scale
+                refresh(each.outline)
+                refresh(each.tag)
 
     view.on_zoom = on_zoom
     state.listeners.append(rebuild)

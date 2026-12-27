@@ -11,12 +11,13 @@ from pydei.designer import venv_python
 from pydei.studio.runner import AppRunner
 
 HELLO = next(p / "examples" / "hello" for p in Path(__file__).parents if (p / "examples").is_dir())
-LIMIT = 5.0
+UI_JOB = "PYDEI_UI_TESTS" in os.environ
+LIMIT = 20.0 if "CI" in os.environ else 5.0  # its machines are slow
 
 
 @pytest.mark.slow
 @pytest.mark.skipif(sys.platform != "win32", reason="FindWindowW is Windows only")
-@pytest.mark.skipif("CI" in os.environ, reason="no proof the window opens on the CI runner")
+@pytest.mark.skipif("CI" in os.environ and not UI_JOB, reason="the CI has a job for the windows")
 @pytest.mark.skipif(not (HELLO / ".venv").is_dir(), reason="run `uv sync` in examples/hello first")
 def test_app_window_appears_within_limit():
     import ctypes
@@ -27,7 +28,7 @@ def test_app_window_appears_within_limit():
     runner.start()
     try:
         while not find(None, "Main Window"):
-            assert time.monotonic() - start < 15, "window never appeared"
+            assert time.monotonic() - start < 30, "window never appeared"
             time.sleep(0.05)
         elapsed = time.monotonic() - start
     finally:

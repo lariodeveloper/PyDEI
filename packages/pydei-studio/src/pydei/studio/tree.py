@@ -12,8 +12,13 @@ from .keys import held_keys
 from .state import StudioState
 from .strings import TEXT
 
-_LINE = 24  # height
+_HEIGHT = 24  # of a line
 _ARROWS = {f"Arrow {name}": name.lower() for name in ("Up", "Down", "Left", "Right")}
+
+
+@ft.control("Semantics", isolated=True)
+class _Line(ft.Semantics):
+    """Never changed, only replaced, so Flet does not need to compare what is in it."""
 
 
 class Tree:
@@ -24,6 +29,7 @@ class Tree:
         self.state = state
         self.on_event_method = on_event_method
         self.focused = False
+        self._drawn: dict[tuple, ft.Control] = {}  # the lines, by all that they show
         self._shown: str | None = None  # the component the tree scrolled to
         self._scrolled = self._height = 0.0
         self._announcer = ft.SemanticsService()
@@ -95,7 +101,7 @@ class Tree:
             self._run(open_default_event, self.state, self.on_event_method, node)
             self.focus()  # Enter takes it out of a text field
         elif node is not None and (e.key == "Context Menu" or (e.shift and e.key == "F10")):
-            position = ft.Offset(_LINE, self._top(node.id) - self._scrolled + _LINE)
+            position = ft.Offset(_HEIGHT, self._top(node.id) - self._scrolled + _HEIGHT)
             self._run(self._menu.open, node.id, local_position=position)
         else:
             return False
@@ -137,7 +143,7 @@ class Tree:
         row = ft.GestureDetector(
             ft.Container(
                 ft.Row([arrow, text], spacing=2),
-                height=_LINE,
+                height=_HEIGHT,
                 padding=ft.Padding.only(left=12 * level),
                 bgcolor=ft.Colors.SECONDARY_CONTAINER if selected else None,
             ),
@@ -146,15 +152,19 @@ class Tree:
                 node.id, global_position=e.global_position
             ),
         )
-        return ft.Semantics(content=row, selected=selected, expanded=expanded)
+        return _Line(content=row, selected=selected, expanded=expanded)
 
     def _rebuild(self) -> None:
-        levels: dict[str, int] = {}
-        self._lines.controls = []
-        for node in self.state.visible():
+        state, levels = self.state, {}
+        before, self._drawn = self._drawn, {}
+        for node in state.visible():
             level = levels.setdefault(node.id, 0)
             levels.update({child.id: level + 1 for child in node.children})
-            self._lines.controls.append(self._line(node, level))
+            arrow = bool(node.children) and node is not state.doc.form
+            has = (node.id in state.selected, arrow and node.id in state.collapsed, arrow)
+            key = (node.id, node.name, node.type, level, *has)
+            self._drawn[key] = before.get(key) or self._line(node, level)
+        self._lines.controls = list(self._drawn.values())
         self._update(self._lines)
         if self.state.cursor != self._shown:
             self._shown = self.state.cursor
@@ -170,12 +180,12 @@ class Tree:
 
     def _top(self, node_id: str | None) -> int:
         order = [n.id for n in self.state.visible()]
-        return order.index(node_id) * _LINE if node_id in order else 0
+        return order.index(node_id) * _HEIGHT if node_id in order else 0
 
     def _scroll_to(self, node_id: str | None) -> None:
         """Bring the line in sight, moving as little as possible."""
         top = self._top(node_id)
-        low = top + _LINE - self._height
+        low = top + _HEIGHT - self._height
         if node_id and self._height and not low <= self._scrolled <= top:
             self._scrolled = min(max(self._scrolled, low), top)
             self._run(self._lines.scroll_to, offset=self._scrolled, duration=0)

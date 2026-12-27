@@ -26,6 +26,7 @@ These exist once Task 1 of the plan is done (uv workspace at the repo root):
 ```bash
 uv sync                                                    # install workspace + dev tools
 uv run pytest                                              # all tests
+PYDEI_UI_TESTS=1 uv run pytest packages/pydei-studio/tests/test_interface.py  # real windows; moves the mouse
 uv run pytest packages/pydei-core/tests/test_validation.py::test_invalid_names -v   # single test
 uv run pytest packages/pydei-core packages/pydei-designer --cov=pydei.core --cov=pydei.designer --cov-branch --cov-fail-under=100
 uv run ruff check . && uv run ruff format --check .

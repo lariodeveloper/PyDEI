@@ -29,6 +29,7 @@ uv run python scripts/build_client.py   # only to open the Studio
 
 ```bash
 uv run pytest                                              # all tests
+PYDEI_UI_TESTS=1 uv run pytest packages/pydei-studio/tests/test_interface.py  # real windows: it moves your mouse
 uv run pytest packages/pydei-core/tests/test_validation.py -v   # one file
 uv run pytest packages/pydei-core packages/pydei-designer --cov=pydei.core --cov=pydei.designer --cov-branch --cov-fail-under=100
 uv run ruff check . && uv run ruff format --check .        # lint and format

@@ -506,9 +506,11 @@ Rows of data that your code fills.
 
 | Property | Default | What it does |
 |---|---|---|
-| `columns` | empty | The title, the width and the alignment of each column. The columns without a width share the free space |
+| `columns` | empty | The title, the width, the alignment and the format of each column. The columns without a width share the free space |
 | `height` | `240` | Fixed height. The rows scroll inside it, and the header stays |
 | `autofocus` | off | The table has the keyboard focus when the form opens |
+| `multi_select` | off | A check box in each row, to choose many |
+| `page_size` | `0` | How many rows a page has. With 0 there are no pages |
 
 Give it all the rows at once, with one value for each column:
 
@@ -516,16 +518,34 @@ Give it all the rows at once, with one value for each column:
 self.customers.rows = [["Ana", 30], ["Bia", 25]]
 ```
 
+The format of a column can be `text`, `number` or `date`. Numbers and dates are shown as Windows writes them, such as 1,234.50. A number has two decimals, unless you give the column another number of them. Dates and numbers in a text, such as `"2026-12-31"`, work too.
+
 To change one of them, change your own list and assign it to `rows` again. The rows that are the same are not drawn again.
 
 `selected_index` is the number of the selected row, from 0, or `None`. Your code can also set it.
 
-Events: `on_select`, when the user goes to another row, and `on_open`, for a double click or Enter. In both, `event.data` is the number of the row. The arrows, Page Up, Page Down, Home and End move the selection.
+A click on the title of a column sorts the rows, and another click turns the order around. It changes only what the user sees: the number of a row is always the one it has in the list you gave. So this is right in any order and on any page:
 
-In a Row, a Table needs a `width` or `expand`.
+```python
+bill = self.bills[event.data]
+```
+
+To highlight some rows, give `row_color` a function. It gets a row and returns the color of its text, or `None`:
+
+```python
+self.table.row_color = lambda row: "error" if row[1] < date.today() else None
+```
+
+It runs when you assign `rows` or `row_color`.
+
+With `multi_select`, `checked_rows` has the numbers of the rows with a check mark. Your code can also set it. The box in the header checks the rows of the page, and the space bar checks the selected row. Assigning `rows` clears the marks.
+
+Events: `on_select`, when the user goes to another row, and `on_open`, for a double click or Enter. In both, `event.data` is the number of the row. In `on_check`, when the marks change, it has the numbers of all the rows with one. The arrows, Page Up, Page Down, Home and End move the selection, also to another page.
+
+When the columns do not fit, the table scrolls sideways. In a Row, a Table needs a `width` or `expand`.
 
 !!! note
-    A table draws all its rows. With 5,000 of them, the first time takes a few seconds.
+    Without pages, a table draws all its rows. With 5,000 of them, the first time takes a few seconds. With a `page_size` of 50, it is immediate.
 
 ## New forms
 

@@ -28,7 +28,7 @@ _PORTUGUESE = {
 }
 
 
-def _plain(text: str) -> str:
+def plain(text: str) -> str:
     """Without accents or capitals."""
     letters = unicodedata.normalize("NFD", text)
     return "".join(c for c in letters if not unicodedata.combining(c)).casefold()
@@ -36,8 +36,8 @@ def _plain(text: str) -> str:
 
 def found(options: Mapping[object, str], wanted: str) -> list[object]:
     """The values whose text has `wanted`: first the ones that start with it."""
-    wanted = _plain(wanted.strip())
-    texts = [(value, _plain(text)) for value, text in options.items()]
+    wanted = plain(wanted.strip())
+    texts = [(value, plain(text)) for value, text in options.items()]
     values = [(not text.startswith(wanted), value) for value, text in texts if wanted in text]
     return [value for _, value in sorted(values, key=lambda pair: pair[0])]
 

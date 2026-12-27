@@ -1,7 +1,8 @@
 """Design area (spec 8.3): the form drawn by the runtime renderer, in design mode."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 import flet as ft
@@ -107,6 +108,8 @@ def _take_no_focus(control: ft.Control) -> None:
     would land on a control about to be destroyed."""
     disabled = ft.ControlState.DISABLED
     if isinstance(control, TableView):
+        for button in control.footer.controls[1:]:
+            button.disabled = True
         control = control.keys
     if isinstance(control, ft.TextField | ft.Button | ft.Checkbox | ft.DropdownM2):
         control.autofocus = False
@@ -179,9 +182,17 @@ def root_box(form: Node, box: ft.Container) -> ft.Container:
 
 def sample_rows(table: TableView) -> None:
     """The rows come from the code: these show what the columns are like."""
-    titles = [column["title"] for column in table.columns]
+
+    def value(column: Mapping[str, object], i: int) -> object:
+        if column.get("format") == "number":
+            return 1234.5 * i
+        if column.get("format") == "date":
+            return date(2026, 12, i)
+        return f"{column['title']} {i}".strip()
+
     rows = range(1, _SAMPLE_ROWS + 1)
-    table.set_rows(tuple(tuple(f"{title} {i}".strip() for title in titles) for i in rows))
+    found = tuple(tuple(value(column, i) for column in table.columns) for i in rows)
+    table.set_rows(found, [None] * len(found))
 
 
 def _overlay(**place: object) -> ft.Container:

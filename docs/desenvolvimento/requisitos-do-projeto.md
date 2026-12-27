@@ -1599,6 +1599,7 @@ Os principais resultados esperados são:
 | Biblioteca de gráficos (0.4) | `flet-charts`, na versão do Flet. Entra só pelo Project Settings, e não nos projetos novos (`TAREFAS04.md`, tarefa 28). |
 | Máscara no TextField (0.4) | Propriedade `mask`, com `0`, `L`, `A` e `\|` para alternativas. `value` vem sem a pontuação e `text` com ela. Um texto que não cabe aparece em vermelho, sem erro no código (spec `2026-12-27-text-mask-design.md`). |
 | Valor e busca do Select (0.4) | `options` é uma lista de textos ou, só no código, um dicionário com o texto de cada valor. `search`, definida no designer, troca o menu por uma janela de busca (spec `2026-12-27-select-value-design.md`). |
+| Table como lista (0.4) | O número de uma linha é sempre o de `rows`, em qualquer ordem ou página. Ordenar pelo cabeçalho, formato por coluna, `row_color`, `multi_select` com caixas e `page_size` (spec `2026-12-27-table-list-design.md`). |
 | Modo de confiança (0.4) | A resposta fica por pasta nas preferências do Studio, inclusive a de abrir restrito. No modo restrito não há Run, Debug, `uv` nem language server; o designer e o preview funcionam, porque não importam código do projeto. File > Stop Trusting This Project revoga na hora. |
 
 ## 23.2. Pontos que precisam de validação

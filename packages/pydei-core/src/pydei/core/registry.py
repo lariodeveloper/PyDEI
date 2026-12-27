@@ -7,7 +7,8 @@ CROSS_AXIS = ("start", "center", "end", "stretch")
 IMAGE_FIT = ("contain", "cover", "fill", "none")
 TEXT_ALIGN = ("start", "center", "end")
 SIDES = ("left", "top", "right", "bottom")
-COLUMN_FIELDS = ("title", "width", "align")
+COLUMN_FIELDS = ("title", "width", "align", "format", "decimals")
+COLUMN_FORMATS = ("text", "number", "date")
 ROOTS = ("Form", "Dialog")  # what a .pydeiform holds
 # Theme colors: unlike a fixed one, they follow the light and the dark theme.
 COLOR_ROLES = (
@@ -76,7 +77,7 @@ class Options:
 
 
 class Columns:
-    """Property type: a list of dicts with a "title" and maybe a "width" and an "align"."""
+    """Property type: a list of dicts with a "title" and maybe the other COLUMN_FIELDS."""
 
 
 @dataclass(frozen=True)
@@ -445,8 +446,10 @@ _SPECS = (
             *(replace(p, default=_TABLE_SIZE.get(p.name, p.default)) for p in _box(0)),
             _DISABLED,
             _AUTOFOCUS,
+            PropSpec("multi_select", bool, False, category="Behavior"),
+            PropSpec("page_size", int, 0, category="Behavior", minimum=0),
         ),
-        ("on_select", "on_open"),
+        ("on_select", "on_open", "on_check"),
     ),
 )
 

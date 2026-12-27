@@ -32,6 +32,7 @@ _ICONS = {
     "CheckBox": ft.Icons.CHECK_BOX_OUTLINED,
     "Select": ft.Icons.ARROW_DROP_DOWN_CIRCLE_OUTLINED,
     "DatePicker": ft.Icons.CALENDAR_MONTH_OUTLINED,
+    "NumberField": ft.Icons.PIN_OUTLINED,
     "Image": ft.Icons.IMAGE_OUTLINED,
     "Table": ft.Icons.TABLE_CHART_OUTLINED,
 }

@@ -12,6 +12,7 @@ from pydei.core import Node, load_form
 from .components import COMPONENT_CLASSES, Button, Component
 from .events import Event, dispatch, report_error
 from .renderer import EVENT_ATTRS, build_control
+from .typed_field import TypedField
 from .updates import call_on_loop, reach
 
 
@@ -78,7 +79,7 @@ class Form:
                 setattr(control, attr, self._flet_handler(method, event, component, first))
         if node.type == "TextField" and control.on_submit is None:
             control.on_submit = self._default_clicker(control)
-        elif node.type == "DatePicker":
+        elif isinstance(control, TypedField):
             control.on_enter = self._default_clicker(control)
         return box
 

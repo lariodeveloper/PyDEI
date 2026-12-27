@@ -285,7 +285,7 @@ def test_a_disabled_check_box_has_a_faded_label():
     assert box.disabled and box.label.color == ft.Colors.with_opacity(0.38, ft.Colors.ON_SURFACE)
 
 
-@pytest.mark.parametrize("kind", ["TextField", "TextArea", "Select", "DatePicker"])
+@pytest.mark.parametrize("kind", ["TextField", "TextArea", "Select", "DatePicker", "NumberField"])
 def test_an_empty_label_does_not_hide_the_hint(kind):
     c = build_control(n(kind, hint="Hint"), [])
     assert c.label is None and c.hint_text == "Hint"

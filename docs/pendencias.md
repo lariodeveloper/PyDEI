@@ -76,15 +76,18 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Fontes no pacote do app | `font_family` só usa fontes instaladas; não há como levar uma fonte junto com o app. | 0.5 (empacotamento) |
 | Configuração do projeto: ícone fora do Windows | O runtime usa `icon.ico`, que só tem efeito no Windows, e o `flet build` ignora um `.ico` no Linux e no macOS. Lá será preciso um `icon.png`. | Com o Linux |
 | Configuração do projeto: README | O `README.md` do projeto padrão lista as bibliotecas do começo e não acompanha o que se marca depois. | Quando incomodar |
+| NumberField: ponto do teclado numérico | Num Windows com vírgula decimal, um teclado americano manda ponto na tecla decimal, e `12.50` fica vermelho. O Delphi e o Excel trocam a tecla pelo separador do Windows. | Quando incomodar |
+| NumberField: colar com a moeda | Colar `R$ 1.234,56` não faz nada: o filtro do Flet recusa o texto inteiro se uma letra não serve. | Quando incomodar |
+| NumberField: grupos de dígitos | Os milhares são sempre de três em três; na Índia não são. | Quando alguém pedir |
 | DatePicker: hora | O componente só tem a data. Falta um campo de hora, ou de data e hora. | Quando incomodar |
-| DatePicker fora do Windows | O formato e o idioma vêm do registro do Windows. Nos outros sistemas, a data aparece como `2026-12-31` e o calendário, em inglês. | Com o Linux |
+| DatePicker e NumberField fora do Windows | O formato e o idioma vêm do registro do Windows. Nos outros sistemas, a data aparece como `2026-12-31`, o número como `1,234.50` e o calendário, em inglês. | Com o Linux |
 | DatePicker num leitor de tela | O Flutter junta o botão do calendário com o campo na árvore de acessibilidade. Conferir se o Narrador anuncia o botão. | 1.0 (acessibilidade) |
-| DatePicker: erro enquanto se digita | O texto de erro só some no Enter ou ao sair do campo, não durante a correção. | Quando incomodar |
+| DatePicker e NumberField: erro enquanto se digita | O texto de erro só some no Enter ou ao sair do campo, não durante a correção. | Quando incomodar |
 | Teste que falhou uma vez | Em 2026-12-27, um teste do Studio ou do runtime falhou numa execução com outras duas suítes em paralelo e não falhou nas seis seguintes. O nome se perdeu. Suspeita: um dos que medem tempo. | Se voltar, anotar o nome |
 | Leitura de extrato OFX | Fora do projeto padrão: o `ofxtools` é GPL-3.0 e o `ofxparse` não publica wheel. | Quando houver uma biblioteca adequada |
 | Migrations no app empacotado | O `upgrade()` lê os arquivos de `src/db/migrations/`. Conferir no `flet build`, que pode compilar os `.py`, e se o pytest fica de fora. | 0.5 (empacotamento) |
 | Abertura do projeto padrão | Importar o SQLAlchemy e o Alembic soma cerca de 0,55 s à abertura do app, com ou sem o PyDEI. | Quando incomodar |
-| Componentes novos na biblioteca | Radio, Switch, Slider, Panel e DataGrid ficam fora da 1.0 (decidido em 2026-12-26). | Depois da 1.0 |
+| Componentes novos na biblioteca | Switch, Slider, Panel e DataGrid ficam fora da 1.0 (decidido em 2026-12-26). O Radio passou para a 0.4 em 2026-12-27. | Depois da 1.0 |
 | Grid: largura por tamanho de janela | Cada filho ocupa um número fixo de colunas. O Flet aceita um número por largura (`xs`, `md`), para reorganizar a grade numa janela estreita. | Depois da 1.0, ou se fizer falta |
 | TabView: abas pelo código | O código do usuário não cria, esconde nem reordena abas com o app aberto, e uma aba não tem ícone. | Quando fizer falta |
 | Tab: largura da página | A página tem a largura do conteúdo, como uma Column dentro de outra, então `bgcolor` e `horizontal_alignment` só valem nessa largura. | Quando incomodar |
@@ -105,13 +108,13 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Preview ao lado do desenho | O preview fica no lugar da área de design. Vê-los lado a lado pede uma terceira janela. | Quando fizer falta |
 | Preview: diálogo de altura automática | Puxar a altura o monta de novo, e o que foi digitado se perde. | Quando incomodar |
 | Table: paginação | A Table cria todas as linhas: cerca de 0,33 s para 1 000 (a `ft.DataTable` leva 0,25 s). Paginar ou carregar por partes fica para quando incomodar. | Quando incomodar |
-| Table: ordenar e selecionar várias | Clicar no cabeçalho não ordena, e só uma linha pode ser selecionada. | Quando fizer falta |
+| Table: ordenar e selecionar várias | Clicar no cabeçalho não ordena, e só uma linha pode ser selecionada. | 0.4 (tarefa 24) |
 | Table: conteúdo das células | Só texto: sem edição na célula, botões, imagens nem formato de número ou data. O código entrega o texto pronto. | Quando fizer falta |
-| Table: colunas largas demais | Se as larguras fixas passam da largura da tabela, o que sobra é cortado, sem rolagem horizontal. | Quando incomodar |
+| Table: colunas largas demais | Se as larguras fixas passam da largura da tabela, o que sobra é cortado, sem rolagem horizontal. | 0.4 (tarefa 24) |
 | Table: leitor de tela | O foco fica num campo invisível, que não anuncia a linha selecionada. | 1.0 (acessibilidade) |
 | Dialog: título pelo código | `title` e as outras propriedades da raiz só mudam no designer, também no Form. | Quando fizer falta |
 | Mensagens: textos dos botões | `show_message` e `confirm` mostram sempre OK e Cancel. | Com a internacionalização |
-| Teclas do app | O runtime usa `page.on_keyboard_event` para Esc, Enter e as setas da Table. Um app que troca esse evento pelo `.control` perde essas teclas. | Com os atalhos de teclado do app |
+| Teclas do app | O runtime usa `page.on_keyboard_event` para Esc, Enter e as setas da Table. Um app que troca esse evento pelo `.control` perde essas teclas. | 0.4 (tarefa 26) |
 | Snap to grid e smart guides | Exigem posição por coordenadas, que só existe no container `Canvas` (requisitos §7.3). | Com o container `Canvas`, depois da 1.0 |
 | Integração com Git | Indicadores no Explorer, branch na barra de status e ícone na barra de atividades. Fora do escopo da 1.0 (requisitos §21.4). | Depois da 1.0 |
 

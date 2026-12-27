@@ -2,15 +2,17 @@
 
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from typing import NoReturn
 
 import flet as ft
 
 from pydei.core import Node, PropSpec, check_props, check_value, node_props
 
-from .date_field import DateField
+from .numbers import rounded
 from .renderer import apply_prop
 from .table import TableView
+from .typed_field import TypedField
 from .updates import is_enabled, reach, request_update, run_on_page
 
 _OWN = frozenset({"name", "type"})
@@ -272,25 +274,26 @@ class Select(_WithText):
     autofocus: bool
 
 
-_DATES = ("value", "min_date", "max_date")
+class _Typed(_WithText):
+    """A field whose text means something, such as a date. The file has it as a text."""
 
-
-class DatePicker(_WithText):
-    """A date the user types or chooses in a calendar. It is in `value`, or None."""
-
-    _control: DateField
-    value: date | None
-    min_date: date | None
-    max_date: date | None
+    _control: TypedField
+    _typed: tuple[str, ...]  # the properties with a value of this kind
     label: str
     hint: str
     read_only: bool
     disabled: bool
     autofocus: bool
 
+    def _from_file(self, text: str) -> object:
+        raise NotImplementedError
+
+    def _to_file(self, name: str, value: object) -> str:
+        raise NotImplementedError
+
     @property
     def valid(self) -> bool:
-        """False when what was typed is not a date, or is out of the limits: `value` is None."""
+        """False when what was typed cannot be used, or is out of the limits: `value` is None."""
         return self._control.valid
 
     def __dir__(self) -> list[str]:
@@ -298,17 +301,64 @@ class DatePicker(_WithText):
 
     def __getattr__(self, name: str) -> object:
         if name == "value":
-            return self._control.day
+            return self._control.typed
         found = super().__getattr__(name)
-        return date.fromisoformat(found) if found and name in _DATES else found
+        return self._from_file(found) if found and name in self._typed else found
 
     def __setattr__(self, name: str, value: object) -> None:
-        if name in _DATES and value is not None:
-            if not isinstance(value, date):
-                kind = type(value).__name__
-                raise TypeError(f"{self.name}.{name}: expected a datetime.date, got {kind}")
-            value = (value.date() if isinstance(value, datetime) else value).isoformat()
+        if name in self._typed and value is not None:
+            value = self._to_file(name, value)
         super().__setattr__(name, value)
+
+
+class DatePicker(_Typed):
+    """A date the user types or chooses in a calendar. It is in `value`, or None."""
+
+    _typed = ("value", "min_date", "max_date")
+    value: date | None
+    min_date: date | None
+    max_date: date | None
+
+    def _from_file(self, text: str) -> date:
+        return date.fromisoformat(text)
+
+    def _to_file(self, name: str, value: object) -> str:
+        if not isinstance(value, date):
+            kind = type(value).__name__
+            raise TypeError(f"{self.name}.{name}: expected a datetime.date, got {kind}")
+        return (value.date() if isinstance(value, datetime) else value).isoformat()
+
+
+class NumberField(_Typed):
+    """A number the user types. It is in `value` as a Decimal, or None."""
+
+    _typed = ("value", "min_value", "max_value")
+    value: Decimal | None
+    min_value: Decimal | None
+    max_value: Decimal | None
+    decimals: int
+    thousands: bool
+    prefix: str
+    suffix: str
+    text_align: str
+
+    def _from_file(self, text: str) -> Decimal:
+        return Decimal(text)
+
+    def _to_file(self, name: str, value: object) -> str:
+        if not isinstance(value, int | float | Decimal) or isinstance(value, bool):
+            kind = type(value).__name__
+            raise TypeError(f"{self.name}.{name}: expected a number, got {kind}")
+        try:
+            found = Decimal(str(value))
+            if not found.is_finite():
+                raise InvalidOperation
+            if name == "value":  # what the field shows
+                found = rounded(found, self.decimals)
+        except InvalidOperation:
+            message = f"{value} is not a number the field can show"
+            raise ValueError(f"{self.name}.{name}: {message}") from None
+        return f"{found:f}"
 
 
 class Image(_Visual):
@@ -372,5 +422,6 @@ class Table(_Visual):
 
 
 _LAYOUTS = (Column, Row, Grid, Stack, TabView, Tab)
-_CONTROLS = (Label, Button, TextField, TextArea, CheckBox, Select, DatePicker, Image, Table)
+_CONTROLS = (Label, Button, TextField, TextArea, CheckBox, Select, DatePicker, NumberField)
+_CONTROLS += (Image, Table)
 COMPONENT_CLASSES: dict[str, type[Component]] = {c.__name__: c for c in _LAYOUTS + _CONTROLS}

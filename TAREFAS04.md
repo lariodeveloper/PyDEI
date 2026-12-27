@@ -18,7 +18,7 @@ Este arquivo divide a 0.4 em partes menores, como o `TAREFAS03.md` fez com a 0.3
    - Marque a tarefa como concluída na tabela abaixo.
 7. **Pull request:** abra a PR para o `develop` (não para o `main`) e faça o merge depois da revisão.
 
-Os passos da release estão na tarefa 22.
+Os passos da release estão na tarefa 30.
 
 ## Situação
 
@@ -44,8 +44,16 @@ Os passos da release estão na tarefa 22.
 | 18 | Projeto customizado | RF-001, §5.1 | 17 | Concluída |
 | 19 | Configuração do projeto | RF-026, §5.2 | 17, 18 | Concluída |
 | 20 | Campo de data | RF-011, §8.1 | 2, 3 | Concluída |
-| 21 | Guia: designer e componentes | §19.6 | 3–12, 14, 17–20 | Pendente |
-| 22 | Aceitação e release 0.4.0 | todos acima | 1–21 | Pendente |
+| 21 | Campo de número e valor | RF-011 | 20 | Concluída |
+| 22 | Máscara no TextField | RF-011 | 21 | Pendente |
+| 23 | Select com valor e busca | RF-011 | 7 | Pendente |
+| 24 | Table: ordenar, formatar, colorir e selecionar várias | RF-011 | 9, 20, 21 | Pendente |
+| 25 | Telas na mesma janela | RF-011, §23.2 | 9 | Pendente |
+| 26 | Menu, barra de ferramentas e atalhos | RF-011, §8.1 | 24, 25 | Pendente |
+| 27 | Escolher arquivos e pastas | RF-011 | — | Pendente |
+| 28 | Componentes de apoio | RF-011, §8.1 | 7 | Pendente |
+| 29 | Guia: designer e componentes | §19.6 | 3–12, 14, 17–28 | Pendente |
+| 30 | Aceitação e release 0.4.0 | todos acima | 1–29 | Pendente |
 
 A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tarefas 2, 8, 9 e 10. As tarefas 4, 13, 14 e 15 não dependem dela e podem entrar a qualquer momento.
 
@@ -448,7 +456,109 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Resultado:** dá para digitar com ou sem os separadores (`31122026`). Uma data inválida ou fora dos limites deixa o campo em vermelho, com `value` em `None` e `valid` em `False`. O Esc fecha só o calendário, e não o diálogo embaixo dele. O Inspector também tem o calendário. No caminho, foi corrigido um defeito dos outros campos: sem `label`, o `hint` só aparecia com o foco.
 
-## 21. Guia: designer e componentes
+## 21. Campo de número e valor
+
+**Objetivo:** digitar um valor em dinheiro, uma quantidade ou uma porcentagem sem converter texto no código. Entrou na 0.4 em 2026-12-27, a pedido do dono, com as tarefas 22 a 28: é o que falta para montar uma aplicação padrão do Windows, como a de contas a pagar e a receber.
+
+**Escopo:**
+- Componente de número, com `value` em `Decimal`.
+- Casas decimais, prefixo (`R$`), sufixo (`%`), mínimo e máximo.
+- Separadores do Windows, com erro no campo como no DatePicker.
+
+**Pronto quando:** um valor digitado como `1.234,56` chega ao código como `Decimal("1234.56")`, e o contrário também.
+
+**Resultado:** o componente `NumberField`. Um texto que poderia ser dois números, como `12.50` com vírgula decimal, vira erro no campo. O que o código atribui é arredondado para as casas do campo. O DatePicker e o NumberField agora têm uma base comum.
+
+## 22. Máscara no TextField
+
+**Objetivo:** digitar CPF, CNPJ, telefone e CEP com a pontuação colocada pelo campo.
+
+**Perguntas abertas:**
+- Como escrever a máscara, e como aceitar duas no mesmo campo (CPF ou CNPJ, telefone com oito ou nove dígitos)?
+- O código lê o texto com ou sem a pontuação?
+- O CNPJ alfanumérico entra na máscara?
+
+**Pronto quando:** um campo com máscara só aceita o que cabe nela, e o código sabe se está completa.
+
+## 23. Select com valor e busca
+
+**Objetivo:** escolher um fornecedor numa lista grande e ter no código o `id` dele, e não só o nome.
+
+**Perguntas abertas:**
+- Como dar o valor de cada opção no código e no Object Inspector, sem quebrar os formulários que já usam textos?
+- A busca por digitação é uma propriedade ou o comportamento normal?
+- Quantas opções a lista aguenta?
+
+**Pronto quando:** uma lista de 1 000 fornecedores do banco é filtrada digitando, e `value` é o `id` do escolhido.
+
+## 24. Table: ordenar, formatar, colorir e selecionar várias
+
+**Objetivo:** usar a Table como a lista de contas: ordenada pelo vencimento, com as vencidas em destaque.
+
+**Escopo:**
+- Clicar no cabeçalho ordena, pelo valor e não pelo texto.
+- Formato de cada coluna: valor, data ou texto.
+- Cor de uma linha definida pelo código.
+- Seleção de várias linhas, como propriedade.
+- Rolagem horizontal quando as colunas não cabem.
+
+**Perguntas abertas:**
+- Depois de ordenar, o que `selected_index` e `rows` significam para o código?
+
+**Pronto quando:** uma lista de contas mostra valores e datas no formato do Windows, ordena por qualquer coluna, destaca as vencidas e dá baixa em várias de uma vez.
+
+## 25. Telas na mesma janela
+
+**Objetivo:** dividir o aplicativo em vários formulários que se alternam na janela principal, em vez de um só com tudo dentro.
+
+**Perguntas abertas:**
+- Um componente em que o código põe um formulário, ou o formulário inteiro é trocado?
+- A tela que saiu continua viva, com o que foi digitado, ou é refeita?
+- Como ficam `on_load`, `on_close`, o título e os botões padrão e de cancelar?
+- Como o designer mostra a área onde a tela aparece?
+
+**Pronto quando:** um aplicativo com três formulários passa de um para o outro sem abrir janelas, e cada um tem o próprio arquivo.
+
+## 26. Menu, barra de ferramentas e atalhos
+
+**Objetivo:** dar ao aplicativo o menu principal, a barra de ferramentas, o menu de contexto e as teclas de atalho.
+
+**Escopo:**
+- Menu principal com submenus, separadores e atalhos, com um editor no designer.
+- Barra de ferramentas com botões de ícone. O Button também ganha ícone.
+- Menu de contexto, principalmente na Table.
+- Atalhos como F2 e Ctrl+N. As teclas do runtime (Esc, Enter e as setas da Table) continuam funcionando.
+
+**Perguntas abertas:**
+- O mesmo comando no menu, na barra e no atalho vira uma ação única, como no Delphi, ou cada um aponta para o mesmo método?
+- O menu é um componente do formulário ou uma parte da janela, que continua ao trocar de tela?
+
+**Pronto quando:** o mesmo método roda pelo menu, pela barra, pelo atalho e pelo menu de contexto.
+
+## 27. Escolher arquivos e pastas
+
+**Objetivo:** abrir e salvar arquivos com as janelas do Windows: anexar um boleto, salvar um PDF.
+
+**Escopo:** funções no runtime para abrir um ou vários arquivos, salvar e escolher uma pasta, em versões comum e `async`, no molde de `show_message`.
+
+**Pronto quando:** o código recebe um `Path`, ou `None` se a pessoa cancelar, sem usar o Flet.
+
+## 28. Componentes de apoio
+
+**Objetivo:** completar a biblioteca com o que essas aplicações usam.
+
+**Escopo:** grupo de Radio, barra de progresso, barra de status e gráfico de barras, linhas e pizza.
+
+**Decidido em 2026-12-27:** o gráfico usa a biblioteca `flet-charts` (Apache 2.0). O cliente do Flet dos aplicativos já a traz, e um teste em janela real desenhou barras, linhas e pizza. A versão precisa ser a mesma do Flet (1.1.4). Descartados: `matplotlib` (soma cerca de 9 MB mais o `numpy`, e o gráfico vira uma imagem parada), `plotly` (precisa de um navegador) e `pygal` (LGPL).
+
+- Ela entra só pelo Project Settings: não aparece no projeto padrão nem na lista do projeto customizado.
+
+**Perguntas abertas:**
+- O que o designer mostra quando o projeto não tem a biblioteca? E o cliente do Studio, que é compilado à parte, traz o `flet-charts`?
+
+**Pronto quando:** os quatro são montados no designer e funcionam num aplicativo.
+
+## 29. Guia: designer e componentes
 
 **Objetivo:** ensinar o designer completo no guia do usuário, em inglês (§19.6).
 
@@ -461,7 +571,7 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Pronto quando:** `mkdocs build --strict` passa, e o exemplo da tabela com diálogo funciona seguindo só o texto.
 
-## 22. Aceitação e release 0.4.0
+## 30. Aceitação e release 0.4.0
 
 **Objetivo:** verificar a versão inteira e publicá-la no `main` pela release do git flow.
 
@@ -470,6 +580,7 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - Repetir os critérios da 0.2 e da 0.3 que a 0.4 pode ter quebrado: código manual preservado, execução e depuração.
 - Os projetos de `examples/` abrem e rodam sem mudança nos arquivos.
 - Montar, usando apenas o PyDEI, um cadastro de contatos com SQLite. É a aplicação do critério de lançamento da 1.0 (§21.9), sem a parte do instalador.
+- Montar também um controle de contas a pagar e a receber, com o que entrou nas tarefas 20 a 28.
 - Relatório `docs/desenvolvimento/aceitacao-0.4.md`.
 - Suíte completa em Python 3.12 e 3.14, cobertura e ruff.
 - Versão `0.4.0` nos `pyproject.toml` dos pacotes, no `pyproject.toml.in` do cliente, no About, nas novidades da tela inicial (`WHATS_NEW`) e no `README.md`.
@@ -495,7 +606,7 @@ git push origin main develop 0.4.0
 | Zoom da interface, alto contraste e memória do Studio (RNF-007, RNF-011) | 1.0 |
 | Data Binding | 1.1 |
 | Container `Canvas`, snap to grid e guias de alinhamento | Pós-1.0 |
-| DataGrid, TreeView, Menu, Slider e os demais componentes da §8.1 | Pós-1.0, conforme a necessidade |
+| DataGrid (edição na célula), TreeView, Switch, Slider e os demais componentes da §8.1 | Pós-1.0, conforme a necessidade |
 | Plugins e SDK público | Pós-1.0 |
 | Breakpoints condicionais, watch e alterar variáveis | Pós-1.0 |
 | Integração com Git | Pós-1.0 |

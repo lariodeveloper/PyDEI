@@ -9,6 +9,7 @@ from pydei.core import (
     FormDocument,
     FormError,
     Node,
+    Number,
     Options,
     PropSpec,
     check_value,
@@ -344,3 +345,33 @@ def test_a_date_is_between_its_limits():
     assert validate(doc_with(picker))[0].message == "2027-01-01 is after the max_date, 2026-12-31"
     del props["min_date"], props["max_date"]
     assert validate(doc_with(picker)) == []
+
+
+@pytest.mark.parametrize("value", ["0", "-1.5", "1234.50", "0.001", None])
+def test_numbers(value):
+    assert check_value(PropSpec("value", Number, None), value) is None
+
+
+WRONG_NUMBERS = ["", "1,5", "1.234,56", "1.", ".5", "1e3", "NaN", "\u0663", "1\n"]
+
+
+@pytest.mark.parametrize("value", WRONG_NUMBERS)
+def test_what_is_not_a_number(value):
+    message = check_value(PropSpec("value", Number, None), value)
+    assert message == f"{value!r} is not a number: use a dot, such as 1234.50"
+
+
+def test_a_number_is_a_text():
+    message = check_value(PropSpec("value", Number, None), 1.5)
+    assert message == "expected a number in a text, got float"
+
+
+def test_a_number_is_between_its_limits():
+    props = {"value": "9", "min_value": "-1", "max_value": "10"}
+    field = node("NumberField", "price", props=props)
+    assert validate(doc_with(field)) == []
+    props["value"] = "10.01"
+    [issue] = validate(doc_with(field))
+    assert (issue.severity, issue.message) == ("warning", "10.01 is more than the max_value, 10")
+    props["value"] = "-2"
+    assert validate(doc_with(field))[0].message == "-2 is less than the min_value, -1"

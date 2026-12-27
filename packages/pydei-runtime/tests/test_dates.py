@@ -9,7 +9,7 @@ import flet as ft
 import pytest
 
 from pydei.core import FormDocument, Node, save_form
-from pydei.runtime import Form, date_field, dates, dialog, renderer
+from pydei.runtime import Form, date_field, dates, dialog, renderer, typed_field
 from pydei.runtime.components import COMPONENT_CLASSES
 from pydei.runtime.dates import calendar, chosen_date, date_text, parse_date, read_region
 from pydei.runtime.renderer import build_control
@@ -201,7 +201,7 @@ def form(tmp_path, monkeypatch):
     form.calls = calls
     page = Page()
     monkeypatch.setattr(date_field.DateField, "page", page)
-    monkeypatch.setattr(date_field, "request_update", lambda control: None)
+    monkeypatch.setattr(typed_field, "request_update", lambda control: None)
 
     async def focus(self):
         calls.append("focus")

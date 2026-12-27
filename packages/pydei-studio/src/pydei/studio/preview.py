@@ -110,7 +110,8 @@ class Preview:
 
     async def press(self, key: str) -> None:
         """A key for the form, as in the app."""
-        await dialog.on_key(SimpleNamespace(key=key), self.form)
+        e = SimpleNamespace(key=key, ctrl=False, alt=False, shift=False)
+        await dialog.on_key(e, self.form)
 
     def _build(self, doc: FormDocument) -> None:
         self.form = PreviewForm(doc, self._project, self._path)

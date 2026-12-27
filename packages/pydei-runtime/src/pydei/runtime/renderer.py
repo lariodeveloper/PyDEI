@@ -8,6 +8,7 @@ import flet as ft
 
 from pydei.core import COLOR_ROLES, ROOTS, SIDES, Node, node_props, spacing_sides
 
+from . import menus
 from .date_field import DateField
 from .dates import region
 from .mask_edit import MaskEdit
@@ -18,6 +19,7 @@ from .updates import request_update
 
 EVENT_ATTRS: dict[tuple[str, str], str] = {
     ("Button", "on_click"): "on_click",
+    ("MenuItem", "on_click"): "on_click",
     ("TextField", "on_change"): "on_change",
     ("TextField", "on_submit"): "on_submit",
     ("TextArea", "on_change"): "on_change",
@@ -85,11 +87,49 @@ def _dialog(node: Node, body: ft.Column) -> ft.Container:
     return box
 
 
+@ft.control
+class FlatButton(ft.Button):
+    """A Button of a ToolBar."""
+
+    def init(self) -> None:
+        self.elevation = 0
+        self.bgcolor = ft.Colors.TRANSPARENT
+        self.height = 36
+
+
+class _Body(ft.Container):
+    """What is under the bars of a form."""
+
+
+def _with_bars(node: Node, children: list[ft.Control]) -> tuple[ft.Column, ft.Column]:
+    """The column of the components, and what has it. The bars at the start of the form are
+    outside it."""
+    kinds = [child.type for child in node.children if child.type != "ContextMenu"]
+    count = next((i for i, kind in enumerate(kinds) if kind not in menus.BARS), len(kinds))
+    column = ft.Column(children[count:], expand=True)
+    if not count:
+        return column, column
+    body = _Body(column, expand=True, padding=ft.Padding.only(top=10))
+    stretch = ft.CrossAxisAlignment.STRETCH
+    bars = children[:count]
+    return column, ft.Column([*bars, body], spacing=0, expand=True, horizontal_alignment=stretch)
+
+
+def page_padding(root: ft.Column, padding: int) -> int:
+    """The one the page needs so that the components have `padding` around them. The bars touch
+    the borders of the window."""
+    last = root.controls[-1] if root.controls else None
+    if not isinstance(last, _Body):
+        return padding
+    last.padding = padding
+    return 0
+
+
 _FACTORIES = {
-    "Form": lambda children: ft.Column(controls=children, expand=True),
     "Dialog": lambda children: ft.Column(controls=children),
     "Column": lambda children: ft.Column(controls=children),
     "Row": lambda children: ft.Row(controls=children),
+    "ToolBar": lambda children: ft.Row(controls=children),
     "Grid": lambda children: ft.ResponsiveRow(controls=children),
     "Stack": lambda children: ft.Stack(controls=children),
     "FormView": lambda children: ft.Container(alignment=ft.Alignment.TOP_LEFT),
@@ -132,10 +172,11 @@ _BOX = frozenset(
 )
 # ...and, where Material has no equivalent, these too.
 _BOX_LOOK = frozenset({"bgcolor", "padding", "border_radius"})
-_LAYOUTS = ("Column", "Row", "Grid", "Stack", "FormView", "TabView", "Tab")
+_LAYOUTS = ("Column", "Row", "Grid", "Stack", "FormView", "TabView", "Tab", "ToolBar")
 _LOOK_IN_BOX = (*_LAYOUTS, "Label", "CheckBox", "Image", "Table")
 _TEXT_STYLE = frozenset({"font_family", "bold", "italic"})
 _BUTTON_STYLE = _TEXT_STYLE | {"size", "padding", "border_radius"}
+_BUTTON_CONTENT = ("text", "icon", "semantics_label")
 _CHECK_LABEL = _TEXT_STYLE | {"label", "size", "color", "semantics_label", "disabled"}
 
 
@@ -147,7 +188,7 @@ def _padding(value: int | dict | None) -> ft.Padding | None:
     return None if value is None else ft.Padding(*spacing_sides(value))
 
 
-def _button_style(values: dict[str, object]) -> ft.ButtonStyle | None:
+def _button_style(values: dict[str, object], flat: bool) -> ft.ButtonStyle | None:
     """None keeps Material's style. A text style replaces the whole of Material's one, so it
     repeats the values that did not change."""
     text = None
@@ -159,11 +200,27 @@ def _button_style(values: dict[str, object]) -> ft.ButtonStyle | None:
             italic=values["italic"],
             font_family=values["font_family"] or None,
         )
-    padding, radius = _padding(values["padding"]), values["border_radius"]
+    padding, radius = values["padding"], values["border_radius"]
+    if padding is None and (flat or not values["text"]):
+        padding = 8
+    if flat and radius is None:
+        radius = 4
+    padding = _padding(padding)
     if text is None and padding is None and radius is None:
         return None
     shape = None if radius is None else ft.RoundedRectangleBorder(radius=radius)
     return ft.ButtonStyle(text_style=text, padding=padding, shape=shape)
+
+
+def _button_content(control: ft.Button, values: dict[str, object]) -> None:
+    text, label = values["text"], values["semantics_label"]
+    icon = menus.icon(values["icon"]) if values["icon"] else None
+    if text or icon is None:
+        control.icon = icon
+        control.content = ft.Text(text, semantics_label=label) if label else text
+    else:
+        control.icon, control.content = None, icon
+        icon.semantics_label = label or values["tooltip"] or None
 
 
 def _field_text_style(values: dict[str, object]) -> ft.TextStyle | None:
@@ -203,13 +260,19 @@ def apply_prop(
     update: the box, with all it has inside, only when it changed too."""
     if type_name in ROOTS:
         return box  # its props go to the window (run()) or to the box of the dialog
+    if type_name in menus.TYPES:
+        return menus.apply(control, box, type_name, name, values)
     value = values[name]
-    if type_name == "Button" and name in _BUTTON_STYLE:
-        control.style = _button_style(values)
+    if name == "context_menu":
+        return box  # the form opens it
+    flat = isinstance(control, FlatButton)
+    if type_name == "Button" and name in _BUTTON_CONTENT:
+        _button_content(control, values)
+        if name == "text":  # one with only an icon has another padding
+            control.style = _button_style(values, flat)
         return control
-    if type_name == "Button" and name in ("text", "semantics_label"):
-        text, label = values["text"], values["semantics_label"]
-        control.content = ft.Text(text, semantics_label=label) if label else text
+    if type_name == "Button" and name in _BUTTON_STYLE:
+        control.style = _button_style(values, flat)
         return control
     if type_name == "CheckBox" and name in _CHECK_LABEL:
         _apply_check_label(control, values)
@@ -224,7 +287,7 @@ def apply_prop(
     if type_name in _FIELDS and name == "semantics_label":
         box.content.content.label = value or None
         return box
-    if type_name == "Button" and name in ("default", "cancel", "result"):
+    if type_name == "Button" and name in ("default", "cancel", "result", "shortcut"):
         return box  # read when a key or a click needs them
     if type_name == "Table" and name in ("columns", "multi_select", "page_size"):
         getattr(control, f"set_{name}")(value)
@@ -305,6 +368,11 @@ def apply_prop(
         name, value = "weight", ft.FontWeight.BOLD if value else None
     elif name in ("bgcolor", "color"):
         value = flet_color(value)
+        if name == "bgcolor" and value is None:
+            if flat:
+                value = ft.Colors.TRANSPARENT
+            elif type_name == "ToolBar":
+                value = ft.Colors.SURFACE_CONTAINER
     elif name == "padding":
         value = None if type_name in _LOOK_IN_BOX and not value else _padding(value)
     elif name == "margin":
@@ -330,6 +398,13 @@ def build_control(
     """The Flet control, and the box around it: what goes in the container. The box is always
     there, so that the user's code can set a background without moving the component.
     `fill_height`: `expand` gives it the free height of its container."""
+    children = [child for child in children if not isinstance(child, menus.MenuBox)]
+    if node.type == "Form":
+        return _with_bars(node, children)
+    if node.type in menus.TYPES:
+        control, box = menus.build(node.type, children, parent_type)
+        apply_props(node, control, box, parent_type)
+        return control, box
     factory = _FACTORIES.get(node.type)
     if factory is None:
         control = ft.Container(
@@ -339,8 +414,8 @@ def build_control(
     control = factory(children)
     if node.type == "Select" and node.props.get("search"):
         control = SearchField()
-    if node.type == "Form":
-        return control, control
+    elif node.type == "Button" and parent_type == "ToolBar":
+        control = FlatButton()
     if node.type == "Dialog":
         return control, _dialog(node, control)
     content = control

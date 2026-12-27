@@ -66,12 +66,15 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Pendência | Detalhe | Quando |
 |---|---|---|
 | Valores locais sem criptografia | O valor das variáveis locais de uma configuração de execução fica em texto puro nas preferências do Studio (`run_env`). O Gerenciador de Credenciais do Windows seria o lugar para senhas. | Quando incomodar |
-| Propriedades que o Delphi tem e o PyDEI não | Borda e ícone no botão, maiúsculas no TextField (`CharCase`), cursor do mouse, menu de contexto, ordem do Tab, herança de fonte e cor do container e referência a outro componente (`FocusControl`). | Quando fizer falta |
+| Propriedades que o Delphi tem e o PyDEI não | Borda no botão, maiúsculas no TextField (`CharCase`), cursor do mouse, ordem do Tab, herança de fonte e cor do container e referência a outro componente (`FocusControl`). | Quando fizer falta |
 | `width` numa Column com `stretch` | O Flutter dá ao filho a largura inteira e ignora `width` e `max_width`. O guia avisa. | Quando incomodar |
 | JSON Schema das propriedades | O schema publicado descreve `props` como um objeto aberto; tipos e valores são conferidos só pelo `validate`. | Quando alguém usar o schema fora do Studio |
 | Rótulo acessível num leitor de tela | O `semantics_label` foi conferido no depurador de semântica do Flutter, não no Narrador. | 1.0 (acessibilidade) |
 | Designer num leitor de tela | Os rótulos foram conferidos na árvore de acessibilidade do Windows (UI Automation), sem ouvir o Narrador nem o NVDA. Falta ouvir o anúncio da seleção ao andar pela árvore. | 1.0 (acessibilidade) |
 | Seletor de cor completo | O diálogo tem as cores do tema e uma paleta de 72 cores fixas; outra cor precisa ser digitada. Faltam matiz e saturação. | Quando incomodar |
+| Ação única para um comando | No Delphi, o `TActionList` guarda o texto, o ícone, o atalho e o método num lugar só, e o menu, a barra e o botão apontam para ele. No PyDEI cada um aponta para o mesmo método; desabilitar o comando exige desabilitar cada um. Dá para acrescentar sem quebrar projetos. | Quando fizer falta |
+| Abrir o menu do aplicativo com Alt ou F10 | O Flet não dá foco a um menu pelo código, e o Tab pula a barra. Os atalhos dos itens funcionam. | 1.0 (acessibilidade) |
+| Itens do menu na área de design | A área mostra só os nomes dos menus da barra. Os itens ficam na árvore, e o menu aberto aparece no Preview. | Quando incomodar |
 | Aba Favorites no Inspector | As propriedades mais usadas numa aba, como no Lazarus. A busca de propriedades entrou no lugar. | Se a busca não bastar |
 | Fontes no pacote do app | `font_family` só usa fontes instaladas; não há como levar uma fonte junto com o app. | 0.5 (empacotamento) |
 | Configuração do projeto: ícone fora do Windows | O runtime usa `icon.ico`, que só tem efeito no Windows, e o `flet build` ignora um `.ico` no Linux e no macOS. Lá será preciso um `icon.png`. | Com o Linux |

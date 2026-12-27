@@ -7,15 +7,16 @@ from functools import partial
 
 import flet as ft
 
-from pydei.core import Node
+from pydei.core import Node, shortcut_text
 
-from . import date_field, screens, select_field, table, updates
+from . import date_field, menus, screens, select_field, table, updates
 from .components import Button
 from .form import Form
 from .renderer import apply_prop, dialog_box, flet_color
 from .search_window import SearchWindow
 
 _MESSAGE_WIDTH = 480
+_FUNCTION_KEYS = tuple(f"F{i}" for i in range(1, 13))
 
 _page: ft.Page | None = None
 
@@ -243,10 +244,16 @@ def confirm(text: str, title: str = "") -> bool:
 async def on_key(e: ft.KeyboardEvent, form: Form) -> None:
     """A key pressed anywhere in the app, whose main form is `form`."""
     focused = table.focused
+    press = _open[-1].press if _open else partial(screens.press, form)
+    # Outside a Table, Insert and Delete are for the text.
+    alone = _FUNCTION_KEYS if focused is None else (*_FUNCTION_KEYS, "Insert", "Delete")
+    if e.ctrl or e.alt or e.key in alone:
+        if await press(shortcut_text(e.key, e.ctrl, e.alt, e.shift)):
+            return
     if focused is not None and await focused.press(e.key):
         return
-    press = _open[-1].press if _open else partial(screens.press, form)
-    if e.key == "Escape" and select_field.open_menu is None and date_field.open_calendar is None:
+    something_open = select_field.open_menu or date_field.open_calendar or menus.opened
+    if e.key == "Escape" and not something_open:
         await press("cancel")
     elif e.key == "Enter" and focused is not None:  # a text field does it by itself
         await press("default")

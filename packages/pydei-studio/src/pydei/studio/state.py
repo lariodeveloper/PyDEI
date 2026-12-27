@@ -40,6 +40,16 @@ class _Step(NamedTuple):
     names: dict[str, str] = {}  # old and new, when the change renamed something in the code
 
 
+_ITEMS = ("MenuItem", "Menu", "Separator")
+_PARTS = {
+    "TabView": ("Tab",),
+    "MenuBar": ("Menu",),
+    "Menu": _ITEMS,
+    "ContextMenu": _ITEMS,
+    "ToolBar": ("Button", "Separator"),
+}
+
+
 def _methods(doc: FormDocument) -> set[str]:
     return {method for node in doc.iter_nodes() for method in node.events.values()}
 
@@ -381,12 +391,23 @@ class StudioState:
         """Add a component from the palette, where a paste would put it."""
         if self.doc is None:
             return
-        if node := self.attempt(ops.add_component, type_name, *self._place(type_name)):
+        place = self._place(type_name)
+        if type_name in ("MenuBar", "ToolBar", "ContextMenu"):
+            place = ops.home(self.doc, type_name)
+        if node := self.attempt(ops.add_component, type_name, *place):
             self.select(node.id)
 
     @property
-    def can_add_tab(self) -> bool:
-        return [n.type for n in self._chosen()] in (["TabView"], ["Tab"])
+    def can_add(self) -> tuple[str, ...]:
+        """What the palette does not have, and goes in the selected component or after it."""
+        chosen = self._chosen()
+        if len(chosen) != 1:
+            return ()
+        parent = ops.find_parent(self.doc, chosen[0].id)[0]
+        for kind in (chosen[0].type, parent.type):
+            if kind in _PARTS:
+                return _PARTS[kind]
+        return ()
 
     def _place(self, type_name: str, closed: Collection[str] = ()) -> tuple[str, int]:
         """The end of the selected container, unless it is one of `closed`, or after the
@@ -420,7 +441,10 @@ class StudioState:
     @property
     def can_wrap(self) -> bool:
         parent = ops.common_parent(self.doc, self.selected) if self.doc else None
-        return parent is not None and parent.type != "TabView"
+        if parent is None:
+            return False
+        nodes = [node for node in parent.children if node.id in self.selected]
+        return all(can_contain("Column", node.type) for node in nodes)
 
     def wrap(self, type_name: str) -> None:
         """Put the selected components in a new container."""

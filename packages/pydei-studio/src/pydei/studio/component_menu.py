@@ -3,7 +3,8 @@
 
 import flet as ft
 
-from pydei.core import REGISTRY, ROOTS
+from pydei.core import REGISTRY
+from pydei.designer import ops
 
 from .state import StudioState
 from .strings import TEXT
@@ -56,12 +57,13 @@ class ComponentMenu:
             )
 
         some = state.doc.form.id not in state.selected
-        add_tab = [
-            item("add_tab", TEXT["add_tab"], True, lambda: state.add("Tab")),
-            ft.PopupMenuItem(),
-        ]
+        in_bar = [n.type for n in ops.top_nodes(state.doc, state.selected)] == ["MenuBar"]
+        parts = []
+        for kind in state.can_add:
+            name = "add_submenu" if kind == "Menu" and not in_bar else f"add_{kind.lower()}"
+            parts.append(item(name, TEXT[name], True, lambda kind=kind: state.add(kind)))
         return [
-            *(add_tab if state.can_add_tab else []),
+            *([*parts, ft.PopupMenuItem()] if parts else []),
             item("cut", TEXT["cut"], some, state.cut, "Ctrl+X"),
             item("copy", TEXT["copy"], some, state.copy, "Ctrl+C"),
             item("paste", TEXT["paste"], state.can_paste, state.paste, "Ctrl+V"),
@@ -76,6 +78,6 @@ class ComponentMenu:
                     lambda type_name=spec.type: state.wrap(type_name),
                 )
                 for spec in REGISTRY.values()
-                if spec.is_container and spec.type not in (*ROOTS, "Tab")
+                if spec.is_container and spec.category == "Layouts" and spec.type != "Tab"
             ),
         ]

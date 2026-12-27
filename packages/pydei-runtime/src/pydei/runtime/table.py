@@ -431,6 +431,14 @@ class TableView(ft.Container):
         if second and self.on_open is not None:
             await self.on_open(_RowEvent(index))
 
+    async def point(self, y: float) -> None:
+        """The right button at this height: the row under it is the selected one."""
+        row = int((y - 1 - _HEADER + self._offset) // _ROW)
+        inside = 0 <= y - 1 - _HEADER < self._viewport
+        if inside and row < len(self.shown) and is_enabled(self):
+            await self.keys.focus()
+            await self._choose(self.shown[row])
+
     async def press(self, key: str) -> bool:
         """A key, while the table has the focus. False: the table does nothing with it."""
         if key == "Enter":

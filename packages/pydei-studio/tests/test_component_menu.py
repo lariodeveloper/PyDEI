@@ -206,3 +206,33 @@ def test_a_root_does_not_wrap(state):
     menu = ComponentMenu(state, ft.Text())
     state.select(buttons(state)[0].id)
     assert not {"Form", "Dialog", "Tab"} & {item.data for item in menu._items()}
+
+
+def test_menu_of_the_menus(state):
+    state.add("MenuBar")
+    [bar, column] = state.doc.form.children
+    [menu] = bar.children
+
+    def added(node):
+        return [name for name in open_menu(state, node) if name and name.startswith("add_")]
+
+    assert added(bar) == ["add_menu"]
+    assert state.can_wrap is False  # a menu is only in a menu
+    items = ["add_menuitem", "add_submenu", "add_separator"]
+    assert added(menu) == added(menu.children[0]) == items
+    open_menu(state, bar)["add_menu"].on_click(None)
+    assert [m.name for m in bar.children] == ["menu1", "menu2"]
+    open_menu(state, menu)["add_submenu"].on_click(None)
+    open_menu(state, menu.children[0])["add_separator"].on_click(None)
+    assert [n.type for n in menu.children] == ["MenuItem", "Separator", "Menu"]
+
+
+def test_menu_of_a_tool_bar(state):
+    state.select(buttons(state)[0].id)
+    state.add("ToolBar")
+    [bar, column] = state.doc.form.children
+    open_menu(state, bar)["add_button"].on_click(None)
+    open_menu(state, bar.children[0])["add_separator"].on_click(None)
+    assert [n.type for n in bar.children] == ["Button", "Separator"]
+    state.select(None)
+    assert state.can_add == ()

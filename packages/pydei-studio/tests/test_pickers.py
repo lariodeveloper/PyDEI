@@ -9,13 +9,15 @@ from types import SimpleNamespace
 import flet as ft
 import pytest
 
-from pydei.core import COLOR_ROLES, Mask, PropSpec, check_value
+from pydei.core import COLOR_ROLES, IconName, Mask, PropSpec, check_value
 from pydei.studio import pickers
 from pydei.studio.fonts import installed_fonts
 from pydei.studio.strings import MASKS
 
 
 class FakePage:
+    on_keyboard_event = None
+
     def show_dialog(self, dialog):
         self.dialog = dialog
 
@@ -238,3 +240,58 @@ def test_choose_a_mask():
         lines[0].on_click(None)
 
     assert answer(pickers.pick_mask, "", choose) == MASKS[0][1]
+
+
+def test_choose_an_icon(monkeypatch):
+    monkeypatch.setattr(ft.Column, "update", lambda self: None)
+
+    def act(dialog):
+        search, nothing, grid = dialog.content.controls
+        assert [b.tooltip for b in grid.controls] == list(pickers.COMMON_ICONS)
+        assert grid.controls[1].icon_color == ft.Colors.PRIMARY
+        search.value = "no such icon"
+        search.on_change(True)
+        assert nothing.visible and not grid.controls
+        search.value = "Shopping Cart"
+        search.on_change(True)
+        assert not nothing.visible
+        grid.controls[0].on_click(None)
+
+    assert answer(pickers.pick_icon, "edit", act) == "shopping_cart"
+
+
+def test_the_common_icons_exist():
+    names = pickers._icon_names()
+    assert set(pickers.COMMON_ICONS) <= set(names)
+    assert len(set(pickers.COMMON_ICONS)) == len(pickers.COMMON_ICONS)
+    assert all(check_value(PropSpec("icon", IconName, ""), name) is None for name in names)
+
+
+def test_type_a_shortcut(monkeypatch):
+    monkeypatch.setattr(ft.Column, "update", lambda self: None)
+    page = FakePage()
+
+    def key(name, **held):
+        held = {"ctrl": False, "alt": False, "shift": False} | held
+        page.on_keyboard_event(SimpleNamespace(key=name, **held))
+
+    async def main():
+        page.on_keyboard_event = "the keys of the Studio"
+        task = asyncio.create_task(pickers.pick_shortcut(page, ""))
+        await asyncio.sleep(0)
+        shown, error = page.dialog.content.controls
+        ok = page.dialog.actions[0]
+        key("Control Left", ctrl=True)
+        key("Tab")
+        assert shown.value.startswith("Press the keys")
+        key("C", ctrl=True)
+        assert (shown.value, error.value) == ("Ctrl+C", "Windows already uses Ctrl+C")
+        ok.on_click(None)
+        assert page.dialog is not None  # it is not accepted
+        key("N", ctrl=True, shift=True)
+        assert (shown.value, error.value) == ("Ctrl+Shift+N", "")
+        ok.on_click(None)
+        return await task
+
+    assert asyncio.run(main()) == "Ctrl+Shift+N"
+    assert page.on_keyboard_event == "the keys of the Studio"

@@ -13,14 +13,16 @@ def test_registry_has_the_components():
     fields = {"TextField", "TextArea", "CheckBox", "Select", "DatePicker", "NumberField"}
     layouts = {"Column", "Row", "Grid", "Stack", "FormView", "TabView", "Tab"}
     roots = {"Form", "Dialog"}
-    assert set(REGISTRY) == roots | {"Label", "Button", "Image", "Table"} | layouts | fields
+    menus = {"MenuBar", "ToolBar", "ContextMenu", "Menu", "MenuItem", "Separator"}
+    others = {"Label", "Button", "Image", "Table"}
+    assert set(REGISTRY) == roots | others | layouts | fields | menus
 
 
 def test_containers():
     layouts = {t for t, s in REGISTRY.items() if s.category == "Layouts"}
-    assert {t for t, s in REGISTRY.items() if s.is_container} == {"Form", "Dialog"} | layouts - {
-        "FormView"
-    }
+    menus = {"MenuBar", "ToolBar", "ContextMenu", "Menu"}
+    found = {t for t, s in REGISTRY.items() if s.is_container}
+    assert found == {"Form", "Dialog"} | menus | layouts - {"FormView"}
 
 
 def test_a_container_gives_properties_to_its_children():
@@ -36,6 +38,19 @@ def test_a_container_gives_properties_to_its_children():
 def test_only_tabs_in_a_tab_view():
     assert can_contain("TabView", "Tab") and can_contain("Tab", "Grid")
     assert not can_contain("TabView", "Button") and not can_contain("Column", "Tab")
+
+
+def test_where_the_menus_go():
+    def places(child):
+        return {t for t, s in REGISTRY.items() if s.is_container and can_contain(t, child)}
+
+    assert places("MenuBar") == {"Form"}
+    assert places("ContextMenu") == {"Form", "Dialog"}
+    assert places("Menu") == {"MenuBar", "Menu", "ContextMenu"}
+    assert places("MenuItem") == {"Menu", "ContextMenu"}
+    assert places("Separator") == {"Menu", "ContextMenu", "ToolBar"}
+    assert places("Button") == places("ToolBar")
+    assert not places("Button") & {"TabView", "MenuBar", "Menu", "ContextMenu"}
 
 
 def test_button_spec():

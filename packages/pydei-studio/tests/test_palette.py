@@ -11,6 +11,8 @@ from pydei.studio.palette import Palette, component_icon
 LAYOUTS = ["Column", "Row", "Grid", "Stack", "FormView", "TabView"]
 ALL = LAYOUTS + ["Label", "Button", "TextField", "TextArea", "CheckBox", "Select"]
 ALL += ["DatePicker", "NumberField", "Image", "Table"]
+MENUS = ["MenuBar", "ToolBar", "ContextMenu"]
+ALL += MENUS
 
 
 @pytest.fixture
@@ -23,8 +25,9 @@ def search(palette, text):
     palette.search.on_change(None)
 
 
-def test_shows_every_component_but_the_form(palette):
-    assert palette.shown == ALL == [t for t in REGISTRY if t not in ("Form", "Dialog", "Tab")]
+def test_shows_every_component_but_the_parts(palette):
+    hidden = ("Form", "Dialog", "Tab", "Menu", "MenuItem", "Separator")
+    assert palette.shown == ALL == [t for t in REGISTRY if t not in hidden]
 
 
 def test_every_component_has_its_own_icon():
@@ -41,6 +44,7 @@ def test_unknown_component_has_a_generic_icon():
         ("BUT", ["Button"]),
         (" field ", ["TextField", "NumberField"]),
         ("layout", LAYOUTS),
+        ("menu", MENUS),
         ("  ", ALL),
         ("nothing", []),
     ],

@@ -9,8 +9,16 @@ import flet as ft
 
 from pydei.core import SIDES, Node, get_spec, spacing_sides
 from pydei.designer import image_path, ops
+from pydei.runtime import menus
 from pydei.runtime.date_field import DateField
-from pydei.runtime.renderer import apply_props, build_control, flet_color, show_tab
+from pydei.runtime.renderer import (
+    FlatButton,
+    apply_props,
+    build_control,
+    flet_color,
+    page_padding,
+    show_tab,
+)
 from pydei.runtime.table import TableView
 
 from .canvas_view import WINDOW, CanvasView, refresh
@@ -32,6 +40,7 @@ _SMALLEST = 8  # what a handle can leave of a component
 _PAGE_PADDING = 10  # what Flet leaves around the form in the app
 _DIALOG_RADIUS = 28  # of Material
 _SAMPLE_ROWS = 3  # in a Table
+_AT_THE_TOP = ("MenuBar", "ToolBar", "ContextMenu")  # what `ops.home` puts there
 _OPPOSITE = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}
 # Where the mouse is in each thing that can be dragged, by its data. Flutter gives a DragTarget
 # the corner of what is dragged, not the mouse.
@@ -96,7 +105,7 @@ class _Drawn:
 
 
 # Their controls stay when they change: only the list of what is in them does.
-_KEPT = ("Form", "Column", "Row", "Grid", "Stack", "Tab")
+_KEPT = ("Form", "Column", "Row", "ToolBar", "Grid", "Stack", "Tab")
 
 
 def _same(some: list[ft.Control], others: list[ft.Control]) -> bool:
@@ -124,7 +133,8 @@ def _take_no_focus(control: ft.Control) -> None:
         control.style = control.style or ft.ButtonStyle()
         control.style.color = {disabled: control.color or ft.Colors.PRIMARY}
         control.style.bgcolor = {disabled: control.bgcolor or ft.Colors.SURFACE_CONTAINER_LOW}
-        control.style.elevation = {disabled: 1}
+        control.style.icon_color = control.style.color
+        control.style.elevation = {disabled: 0 if isinstance(control, FlatButton) else 1}
     elif isinstance(control, ft.Checkbox) and not control.disabled:  # the same
         control.disabled = True
         fill = ft.Colors.PRIMARY if control.value else ft.Colors.TRANSPARENT
@@ -174,7 +184,7 @@ def root_box(form: Node, box: ft.Container) -> ft.Container:
     """What is behind the components: the page of the app, or the dialog."""
     color = flet_color(form.props.get("bgcolor"))
     if form.type == "Form":
-        return ft.Container(box, bgcolor=color, padding=_PAGE_PADDING)
+        return ft.Container(box, bgcolor=color, padding=page_padding(box, _PAGE_PADDING))
     box.bgcolor = color or ft.Colors.SURFACE_CONTAINER_HIGH
     box.border_radius = _DIALOG_RADIUS
     return box
@@ -187,6 +197,36 @@ def show_place(name: str, form: str, control: ft.Container) -> None:
     control.content = ft.Text(text, size=11, color=color)
     control.alignment, control.padding = ft.Alignment.CENTER, 8
     control.border = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
+
+
+def _holds(node: Node) -> bool:
+    """Whether its components are drawn in it. The items of a menu are only in the tree."""
+    spec = get_spec(node.type)
+    return spec is not None and spec.is_container and node.type != "Menu"
+
+
+def _drawn_in(node: Node) -> list[Node]:
+    return [n for n in node.children if n.type != "ContextMenu"] if _holds(node) else []
+
+
+def _bars(node: Node) -> int:
+    """How many components are at the start of the form, up to its last bar there."""
+    top = node.children if node.type == "Form" else []
+    count = next((i for i, n in enumerate(top) if n.type not in _AT_THE_TOP), len(top))
+    return count if any(n.type in menus.BARS for n in top[:count]) else 0
+
+
+def _menu_bar(node: Node, children: list[ft.Control]) -> tuple[ft.Control, ft.Control]:
+    """As in the app, but nothing opens."""
+    row = ft.Row(children, spacing=0)
+    color = flet_color(node.props.get("bgcolor")) or ft.Colors.SURFACE_CONTAINER
+    return row, ft.Container(row, bgcolor=color)
+
+
+def _menu(node: Node) -> tuple[ft.Control, ft.Control]:
+    text = ft.Text(node.props.get("text", "Menu"), weight=ft.FontWeight.W_500, no_wrap=True)
+    padding = ft.Padding.symmetric(horizontal=8, vertical=8)
+    return text, ft.Container(text, height=36, padding=padding)
 
 
 def sample_rows(table: TableView) -> None:
@@ -211,7 +251,7 @@ def _overlay(**place: object) -> ft.Container:
 
 def _axis(node: Node) -> int:
     """0 if the components of the container are side by side, 1 if one is below the other."""
-    return 0 if node.type in ("Row", "Grid") else 1
+    return 0 if node.type in ("Row", "Grid", "ToolBar", "MenuBar") else 1
 
 
 def _obeyed(node: Node, parent: Node | None, fill: bool) -> list[str]:
@@ -342,10 +382,10 @@ def build_design_area(
         return e.local_position.x + x / view.scale, e.local_position.y + y / view.scale
 
     def at_the_end(container: Node) -> _Spot:
-        children = container.children
-        if not children:
-            return _Spot(container, 0, container.id)
-        return beside(container, len(children) - 1, True)
+        seen = _drawn_in(container)
+        if not seen:
+            return _Spot(container, len(container.children), container.id)
+        return beside(container, container.children.index(seen[-1]), True)
 
     def abreast(container: Node, point: tuple[float, float]) -> _Spot | None:
         """The place at the height of the mouse in a Column, or at its left in a Row. Beside a
@@ -355,17 +395,20 @@ def build_design_area(
             return None
         if props.get("alignment", "start") != "start":
             return None
-        start = inset(container)[axis]
+        bars = _bars(container)
+        start = 0 if bars else inset(container)[axis]
         for i, child in enumerate(container.children):
+            if child.type == "ContextMenu":
+                continue
             end = start + sizes.get(child.id, (0, 0))[axis]
             if point[axis] < end:
-                spec = get_spec(child.type)
                 inner = ops.open_tab(child, state.shown_tabs) if child.type == "TabView" else child
-                into = spec is not None and spec.is_container and child.type != "Stack" and inner
+                into = _holds(child) and child.type != "Stack" and inner
                 if into and start + _EDGE < point[axis] < end - _EDGE:
                     return at_the_end(inner)
                 return beside(container, i, point[axis] > (start + end) / 2)
-            start = end + props.get("spacing", 10)
+            spacing = 4 if container.type == "ToolBar" else 10
+            start = end + (0 if i < bars - 1 else props.get("spacing", spacing))
         return at_the_end(container)
 
     def inset(container: Node) -> tuple[int, int]:
@@ -576,8 +619,7 @@ def build_design_area(
         `expand` would turn the area into a grey box, so the node keeps its natural size.
         `disabled`: one of its containers is; `fills_height`: it has the free height."""
         props = node.props
-        spec = get_spec(node.type)
-        is_container = spec is not None and spec.is_container
+        is_container = _holds(node)
         disabled = disabled or bool(props.get("disabled", False))
         if parent is not None and parent.type == "Stack":
             left, top, right, bottom = (props.get(side) is not None for side in SIDES)
@@ -591,10 +633,11 @@ def build_design_area(
         places[node.id] = (node, parent, index)
         children: list[ft.Control] = []
         wrap, scroll = props.get("wrap", False), props.get("scroll", False)
-        for i, child in enumerate(node.children if is_container else ()):
+        for child in _drawn_in(node):
+            i = node.children.index(child)
             can_fill, w, h = False, width, False
             expand = bool(child.props.get("expand", False))
-            if node.type == "Row":
+            if node.type in ("Row", "ToolBar"):
                 can_fill = width and not wrap and not scroll
                 w, h = can_fill and expand or bool(wrap), height
             elif node.type in ("Form", "Column", "Tab", "Dialog"):
@@ -602,7 +645,7 @@ def build_design_area(
                 h = can_fill and expand
             elif node.type == "TabView":
                 h = height and fills
-            tall = can_fill and expand and node.type != "Row"
+            tall = can_fill and expand and node.type not in ("Row", "ToolBar")
             children.append(render(child, w, h, can_fill, disabled, tall, node, i))
         parent_type = parent.type if parent else None
         shell = (node.type, parent_type)
@@ -652,12 +695,19 @@ def build_design_area(
     ) -> _Drawn:
         """The component as in the app, in the place it already has if there is one."""
         props, parent_type = node.props, shell[1]
-        is_container = get_spec(node.type) is not None and get_spec(node.type).is_container
+        is_container = _holds(node)
         if is_container and not children and node.type != "TabView":
             hint = ft.Text(TEXT["drop_here"], size=11, no_wrap=True)
             center = ft.Alignment.CENTER
             children = [ft.Container(hint, width=60, height=40, alignment=center, col=99)]
-        if each is not None and node.type in _KEPT:
+        kept = each is not None and node.type in _KEPT
+        if kept and node.type == "Form":  # its bars are not with the rest
+            kept = not _bars(node) and each.box is each.control
+        if node.type == "MenuBar":
+            control, box = _menu_bar(node, children)
+        elif node.type == "Menu":
+            control, box = _menu(node)
+        elif kept:
             control, box = each.control, each.box
             if not _same(control.controls, children):
                 control.controls = children
@@ -710,6 +760,7 @@ def build_design_area(
         elif node.type == "Form" and each is not None:
             body = each.body
             body.bgcolor = flet_color(props.get("bgcolor"))
+            body.content, body.padding = box, page_padding(box, _PAGE_PADDING)
         elif node.type == "Form":
             body = root_box(node, box)
         if each is None:

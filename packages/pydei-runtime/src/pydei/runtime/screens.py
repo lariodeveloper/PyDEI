@@ -8,6 +8,7 @@ from collections.abc import Callable
 from importlib import import_module
 from typing import TYPE_CHECKING
 
+from . import menus
 from .events import Event, dispatch, report_error
 
 if TYPE_CHECKING:
@@ -24,7 +25,7 @@ def start(ask: Callable[[], None]) -> None:
     """A window opens."""
     global guard
     guard = ask
-    for found in (roots, _in_sight, _placed):
+    for found in (roots, _in_sight, _placed, menus.opened):
         found.clear()
 
 
@@ -115,7 +116,7 @@ async def _call(form: "Form", event: str) -> None:
 
 
 async def press(form: "Form", role: str) -> bool:
-    """Click the button with this role, in the screens first. False: there is none."""
+    """Click the button with this role or shortcut, in the screens first. False: there is none."""
     for view in views_in_sight(form):
         if view.form is not None and await press(view.form, role):
             return True

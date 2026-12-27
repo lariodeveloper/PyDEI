@@ -80,7 +80,7 @@ async def later(turns=5):
 
 
 def key(name, form=None):
-    return dialog.on_key(SimpleNamespace(key=name), form)
+    return dialog.on_key(SimpleNamespace(key=name, ctrl=False, alt=False, shift=False), form)
 
 
 def test_result_of_a_button(make, page):

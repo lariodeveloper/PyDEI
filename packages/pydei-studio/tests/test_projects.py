@@ -180,11 +180,31 @@ def test_standard_project(tmp_path, shown):
     assert shown == [] and (root / "src" / "db" / "models" / "__init__.py").exists()
 
 
-def test_the_custom_option_is_off(tmp_path):
+def test_custom_project_with_what_was_picked(tmp_path, shown):
+    async def scenario():
+        start = screen(tmp_path, tmp_path / "new")
+        start.show_custom()
+        start.pick_library("database", True)
+        needed = start.libraries["folders"]
+        assert needed.value and needed.disabled  # the database is kept in the app's folder
+        assert not start.libraries["database"].disabled
+        start.pick_library("database", False)
+        assert not needed.value and not needed.disabled
+        start.pick_library("spreadsheets", True)
+        await start.custom()
+        return start.chosen.result()
+
+    root = asyncio.run(scenario()).root
+    text = (root / "pyproject.toml").read_text(encoding="utf-8")
+    assert shown == [] and "openpyxl" in text and "sqlalchemy" not in text
+    assert not (root / "src" / "db").exists() and (root / "src" / "reports").exists()
+
+
+def test_every_kind_of_project_is_on(tmp_path):
     async def scenario():
         start = screen(tmp_path)
         start.show_new()
         return [option.disabled for option in start.options]
 
-    assert asyncio.run(scenario()) == [False, False, True]
+    assert not any(asyncio.run(scenario()))
     assert start_screen.WHATS_NEW  # the release notes shown on the right

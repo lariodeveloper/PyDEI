@@ -3,13 +3,13 @@
 
 import asyncio
 import shutil
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from pathlib import Path
 
 import flet as ft
 import flet.canvas as cv
 
-from pydei.designer import Project
+from pydei.designer import LIBRARIES, Project, with_needed
 
 from . import projects
 from .strings import RELEASES_URL, TEXT, WHATS_NEW
@@ -72,10 +72,13 @@ class StartScreen:
         self.options = [
             self._option("standard_project", ft.Icons.FOLDER_OUTLINED, self.standard),
             self._option("blank_project", ft.Icons.INSERT_DRIVE_FILE_OUTLINED, self.blank),
-            self._option("custom_project", ft.Icons.CHECKLIST),
+            self._option("custom_project", ft.Icons.CHECKLIST, self.show_custom),
         ]
+        self.picked: set[str] = set()  # by the person; what those need is marked too
+        self.libraries = {key: self._library(key) for key in LIBRARIES}
         self.body = ft.Container(expand=True)
         self._start, self._new = self._start_view(), self._new_view()
+        self._custom = self._custom_view()
         self.show_start()
 
     async def choose(self) -> Project:
@@ -104,6 +107,10 @@ class StartScreen:
 
     def show_new(self, e: ft.Event | None = None) -> None:
         self.body.content = self._new
+        self.page.update()
+
+    def show_custom(self, e: ft.Event | None = None) -> None:
+        self.body.content = self._custom
         self.page.update()
 
     async def _open(self, title: str | None, action: Callable, path: Path | None = None) -> None:
@@ -135,17 +142,29 @@ class StartScreen:
         await self._open(None, self._find, root)
 
     async def standard(self, e: ft.Event | None = None) -> None:
-        await self._create(standard=True)
+        await self._create(LIBRARIES)
 
     async def blank(self, e: ft.Event | None = None) -> None:
-        await self._create(standard=False)
+        await self._create(None)
 
-    async def _create(self, standard: bool) -> None:
+    async def custom(self, e: ft.Event | None = None) -> None:
+        await self._create(set(self.picked))
+
+    async def _create(self, libraries: Iterable[str] | None) -> None:
         async def create(page: ft.Page, folder: Path) -> Project | None:
             git = bool(self.use_git.value)
-            return await projects.create(page, self.studio, folder, git, standard)
+            return await projects.create(page, self.studio, folder, git, libraries)
 
         await self._open(TEXT["choose_new_folder"], create)
+
+    def pick_library(self, key: str, picked: bool) -> None:
+        """Mark a library and what it needs, which can't be unmarked while it is there."""
+        (self.picked.add if picked else self.picked.discard)(key)
+        marked = with_needed(self.picked)
+        for name, box in self.libraries.items():
+            box.value = name in marked
+            box.disabled = name in with_needed(self.picked - {name})
+        self.page.update()
 
     def _start_view(self) -> ft.Control:
         size = ft.TextStyle(size=15, weight=ft.FontWeight.W_600)
@@ -244,38 +263,78 @@ class StartScreen:
             border=ft.Border.only(left=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
         )
 
-    def _option(self, name: str, icon: ft.IconData, on_click=None) -> ft.OutlinedButton:
-        """A kind of project; without `on_click` it is not available yet."""
-        color = ft.Colors.ON_SURFACE if on_click else ft.Colors.ON_SURFACE_VARIANT
+    def _option(self, name: str, icon: ft.IconData, on_click: Callable) -> ft.OutlinedButton:
+        """A kind of project."""
         texts = [
-            ft.Text(TEXT[name], size=16, weight=ft.FontWeight.W_600, color=color),
-            ft.Text(TEXT[f"{name}_text"], size=14, weight=ft.FontWeight.NORMAL, color=color),
+            ft.Text(TEXT[name], size=16, weight=ft.FontWeight.W_600),
+            ft.Text(TEXT[f"{name}_text"], size=14, weight=ft.FontWeight.NORMAL),
         ]
-        row: list[ft.Control] = [
-            ft.Icon(icon, size=32, color=color),
-            ft.Column(texts, spacing=4, expand=True),
-        ]
-        if on_click is None:
-            row.append(
-                ft.Text(
-                    TEXT["not_available"],
-                    size=13,
-                    weight=ft.FontWeight.NORMAL,
-                    color=ft.Colors.ON_SURFACE,
-                )
-            )
-        border = ft.Colors.PRIMARY if on_click else ft.Colors.OUTLINE_VARIANT
         return ft.OutlinedButton(
-            content=ft.Row(row, spacing=20),
-            disabled=on_click is None,
+            content=ft.Row(
+                [ft.Icon(icon, size=32), ft.Column(texts, spacing=4, expand=True)], spacing=20
+            ),
             on_click=on_click,
             style=ft.ButtonStyle(
                 shape=ft.RoundedRectangleBorder(radius=4),
-                bgcolor=ft.Colors.SECONDARY_CONTAINER if on_click else None,
-                side=ft.BorderSide(1, border),
+                color=ft.Colors.ON_SURFACE,
+                icon_color=ft.Colors.ON_SURFACE,
+                bgcolor=ft.Colors.SECONDARY_CONTAINER,
+                side=ft.BorderSide(1, ft.Colors.PRIMARY),
                 padding=ft.Padding.symmetric(horizontal=20, vertical=18),
             ),
         )
+
+    def _library(self, key: str) -> ft.Checkbox:
+        return ft.Checkbox(
+            label=TEXT[f"library_{key}"],
+            value=False,
+            active_color=ft.Colors.SECONDARY,
+            check_color=ft.Colors.ON_SECONDARY,
+            label_style=ft.TextStyle(size=15, weight=ft.FontWeight.W_600),
+            on_change=lambda e: self.pick_library(key, bool(e.control.value)),
+        )
+
+    def _custom_view(self) -> ft.Control:
+        """The title and the button stay in place; only the list scrolls."""
+        rows = [
+            ft.Row(
+                [
+                    ft.Container(box, width=170),
+                    ft.Text(TEXT[f"library_{key}_text"], size=14, expand=True),
+                ]
+            )
+            for key, box in self.libraries.items()
+        ]
+        choose = ft.FilledButton(
+            TEXT["choose_folder"],
+            on_click=self.custom,
+            height=40,
+            style=ft.ButtonStyle(
+                shape=ft.RoundedRectangleBorder(radius=4),
+                bgcolor=ft.Colors.SECONDARY,
+                color=ft.Colors.ON_SECONDARY,
+            ),
+        )
+        form = ft.Column(
+            [
+                ft.Row([ft.TextButton(TEXT["back"], ft.Icons.ARROW_BACK, on_click=self.show_new)]),
+                ft.Text(TEXT["custom_project"], size=28, weight=ft.FontWeight.W_600),
+                ft.Text(TEXT["custom_text"], size=14),
+                ft.Container(
+                    ft.Column(rows, spacing=4, scroll=ft.ScrollMode.AUTO),
+                    border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                    border_radius=4,
+                    padding=12,
+                    expand=True,
+                ),
+                ft.Text(TEXT["custom_folder_next"], size=14),
+                ft.Row([choose], alignment=ft.MainAxisAlignment.END),
+            ],
+            width=680,
+            spacing=12,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
+        return ft.Container(form, alignment=ft.Alignment.CENTER, padding=32)
 
     def _new_view(self) -> ft.Control:
         git_text = TEXT["no_git"] if self.use_git.disabled else TEXT["use_git_text"]

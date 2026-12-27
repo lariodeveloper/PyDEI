@@ -4,6 +4,7 @@
 import asyncio
 import subprocess
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 import flet as ft
@@ -88,7 +89,7 @@ async def ask_trust(page: ft.Page, studio, project: Project) -> bool:
 
 
 async def create(
-    page: ft.Page, studio, path: Path, git: bool, standard: bool = False
+    page: ft.Page, studio, path: Path, git: bool, libraries: Iterable[str] | None = None
 ) -> Project | None:
     """A new project in `path`; None after showing why it was not created."""
     runtime_dir = find_runtime_dir()
@@ -97,7 +98,7 @@ async def create(
         return None
     try:
         name = project_name_from_folder(path)
-        project = create_project(path, name, runtime_dir, gitignore=git, standard=standard)
+        project = create_project(path, name, runtime_dir, gitignore=git, libraries=libraries)
     except (ProjectError, OSError) as exc:
         await show_error(page, TEXT["new_project"], str(exc))
         return None

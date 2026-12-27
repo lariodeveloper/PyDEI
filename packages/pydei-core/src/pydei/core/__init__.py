@@ -4,6 +4,7 @@ from .model import SCHEMA_VERSION, FormDocument, Node
 from .registry import (
     COLOR_ROLES,
     COLUMN_FIELDS,
+    COLUMN_FORMATS,
     PROP_CATEGORIES,
     REGISTRY,
     ROOTS,
@@ -36,6 +37,7 @@ from .validation import (
 __all__ = [
     "COLOR_ROLES",
     "COLUMN_FIELDS",
+    "COLUMN_FORMATS",
     "PROP_CATEGORIES",
     "REGISTRY",
     "ROOTS",

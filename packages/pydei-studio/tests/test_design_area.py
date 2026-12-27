@@ -1,6 +1,7 @@
 """`expand` on the design canvas (spec 2026-12-24-inspector-redesign)."""
 
 import asyncio
+from datetime import date
 from types import SimpleNamespace
 
 import flet as ft
@@ -530,9 +531,18 @@ def test_a_table_in_the_canvas(state):
 
     assert "table1: add its columns in the Inspector" in shown()
     ops.set_prop(state.doc, table.id, "columns", [{"title": "Name"}, {"title": ""}])
-    assert shown() == ["Name", "", "Name 1", "1", "Name 2", "2", "Name 3", "3"]
+    *rows, _ = shown()  # and the pages, not visible
+    assert rows == ["Name", "", "Name 1", "1", "Name 2", "2", "Name 3", "3"]
     view = drawn(build_design_area(state, None), TableView)
     assert not view.keys.can_request_focus
+    kinds = [{"title": "Paid", "format": "number"}, {"title": "Due", "format": "date"}]
+    ops.set_prop(state.doc, table.id, "columns", kinds)
+    ops.set_prop(state.doc, table.id, "page_size", 2)
+    view = drawn(build_design_area(state, None), TableView)
+    assert view.rows[0] == (1234.5, date(2026, 12, 1)) and len(view.shown) == 2
+    assert all(button.disabled for button in view.footer.controls[1:])
+    ops.set_prop(state.doc, table.id, "page_size", 0)
+    ops.set_prop(state.doc, table.id, "columns", [{"title": "Name"}])
     [row] = fill(state, "Row")
     row.children = [table]
     assert shown() == ["table1: set its width, or turn on expand"]

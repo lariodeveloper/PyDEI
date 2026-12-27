@@ -28,6 +28,7 @@ EVENT_ATTRS: dict[tuple[str, str], str] = {
     ("TabView", "on_change"): "on_change",
     ("Table", "on_select"): "on_select",
     ("Table", "on_open"): "on_open",
+    ("Table", "on_check"): "on_check",
     **{
         (type_name, event): event
         for type_name in (
@@ -224,8 +225,8 @@ def apply_prop(
         return box
     if type_name == "Button" and name in ("default", "cancel", "result"):
         return box  # read when a key or a click needs them
-    if type_name == "Table" and name == "columns":
-        control.set_columns(value)
+    if type_name == "Table" and name in ("columns", "multi_select", "page_size"):
+        getattr(control, f"set_{name}")(value)
         return box
     if type_name == "Table" and name == "autofocus":
         control.keys.autofocus = value

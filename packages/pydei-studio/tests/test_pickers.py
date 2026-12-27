@@ -156,18 +156,18 @@ def test_write_the_columns():
             dialog.actions[0].on_click(None)
 
         [error] = [t for t in every(dialog.content, ft.Text) if t.color == ft.Colors.ERROR]
-        ((title, width),) = lines()
+        ((title, width, _),) = lines()
         assert (title.value, width.value) == ("Name", "80")
         width.value = "wide"
         accept()
-        assert error.value == "wide: a width must be a whole number"
+        assert error.value == "wide: it must be a whole number"
         width.value = "0"
         accept()
         assert "1 or more" in error.value
         width.value = " "
         title.on_submit(None)  # Enter: another one
         lines()[1][0].value = "Age"
-        [_, align] = every(dialog.content, ft.Dropdown)
+        [_, _, align, _] = every(dialog.content, ft.Dropdown)
         align.value = "end"
         press(1, 0)  # up
         press(1, 0)
@@ -184,11 +184,39 @@ def test_write_the_columns():
 
 def test_the_first_column():
     def act(dialog):
-        title, width = every(dialog.content, ft.TextField)
+        title, width, _ = every(dialog.content, ft.TextField)
         title.value, width.value = "Name", "90"
         dialog.actions[0].on_click(None)
 
     assert answer(pickers.pick_columns, None, act) == [{"title": "Name", "width": 90}]
+
+
+def test_the_format_of_a_column():
+    def act(dialog):
+        [error] = [t for t in every(dialog.content, ft.Text) if t.color == ft.Colors.ERROR]
+        *_, decimals = every(dialog.content, ft.TextField)
+        align, kind = every(dialog.content, ft.Dropdown)
+        assert decimals.disabled
+
+        def choose(value):
+            kind.value = value
+            kind.on_select(None)
+
+        choose("number")
+        assert align.value == "end" and not decimals.disabled
+        choose("date")
+        assert align.value == "start" and decimals.disabled
+        choose("number")
+        decimals.value = "two"
+        dialog.actions[0].on_click(None)
+        assert error.value == "two: it must be a whole number"
+        decimals.value = "0"
+        dialog.actions[0].on_click(None)
+
+    amount = {"title": "Amount", "align": "end", "format": "number", "decimals": 0}
+    assert answer(pickers.pick_columns, ({"title": "Amount"},), act) == [amount]
+    accept = lambda dialog: dialog.actions[0].on_click(None)  # noqa: E731
+    assert answer(pickers.pick_columns, (amount,), accept) == [amount]
 
 
 def test_choose_a_date():

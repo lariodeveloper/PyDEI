@@ -111,10 +111,11 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Preview: menu do Select | O menu aberto não acompanha o zoom: a 50% ele abre no tamanho normal, maior que o campo. A 100% está certo. | Quando incomodar |
 | Preview ao lado do desenho | O preview fica no lugar da área de design. Vê-los lado a lado pede uma terceira janela. | Quando fizer falta |
 | Preview: diálogo de altura automática | Puxar a altura o monta de novo, e o que foi digitado se perde. | Quando incomodar |
-| Table: paginação | A Table cria todas as linhas: cerca de 0,33 s para 1 000 (a `ft.DataTable` leva 0,25 s). Paginar ou carregar por partes fica para quando incomodar. | Quando incomodar |
-| Table: ordenar e selecionar várias | Clicar no cabeçalho não ordena, e só uma linha pode ser selecionada. | 0.4 (tarefa 24) |
-| Table: conteúdo das células | Só texto: sem edição na célula, botões, imagens nem formato de número ou data. O código entrega o texto pronto. | Quando fizer falta |
-| Table: colunas largas demais | Se as larguras fixas passam da largura da tabela, o que sobra é cortado, sem rolagem horizontal. | 0.4 (tarefa 24) |
+| Table: páginas vindas do banco | `page_size` cria só as linhas da página, mas `rows` precisa da lista inteira na memória. Para centenas de milhares de registros, cada página e a ordem teriam de vir do banco, com um evento. | Quando incomodar |
+| Table: ordem pelo teclado e pelo código | Só o clique no cabeçalho ordena. O código pode entregar a lista já ordenada, mas a seta não aparece. | 1.0 (acessibilidade) |
+| Table: conteúdo das células | Só texto, número e data: sem edição na célula, botões, imagens nem cor em uma célula só. | Quando fizer falta |
+| Table: largura das colunas | A pessoa que usa o aplicativo não muda a largura arrastando o cabeçalho. | Quando fizer falta |
+| Table: barra vertical com rolagem horizontal | A barra vertical fica na borda direita do conteúdo, e só aparece quando se rola até lá. | Quando incomodar |
 | Table: leitor de tela | O foco fica num campo invisível, que não anuncia a linha selecionada. | 1.0 (acessibilidade) |
 | Dialog: título pelo código | `title` e as outras propriedades da raiz só mudam no designer, também no Form. | Quando fizer falta |
 | Mensagens: textos dos botões | `show_message` e `confirm` mostram sempre OK e Cancel. | Com a internacionalização |

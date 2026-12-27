@@ -13,6 +13,7 @@ from .model import SCHEMA_VERSION, FormDocument, Node
 from .registry import (
     COLOR_ROLES,
     COLUMN_FIELDS,
+    COLUMN_FORMATS,
     MASK_SLOTS,
     ROOTS,
     SIDES,
@@ -125,13 +126,17 @@ def _check_columns(value: object) -> str | None:
         for name in column:
             if name not in COLUMN_FIELDS:
                 return f"{name!r} is not one of: {', '.join(COLUMN_FIELDS)}"
-        title, width, align = (column.get(name) for name in COLUMN_FIELDS)
+        title, width, align, kind, decimals = (column.get(name) for name in COLUMN_FIELDS)
         if not isinstance(title, str) or len(title.splitlines()) > 1:
             return "a title must be a text in one line"
         if width is not None and not (_is_int(width) and width > 0):
             return "a width must be a whole number, 1 or more"
         if align is not None and align not in TEXT_ALIGN:
             return f"{align!r} is not one of: {', '.join(TEXT_ALIGN)}"
+        if kind is not None and kind not in COLUMN_FORMATS:
+            return f"{kind!r} is not one of: {', '.join(COLUMN_FORMATS)}"
+        if decimals is not None and not (_is_int(decimals) and 0 <= decimals <= 20):
+            return "decimals must be a whole number, from 0 to 20"
     return None
 
 

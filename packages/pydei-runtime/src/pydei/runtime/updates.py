@@ -76,10 +76,15 @@ def _update_waiting() -> None:
         _update_if_open(control)
 
 
+def flush() -> None:
+    """Send now what was changed: what is asked of a control comes after it."""
+    if _on_loop():
+        _update_waiting()
+
+
 def reach(control: ft.Control) -> None:
     """The user's code took this Flet control, and may change it with no notice."""
-    if _on_loop():
-        _update_waiting()  # what it asks of the control comes after what was assigned before
+    flush()
     reached = _reached.get()
     if reached is not None:
         reached[id(control)] = control

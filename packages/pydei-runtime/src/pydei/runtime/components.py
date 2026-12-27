@@ -1,17 +1,17 @@
 """PyDEI components: typed wrappers over Flet controls used by the user's code."""
 
-from collections.abc import Hashable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import NoReturn
 
 import flet as ft
 
-from pydei.core import Node, PropSpec, check_props, check_value, node_props
+from pydei.core import Color, Node, PropSpec, check_props, check_value, node_props
 
 from .mask_edit import MaskEdit
 from .numbers import rounded
-from .renderer import apply_prop
+from .renderer import apply_prop, flet_color
 from .select_field import SearchField, SelectField, has_option
 from .table import TableView
 from .typed_field import TypedField
@@ -430,16 +430,20 @@ class Image(_Visual):
 
 
 class Table(_Visual):
-    """Rows of text in `columns`. Put the data in `rows`; the row chosen is in `selected_index`."""
+    """Rows of values in `columns`. Put the data in `rows`; the row chosen is in `selected_index`.
+    The number of a row is always the one it has in `rows`, in any order on screen."""
 
     _control: TableView
+    _row_color: Callable[[Sequence[object]], str | None] | None = None
     columns: Sequence[Mapping[str, object]]
     height: int
     disabled: bool
     autofocus: bool
+    multi_select: bool
+    page_size: int
 
     def __dir__(self) -> list[str]:
-        return [*super().__dir__(), "rows", "selected_index"]
+        return [*super().__dir__(), "rows", "selected_index", "checked_rows", "row_color"]
 
     @property
     def rows(self) -> Sequence[Sequence[object]]:
@@ -460,9 +464,54 @@ class Table(_Visual):
             if count > columns:
                 message = f"row {i} has {count} values, for {columns} columns"
                 raise ValueError(f"{self.name}.rows: {message}")
-        self._control.set_rows(tuple(rows))
-        request_update(self._control)
-        request_update(self._control.list)
+        self._control.set_rows(tuple(rows), self._colors(rows, self._row_color))
+
+    @property
+    def row_color(self) -> Callable[[Sequence[object]], str | None] | None:
+        """A function that gives the color of the text of each row, or None for the usual one:
+        table.row_color = lambda row: "error" if row[1] < 0 else None"""
+        return self._row_color
+
+    @row_color.setter
+    def row_color(self, value: Callable[[Sequence[object]], str | None] | None) -> None:
+        if value is not None and not callable(value):
+            kind = type(value).__name__
+            raise TypeError(f"{self.name}.row_color: expected a function, got {kind}")
+        self._control.set_colors(self._colors(self.rows, value))
+        object.__setattr__(self, "_row_color", value)
+
+    def _colors(
+        self, rows: Sequence[Sequence[object]], function: Callable | None
+    ) -> list[str | None]:
+        """Now, and not when a row shows: an error stops the user's own method."""
+        found = [function(row) if function else None for row in rows]
+        for color in {*found}:
+            if message := check_value(PropSpec("row_color", Color, None), color):
+                raise ValueError(f"{self.name}.row_color: {message}")
+        return [flet_color(color) for color in found]
+
+    def _check_row(self, name: str, value: object) -> None:
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise TypeError(f"{self.name}.{name}: expected int, got {type(value).__name__}")
+        if not 0 <= value < len(self.rows):
+            raise ValueError(f"{self.name}.{name}: there is no row {value}")
+
+    @property
+    def checked_rows(self) -> tuple[int, ...]:
+        """The numbers of the rows with a check mark, from 0. It needs `multi_select`."""
+        return tuple(sorted(self._control.checked))
+
+    @checked_rows.setter
+    def checked_rows(self, value: Iterable[int]) -> None:
+        if not isinstance(value, Iterable):
+            kind = type(value).__name__
+            raise TypeError(f"{self.name}.checked_rows: expected a list of rows, got {kind}")
+        rows = [*value]
+        if rows and not self.multi_select:
+            raise ValueError(f"{self.name}.checked_rows: turn on multi_select first")
+        for row in rows:
+            self._check_row("checked_rows", row)
+        self._control.set_checked({*rows})
 
     @property
     def selected_index(self) -> int | None:
@@ -472,11 +521,8 @@ class Table(_Visual):
     @selected_index.setter
     def selected_index(self, value: int | None) -> None:
         if value is not None:
-            if not isinstance(value, int) or isinstance(value, bool):
-                kind = type(value).__name__
-                raise TypeError(f"{self.name}.selected_index: expected int, got {kind}")
-            if not 0 <= value < len(self.rows):
-                raise ValueError(f"{self.name}.selected_index: there is no row {value}")
+            self._check_row("selected_index", value)
+            self._control.open_page_of(value)
         self._control.select(value)
         run_on_page(self._control, self._control.show_selected)
 

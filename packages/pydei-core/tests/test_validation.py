@@ -292,12 +292,23 @@ def test_tabs_only_in_a_tab_view():
         ("Name", "expected a list of columns, got str"),
         (["Name"], "each column must be like {'title': 'Name'}"),
         ([{"width": 80}], "each column must be like {'title': 'Name'}"),
-        ([{"title": "Name", "size": 8}], "'size' is not one of: title, width, align"),
+        (
+            [{"title": "Name", "size": 8}],
+            "'size' is not one of: title, width, align, format, decimals",
+        ),
         ([{"title": "a\nb"}], "a title must be a text in one line"),
         ([{"title": 3}], "a title must be a text in one line"),
         ([{"title": "Name", "width": 0}], "a width must be a whole number, 1 or more"),
         ([{"title": "Name", "width": True}], "a width must be a whole number, 1 or more"),
         ([{"title": "Name", "align": "left"}], "'left' is not one of: start, center, end"),
+        (
+            [{"title": "Paid", "format": "number", "decimals": 0}, {"title": "", "format": None}],
+            None,
+        ),
+        ([{"title": "Due", "format": "money"}], "'money' is not one of: text, number, date"),
+        ([{"title": "Due", "decimals": -1}], "decimals must be a whole number, from 0 to 20"),
+        ([{"title": "Due", "decimals": 21}], "decimals must be a whole number, from 0 to 20"),
+        ([{"title": "Due", "decimals": "2"}], "decimals must be a whole number, from 0 to 20"),
     ],
 )
 def test_columns(value, message):

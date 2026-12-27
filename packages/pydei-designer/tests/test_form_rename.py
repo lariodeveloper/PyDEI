@@ -15,6 +15,7 @@ from pydei.designer import (
     form_rename,
     generate_ui_module,
     load_project,
+    ops,
     plan_form_rename,
     rename_form,
     save_run_configs,
@@ -229,3 +230,20 @@ def test_set_main_form_refuses_what_it_cannot_edit(tmp_path):
     file.write_text('[tool.pydei]\n"main_form" = "a"\n')
     with pytest.raises(ProjectError, match="safely"):
         set_main_form(tmp_path, "b")
+
+
+def test_the_forms_that_show_it(project):
+    folder = project.main_form.parent
+    create_form(folder, "customers")
+    create_form(folder, "bills")
+    main, _ = load_form(project.main_form)
+    view = ops.add_component(main, "FormView", main.form.children[0].id, 0)
+    assert view.props == {"expand": True}
+    view.props["form"] = "customers"
+    save_form(main, project.main_form)
+    plan = plan_form_rename(project, folder / "customers.pydeiform", "people")
+    assert plan.views == [project.main_form]
+    rename_form(project, plan)
+    main, _ = load_form(project.main_form)
+    assert main.form.children[0].children[0].props["form"] == "people"
+    assert plan_form_rename(project, folder / "bills.pydeiform", "debts").views == []

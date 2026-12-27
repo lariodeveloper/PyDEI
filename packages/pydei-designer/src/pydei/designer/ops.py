@@ -97,7 +97,9 @@ def add_component(
     _insert(parent, index, [node])
     if at is not None:
         _set_place(node, *at)
-    if type_name == "Tab":
+    if type_name == "FormView":
+        node.props["expand"] = True
+    elif type_name == "Tab":
         node.props["label"] = f"Tab {node.name.removeprefix('tab')}"
     elif type_name == "TabView":
         for i in range(2):
@@ -349,6 +351,14 @@ def rename_method(doc: FormDocument, old: str, new: str) -> None:
         raise OperationError(f"Invalid method name {new!r}")
     for node in doc.iter_nodes():
         node.events = {e: new if m == old else m for e, m in node.events.items()}
+
+
+def rename_shown_form(doc: FormDocument, old: str, new: str) -> bool:
+    """The FormViews that show the form `old` show `new`. False: there are none."""
+    views = [n for n in doc.iter_nodes() if n.type == "FormView" and n.props.get("form") == old]
+    for node in views:
+        node.props["form"] = new
+    return bool(views)
 
 
 def set_event(doc: FormDocument, node_id: str, event: str, method_name: str) -> None:

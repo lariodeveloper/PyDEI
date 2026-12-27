@@ -23,6 +23,7 @@ _ICONS = {
     "Row": ft.Icons.VIEW_COLUMN_OUTLINED,
     "Grid": ft.Icons.GRID_VIEW,
     "Stack": ft.Icons.LAYERS_OUTLINED,
+    "FormView": ft.Icons.FEATURED_PLAY_LIST_OUTLINED,
     "TabView": ft.Icons.TAB,
     "Tab": ft.Icons.TAB_UNSELECTED,
     "Label": ft.Icons.TITLE,

@@ -180,6 +180,15 @@ def root_box(form: Node, box: ft.Container) -> ft.Container:
     return box
 
 
+def show_place(name: str, form: str, control: ft.Container) -> None:
+    """A FormView without its form."""
+    text = TEXT["form_view_chosen" if form else "form_view"].format(name=name, form=form)
+    color = ft.Colors.ON_SURFACE_VARIANT
+    control.content = ft.Text(text, size=11, color=color)
+    control.alignment, control.padding = ft.Alignment.CENTER, 8
+    control.border = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
+
+
 def sample_rows(table: TableView) -> None:
     """The rows come from the code: these show what the columns are like."""
 
@@ -664,6 +673,8 @@ def build_design_area(
             control.on_change = None
             tabs = [tab.id for tab in node.children]
             control.content.controls[0].on_click = lambda e: on_click(tabs[int(e.data)])
+        elif node.type == "FormView":
+            show_place(node.name, props.get("form", ""), control)
         elif node.type in ("Grid", "Table") and not width:
             text = TEXT["needs_width"].format(name=node.name)
             box.content = ft.Text(text, size=11, color=ft.Colors.ERROR)

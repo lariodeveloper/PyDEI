@@ -7,7 +7,7 @@ import flet as ft
 import pytest
 
 from pydei.core import get_spec
-from pydei.designer import FormMethods, create_project, ops
+from pydei.designer import FormMethods, create_form, create_project, ops
 from pydei.studio.environment import find_runtime_dir
 from pydei.studio.inspector import Inspector
 from pydei.studio.state import StudioState
@@ -566,3 +566,20 @@ def test_the_mask_of_a_text_field(state, inspector, monkeypatch):
     assert "'9' cannot be in a mask" in inspector.editors["mask"].error
     press(inspector.pickers["mask"])
     assert "mask" not in field.props
+
+
+def test_choose_the_form_of_a_view(state, inspector):
+    folder = state.form_path.parent
+    create_form(folder, "people")
+    create_form(folder, "ask", "Dialog")
+    view = add(state, "FormView")
+    editor = inspector.editors["form"]
+    assert [option.text for option in editor.options] == [TEXT["form_from_code"], "people"]
+    editor.value = "people"
+    editor.on_select(None)
+    assert view.props["form"] == "people"
+    state.apply(ops.set_prop, view.id, "form", "gone")  # its file was deleted
+    assert editor.value == "gone" and editor.options[-1].key == "gone"
+    editor.value = editor.options[0].key
+    editor.on_select(None)
+    assert "form" not in view.props and editor.value == editor.options[0].key

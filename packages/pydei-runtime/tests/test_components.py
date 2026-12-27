@@ -74,6 +74,7 @@ def test_every_property_is_typed():
     """The editor completes `self.label1.` from these annotations."""
     for name, cls in COMPONENT_CLASSES.items():
         typed = {k for c in cls.__mro__ for k in getattr(c, "__annotations__", {})}
+        typed |= {"form"} if name == "FormView" else set()  # it is a Python property
         assert {p.name for p in REGISTRY[name].props} <= typed
         if name != "Tab":
             given = {p.name for spec in REGISTRY.values() for p in spec.child_props}

@@ -117,6 +117,9 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Table: largura das colunas | A pessoa que usa o aplicativo não muda a largura arrastando o cabeçalho. | Quando fizer falta |
 | Table: barra vertical com rolagem horizontal | A barra vertical fica na borda direita do conteúdo, e só aparece quando se rola até lá. | Quando incomodar |
 | Table: leitor de tela | O foco fica num campo invisível, que não anuncia a linha selecionada. | 1.0 (acessibilidade) |
+| FormView: abas abertas pelo código | Uma tela em cada aba funciona com um FormView em cada Tab, no designer. O código não cria nem fecha abas, como um navegador faria. | Quando fizer falta |
+| FormView: rolagem de uma Column ou Row | Uma tela que volta mostra as colunas com `scroll` no começo. A Table volta para onde estava. | Quando incomodar |
+| FormView: abrir a tela pelo canvas | Um duplo clique na área não abre o formulário escolhido; é preciso abri-lo no Explorer. | Quando incomodar |
 | Dialog: título pelo código | `title` e as outras propriedades da raiz só mudam no designer, também no Form. | Quando fizer falta |
 | Mensagens: textos dos botões | `show_message` e `confirm` mostram sempre OK e Cancel. | Com a internacionalização |
 | Teclas do app | O runtime usa `page.on_keyboard_event` para Esc, Enter e as setas da Table. Um app que troca esse evento pelo `.control` perde essas teclas. | 0.4 (tarefa 26) |

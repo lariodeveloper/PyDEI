@@ -11,14 +11,16 @@ from pydei.core.registry import (
 
 def test_registry_has_the_components():
     fields = {"TextField", "TextArea", "CheckBox", "Select", "DatePicker", "NumberField"}
-    layouts = {"Column", "Row", "Grid", "Stack", "TabView", "Tab"}
+    layouts = {"Column", "Row", "Grid", "Stack", "FormView", "TabView", "Tab"}
     roots = {"Form", "Dialog"}
     assert set(REGISTRY) == roots | {"Label", "Button", "Image", "Table"} | layouts | fields
 
 
 def test_containers():
     layouts = {t for t, s in REGISTRY.items() if s.category == "Layouts"}
-    assert {t for t, s in REGISTRY.items() if s.is_container} == {"Form", "Dialog"} | layouts
+    assert {t for t, s in REGISTRY.items() if s.is_container} == {"Form", "Dialog"} | layouts - {
+        "FormView"
+    }
 
 
 def test_a_container_gives_properties_to_its_children():
@@ -76,7 +78,17 @@ def test_common_properties():
     common |= {"margin", "padding", "bgcolor", "border_radius", "visible", "disabled", "tooltip"}
     text = {"color", "font_family", "size", "bold", "italic", "semantics_label"}
     fields = ("TextField", "TextArea", "CheckBox", "Select", "DatePicker", "NumberField")
-    for name in ("Column", "Row", "Grid", "Stack", "TabView", "Button", "Table", *fields):
+    for name in (
+        "Column",
+        "Row",
+        "Grid",
+        "Stack",
+        "FormView",
+        "TabView",
+        "Button",
+        "Table",
+        *fields,
+    ):
         assert common <= {p.name for p in get_spec(name).props}
     for name in ("Label", "Image"):
         assert common - {"disabled"} <= {p.name for p in get_spec(name).props}

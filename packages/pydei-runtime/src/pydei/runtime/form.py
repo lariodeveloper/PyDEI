@@ -1,5 +1,6 @@
 """Base class of every PyDEI form (spec 7.2)."""
 
+import asyncio
 import inspect
 import warnings
 from collections.abc import Awaitable, Callable
@@ -9,7 +10,8 @@ import flet as ft
 
 from pydei.core import Node, load_form
 
-from .components import COMPONENT_CLASSES, Button, Component
+from . import screens
+from .components import COMPONENT_CLASSES, Button, Component, FormView
 from .events import Event, dispatch, report_error
 from .renderer import EVENT_ATTRS, build_control
 from .typed_field import TypedField
@@ -22,7 +24,12 @@ class Form:
     components: dict[str, Component]
     controls: list[ft.Control]
     _page: ft.Page | None
-    _close_window: Callable[[], Awaitable[None]] | None = None  # when `on_close` has a method
+    _close_window: Callable[[], Awaitable[None]] | None = None  # when an `on_close` has a method
+    _view: FormView | None = None  # where it is, inside another form
+    _has_views = False
+    _shown: object | None = None  # another one each time it comes into sight
+    _ready = False  # its `on_load` and `on_show` have run
+    _loading: asyncio.Task | None = None
 
     def __init__(self) -> None:
         cls = next((c for c in type(self).__mro__ if "__pydeiform__" in c.__dict__), None)
@@ -49,9 +56,18 @@ class Form:
     def page(self, page: ft.Page | None) -> None:
         self._page = page
 
+    @property
+    def parent_form(self) -> "Form | None":
+        """The form this one is inside of, or None."""
+        return self._view._owner if self._view is not None else None
+
     def close(self) -> None:
-        """Close the window, like its X: the form's `on_close` can still keep it open."""
-        if self._page is not None:
+        """Close the window, like its X: the form's `on_close` can still keep it open. A form
+        inside another one only leaves it."""
+        if self._view is not None:
+            screens.forget(self)
+            self._view.form = None
+        elif self._page is not None:
             close = self._close_window or self._page.window.close
             call_on_loop(self._page.run_task, close)
 
@@ -71,6 +87,11 @@ class Form:
         component = COMPONENT_CLASSES.get(node.type, Component)(node, control, box, parent_type)
         setattr(self, node.name, component)
         self.components[node.name] = component
+        if node.type == "FormView":
+            object.__setattr__(component, "_owner", self)
+            self._has_views = True
+        elif node.type == "TabView":
+            control.on_change = self._tab_opener(control.on_change)
         submits = False
         for event, method_name in node.events.items():
             attr = EVENT_ATTRS.get((node.type, event))
@@ -83,18 +104,31 @@ class Form:
             control.on_enter = self._default_clicker(control)
         return box
 
+    def _tab_opener(self, show: Callable) -> Callable:
+        def on_change(e: object) -> bool:
+            changed = show(e)
+            screens.sight_changed()
+            return changed
+
+        return on_change
+
     def _default_clicker(self, field: ft.TextField) -> Callable:
         """Enter in a text field clicks the default button. Flutter takes the focus out of the
         field, so it goes back if the form is still there."""
 
         async def on_submit(e: object) -> None:
-            if await self._press("default") and self._stays():
-                await field.focus()
+            form = self
+            while form is not None:  # a screen with no default button uses the one around it
+                if await form._press("default"):
+                    if self._stays():
+                        await field.focus()
+                    return
+                form = form.parent_form
 
         return on_submit
 
     def _stays(self) -> bool:
-        return self._page is not None
+        return self._page is not None and (self._view is not None or self in screens.roots)
 
     def _button(self, role: str) -> Button | None:
         """The first button with the property `role`: "default" or "cancel"."""
@@ -125,10 +159,6 @@ class Form:
             return await dispatch(method, Event(event, component, data), report_error(self._page))
 
         return on_event
-
-    def load_event(self) -> Event | None:
-        """The on_load event, if the form has a method bound to it."""
-        return Event("on_load", None, None) if "on_load" in self._doc.form.events else None
 
     def handler(self, name: str) -> Callable | None:
         """The method `name` of this form, or None (with a warning) if it does not exist."""

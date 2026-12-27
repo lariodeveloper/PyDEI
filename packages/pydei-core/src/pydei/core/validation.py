@@ -21,6 +21,7 @@ from .registry import (
     Color,
     Columns,
     Date,
+    FormName,
     Mask,
     Number,
     Options,
@@ -32,7 +33,7 @@ from .registry import (
 )
 
 # Attributes and methods of pydei.runtime.Form that a component must not shadow.
-RESERVED_NAMES = frozenset({"components", "controls", "handler", "load_event", "page"})
+RESERVED_NAMES = frozenset({"components", "controls", "handler", "page", "parent_form"})
 _DIALOG_NAMES = frozenset({"close", "show", "show_async"})  # and of Dialog
 
 
@@ -55,8 +56,12 @@ def is_valid_name(name: str, root_type: str = "Form") -> bool:
     )
 
 
-def is_valid_method_name(name: str) -> bool:
+def _is_name(name: str) -> bool:
     return name.isidentifier() and not keyword.iskeyword(name)
+
+
+def is_valid_method_name(name: str) -> bool:
+    return _is_name(name)
 
 
 def _is_int(value: object) -> bool:
@@ -155,6 +160,10 @@ def check_value(prop: PropSpec, value: object) -> str | None:
         return _check_spacing(value)
     if prop.type is Date:
         return _check_date(value)
+    if prop.type is FormName:
+        if not isinstance(value, str):
+            return f"expected the name of a form, got {type(value).__name__}"
+        return f"{value!r} is not the name of a form" if value and not _is_name(value) else None
     if prop.type is Mask:
         return _check_mask(value)
     if prop.type is Number:

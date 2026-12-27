@@ -153,7 +153,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
                 state.typing = False
                 await view.keep()
                 preview.view.set_mode(view.mode)
-                preview.open(state.doc, state.project.root)
+                preview.open(state.doc, state.project.root, state.form_path)
             else:
                 await preview.press("Escape")  # closes the search of a Select
                 view.set_mode(preview.view.mode)

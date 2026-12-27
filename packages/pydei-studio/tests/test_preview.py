@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import flet as ft
 import pytest
 
-from pydei.core import dumps
-from pydei.designer import create_project, ops
+from pydei.core import dumps, load_form, save_form
+from pydei.designer import create_form, create_project, ops
 from pydei.runtime import table
 from pydei.studio.environment import find_runtime_dir
 from pydei.studio.preview import Preview
@@ -36,7 +36,7 @@ def add(state, kind, **props):
 
 def opened(state):
     preview = Preview()
-    preview.open(state.doc, state.project.root)
+    preview.open(state.doc, state.project.root, state.form_path)
     return preview
 
 
@@ -59,7 +59,7 @@ def test_the_form_does_not_change(state):
     preview.form.textfield1.value = "Ana"
     preview.set_size(1024, 768)
     assert dumps(state.doc) == before
-    preview.open(state.doc, state.project.root)
+    preview.open(state.doc, state.project.root, state.form_path)
     assert preview.form.textfield1.value == ""  # each time from the form
 
 
@@ -136,7 +136,27 @@ def test_the_keys_go_to_the_form(state):
         table.focused = SimpleNamespace(press=press)
         asyncio.run(preview.press("Escape"))
         assert pressed == ["Escape"]
-        preview.open(state.doc, state.project.root)
+        preview.open(state.doc, state.project.root, state.form_path)
         assert table.focused is None  # not a control of the form that is gone
     finally:
         table.focused = None
+
+
+def test_a_form_inside_another(state):
+    folder = state.form_path.parent
+    people = create_form(folder, "people")
+    doc, _ = load_form(people)
+    column = doc.form.children[0].id
+    ops.add_component(doc, "TextField", column, 0)
+    ops.add_component(doc, "FormView", column, 1).props["form"] = "main_window"
+    save_form(doc, people)
+    create_form(folder, "ask", "Dialog")
+    chosen = {"people": "people", "gone": "gone", "none": ""}
+    for name, form in chosen.items():
+        add(state, "FormView", form=form).name = name
+    form = opened(state).form
+    inner = form.people.form
+    assert inner.textfield1.type == "TextField" and inner.parent_form is form
+    assert inner.formview1.control.content.value == "formview1: main_window"  # it has no end
+    assert form.gone.control.content.value == "gone: gone"
+    assert form.none.control.content.value == "none: the form comes from the code"

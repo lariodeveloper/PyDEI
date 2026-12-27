@@ -523,6 +523,18 @@ def texts(control):
     return found
 
 
+def test_the_place_of_a_form_in_the_canvas(state):
+    [view] = fill(state, "FormView")
+    assert view.props == {"expand": True}
+
+    def shown():
+        return texts(form_of(build_design_area(state, None)))
+
+    assert shown() == ["formview1: the form comes from the code"]
+    ops.set_prop(state.doc, view.id, "form", "people")
+    assert shown() == ["formview1: people"]
+
+
 def test_a_table_in_the_canvas(state):
     [table] = fill(state, "Table")
 

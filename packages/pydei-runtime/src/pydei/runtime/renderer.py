@@ -92,6 +92,7 @@ _FACTORIES = {
     "Row": lambda children: ft.Row(controls=children),
     "Grid": lambda children: ft.ResponsiveRow(controls=children),
     "Stack": lambda children: ft.Stack(controls=children),
+    "FormView": lambda children: ft.Container(alignment=ft.Alignment.TOP_LEFT),
     "TabView": _tab_view,
     "Tab": lambda children: ft.Column(controls=children),
     "Label": lambda children: ft.Text(),
@@ -131,7 +132,7 @@ _BOX = frozenset(
 )
 # ...and, where Material has no equivalent, these too.
 _BOX_LOOK = frozenset({"bgcolor", "padding", "border_radius"})
-_LAYOUTS = ("Column", "Row", "Grid", "Stack", "TabView", "Tab")
+_LAYOUTS = ("Column", "Row", "Grid", "Stack", "FormView", "TabView", "Tab")
 _LOOK_IN_BOX = (*_LAYOUTS, "Label", "CheckBox", "Image", "Table")
 _TEXT_STYLE = frozenset({"font_family", "bold", "italic"})
 _BUTTON_STYLE = _TEXT_STYLE | {"size", "padding", "border_radius"}
@@ -264,8 +265,8 @@ def apply_prop(
     if type_name == "Select" and name == "value":
         control.set_choice(value)
         return control
-    if type_name == "Select" and name == "search":
-        return control  # it is another control
+    if (type_name, name) in (("Select", "search"), ("FormView", "form")):
+        return control  # it is another control, or another form
     if type_name == "Select" and name == "size":
         value = value or 16  # as in a TextField
     elif type_name == "TextArea" and name == "height":

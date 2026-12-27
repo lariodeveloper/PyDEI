@@ -85,7 +85,7 @@ A wrong type or an invalid option raises an error that says what was expected.
 The `event` argument has three fields:
 
 - `event.name`: the event, such as `"on_click"`.
-- `event.sender`: the component. Use it when several buttons share one method. It is `None` in the form's `on_load` and `on_close`.
+- `event.sender`: the component. Use it when several buttons share one method. It is `None` in the form's own events, such as `on_load`.
 - `event.data`: extra data of the event, when there is any.
 
 ## Errors

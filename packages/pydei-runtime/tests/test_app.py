@@ -71,7 +71,7 @@ class ClosingPage:
         self.window = SimpleNamespace(destroy=self.destroy)
         self.destroyed, self.dialogs = 0, []
         self.show_dialog = self.dialogs.append
-        self.close = ask_before_closing(self, method)
+        self.close = ask_before_closing(self, lambda: [(None, method)])
 
     async def destroy(self) -> None:
         self.destroyed += 1

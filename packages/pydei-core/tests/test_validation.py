@@ -8,6 +8,7 @@ from pydei.core import (
     Date,
     FormDocument,
     FormError,
+    FormName,
     Mask,
     Node,
     Number,
@@ -54,7 +55,7 @@ def test_valid_document_has_no_issues():
         "controls",
         "components",
         "handler",
-        "load_event",
+        "parent_form",
         "1a",
         "a-b",
         "",
@@ -281,6 +282,20 @@ def test_tabs_only_in_a_tab_view():
     path = "form.children[0].children[0].children[1]"
     assert errors(doc_with(tabs)) == [(path, "Label cannot be in a TabView")]
     assert errors(doc_with(node("Tab", "tab2")))[0][1] == "Tab cannot be in a Column"
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("", None),
+        ("customers", None),
+        (3, "expected the name of a form, got int"),
+        ("forms/customers", "'forms/customers' is not the name of a form"),
+        ("class", "'class' is not the name of a form"),
+    ],
+)
+def test_form_names(value, message):
+    assert check_value(PropSpec("form", FormName, ""), value) == message
 
 
 @pytest.mark.parametrize(

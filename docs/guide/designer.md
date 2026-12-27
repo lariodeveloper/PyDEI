@@ -34,7 +34,7 @@ Undoing the change asks the same question the other way around.
 
 Select the form and change its **name** in the Object Inspector, or right-click one of its files in the Explorer and choose **Rename**. Use lowercase letters, digits and `_`, such as `customer_form`.
 
-The Studio shows every line that changes and, when you click **Rename**, changes all of it: the form's three files, its class, `pyproject.toml`, and the files of the project that import the form. If one of them cannot be written, everything goes back to what it was.
+The forms that show it in a [FormView](#formview) change too. The Studio shows every line that changes and, when you click **Rename**, changes all of it: the form's three files, its class, `pyproject.toml`, and the files of the project that import the form. If one of them cannot be written, everything goes back to what it was.
 
 - Files with unsaved changes are saved first. The question says which ones.
 - ++ctrl+z++ does not undo it, and you can no longer undo older changes of the form. To go back, rename it again.
@@ -65,7 +65,7 @@ Press ++ctrl+p++, or click **Preview** above the form, to use the form without r
 
 To see it in another size, choose one from the list, type the width and the height, or drag the squares of the window. Nothing you do in the preview changes the form, and what you typed is gone when you go back.
 
-Your code does not run: the buttons do nothing, and a **Table** shows three sample rows. To try the code, run the app.
+Your code does not run: the buttons do nothing, and a **Table** shows three sample rows. A **FormView** shows the form chosen in the Object Inspector. To try the code, run the app.
 
 ### Where a copy goes
 
@@ -167,7 +167,7 @@ Every component except the Form and the Dialog has the ones marked *all*.
 | `bgcolor` | auto | all | Background color |
 | `border_radius` | `0`, auto in `Button`, `TextField`, `TextArea`, `Select`, `DatePicker` and `NumberField` | all | How round the corners are |
 | `visible` | on | all | Off hides the component, and the others take its place. The designer shows it faded |
-| `disabled` | off | `Column`, `Row`, `Grid`, `Stack`, `TabView`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField`, `Table` | It cannot be used. In a container, neither can what is inside |
+| `disabled` | off | `Column`, `Row`, `Grid`, `Stack`, `FormView`, `TabView`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField`, `Table` | It cannot be used. In a container, neither can what is inside |
 | `color` | auto | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField` | Color of the text |
 | `font_family` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField` | Name of a font installed in Windows, such as `Consolas` |
 | `bold` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField` | Bold text |
@@ -192,7 +192,7 @@ The window itself. Its name is the name of the file.
 | `resizable` | on | The user can change the size of the window |
 | `maximized` | off | The window opens maximized |
 
-Events: `on_load` and `on_close` (the user closes the window; your method can [keep it open](events.md#ask-before-the-window-closes)).
+Events: `on_load`, `on_show` (after it, and each time a [form inside another](#forms-in-the-same-window) appears again) and `on_close` (the user closes the window; your method can [keep it open](events.md#ask-before-the-window-closes)).
 
 ### Dialog
 
@@ -252,6 +252,14 @@ Components one over the other: the last one in the tree is on top. Drop a compon
 Each component in a Stack also has `left`, `top`, `right` and `bottom` (auto): the distance to each edge. With `right` and `bottom` it follows that corner when the Stack grows. With `left` and `right` together, it takes the width between them.
 
 Use a Stack for things that overlap, such as a badge over an image. For the rest of the form, the other containers adapt better to the size of the window.
+
+### FormView
+
+The place where another form of the app appears. See [Forms in the same window](#forms-in-the-same-window). A new one has `expand` on.
+
+| Property | Default | What it does |
+|---|---|---|
+| `form` | empty | The form it shows first. The list has the ones in the same folder. In your code it is the form itself, or `None` |
 
 ### TabView
 
@@ -552,7 +560,53 @@ When the columns do not fit, the table scrolls sideways. In a Row, a Table needs
 Choose **File > New Form** and type a name in `snake_case`, such as `customer_form`. The Studio creates its files in `src/forms`.
 
 !!! note
-    The app opens the form that `src/main.py` runs. From it, your code can open [dialogs](#dialogs). This version has no ready-made way to go from one window to another.
+    The app opens the form that `src/main.py` runs. From it, your code can open [dialogs](#dialogs). To go from one screen to another, see [Forms in the same window](#forms-in-the-same-window).
+
+## Forms in the same window
+
+An app can have many forms and show them in the same place, without opening other windows. The main form keeps the navigation, and a **FormView** has the place of the others.
+
+1. Create each form with **File > New Form**.
+2. Put a FormView in the main form. Choose its first form in `form`, or leave it empty.
+3. Change the form in your code:
+
+```python
+from .bills import Bills
+from .customers import Customers
+
+
+class MainWindow(MainWindowUI):
+    def on_main_window_load(self, event):
+        self.bills = Bills()
+        self.customers = Customers()
+        self.screen.form = self.bills
+
+    def on_customers_button_click(self, event):
+        self.screen.form = self.customers
+```
+
+A form that your code keeps, such as `self.customers`, comes back as the user left it. To start from the beginning, make another one: `self.screen.form = Customers()`.
+
+Inside a form, `self.parent_form` is the form around it. A list can open the form that edits one of its rows:
+
+```python
+def on_table1_open(self, event):
+    self.parent_form.screen.form = BillEdit(self.bills[event.data])
+```
+
+`self.close()` takes the form out of the FormView. It does not close the window.
+
+The events of a form inside another one:
+
+- `on_load` runs once, when the form appears for the first time.
+- `on_show` runs each time it appears. Use it to read the data again.
+- `on_close` runs when the user closes the **window**. If it returns `False`, the window stays open and shows that form. The app asks the form in sight, the ones your code keeps and, last, the main form.
+
+They wait until `on_load` of the main form ends. If it repeats something forever, start that with `asyncio.create_task`.
+
+Enter and Esc click the `default` and the `cancel` button of the form in sight. If it has none, they click the ones of the main form.
+
+For one form in each tab, put a FormView in each Tab. Each form is made when its tab opens for the first time.
 
 ## Dialogs
 

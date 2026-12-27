@@ -29,6 +29,34 @@ def test_create_and_load_project_with_spaces_and_accents(tmp_path, runtime):  # 
     }
 
 
+def test_standard_project_has_the_folders_and_the_libraries(tmp_path, runtime):
+    root = tmp_path / "Cadastro Ação"
+    project = create_project(root, "cadastro", runtime, standard=True)
+    assert load_project(root) == project
+    files = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
+    assert files >= {
+        "README.md",
+        "src/main.py",
+        "src/assets/.gitkeep",
+        "src/components/__init__.py",
+        "src/db/connection.py",
+        "src/db/migrations/env.py",
+        "src/db/models/__init__.py",
+        "src/forms/main_window.pydeiform",
+        "src/reports/__init__.py",
+        "src/services/passwords.py",
+        "tests/test_db.py",
+    }
+    assert not any(name.endswith(".tmpl") for name in files)
+    for path in root.rglob("*"):
+        if path.is_file():
+            text = path.read_text(encoding="utf-8")
+            assert "{{" not in text and b"\r" not in path.read_bytes()
+            if path.suffix == ".py":
+                compile(text, str(path), "exec")
+    assert ensure_runtime_source(root, runtime) is SourceResult.PRESENT
+
+
 def test_the_gitignore_is_optional(tmp_path, runtime):
     root = create_project(tmp_path / "app", "app", runtime, gitignore=True).root
     assert ".venv/" in (root / ".gitignore").read_text(encoding="utf-8").splitlines()

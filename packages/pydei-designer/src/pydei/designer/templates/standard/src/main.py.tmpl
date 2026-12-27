@@ -1,0 +1,8 @@
+from pydei.runtime import run
+
+from db.connection import upgrade
+from forms.main_window import MainWindow
+
+if __name__ == "__main__":
+    upgrade()
+    run(MainWindow)

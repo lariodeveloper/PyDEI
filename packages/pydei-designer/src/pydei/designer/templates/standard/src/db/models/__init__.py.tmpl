@@ -1,0 +1,7 @@
+"""One file per model. Every file in this folder is loaded, so Alembic sees all the tables."""
+
+from importlib import import_module
+from pkgutil import iter_modules
+
+for _module in iter_modules(__path__):
+    import_module(f"{__name__}.{_module.name}")

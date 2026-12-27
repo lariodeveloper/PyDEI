@@ -1,0 +1,37 @@
+"""The database: a SQLite file in the user's data folder, where an installed app can write."""
+
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from platformdirs import user_data_path
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import sessionmaker
+
+import db.models  # noqa: F401  (loads every model)
+
+DATABASE = user_data_path("{{name}}", appauthor=False, ensure_exists=True) / "app.db"
+URL = f"sqlite:///{DATABASE}"
+
+engine = create_engine(URL)
+
+# expire_on_commit: what a session loaded can still be shown on the screen after it closes
+Session = sessionmaker(engine, expire_on_commit=False)
+
+
+@event.listens_for(engine, "connect")
+def _check_foreign_keys(connection, record) -> None:
+    connection.execute("PRAGMA foreign_keys = ON")  # SQLite does not check them by default
+
+
+def migrations(url: str = URL) -> Config:
+    """The Alembic settings for the database at `url`."""
+    config = Config(attributes={"url": url})
+    folder = Path(__file__).parent / "migrations"
+    config.set_main_option("script_location", str(folder).replace("%", "%%"))
+    return config
+
+
+def upgrade(url: str = URL) -> None:
+    """Create the database, or bring its tables up to date."""
+    command.upgrade(migrations(url), "head")

@@ -134,7 +134,7 @@ PyDEI is designed and built in Brazil 🇧🇷, as an independent open source pr
 
 ## License
 
-The tools (`pydei-designer`, `pydei-editor` and `pydei-studio`) are under the [MIT License](LICENSE). Everything that ships inside your apps (`pydei-core` and `pydei-runtime`) is under [MIT-0](packages/pydei-core/LICENSE), which needs no attribution. Third-party licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+The tools (`pydei-designer`, `pydei-editor` and `pydei-studio`) are under the [MIT License](LICENSE). Everything that ships inside your apps (`pydei-core` and `pydei-runtime`) and the files of a new project are under [MIT-0](packages/pydei-core/LICENSE), which needs no attribution. Third-party licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 ## Author
 

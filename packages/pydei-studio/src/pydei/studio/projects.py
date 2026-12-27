@@ -87,15 +87,17 @@ async def ask_trust(page: ft.Page, studio, project: Project) -> bool:
     return True
 
 
-async def create(page: ft.Page, studio, path: Path, git: bool) -> Project | None:
-    """A new blank project in `path`; None after showing why it was not created."""
+async def create(
+    page: ft.Page, studio, path: Path, git: bool, standard: bool = False
+) -> Project | None:
+    """A new project in `path`; None after showing why it was not created."""
     runtime_dir = find_runtime_dir()
     if runtime_dir is None:
         await show_error(page, TEXT["env_error_title"], TEXT["runtime_not_found"])
         return None
     try:
         name = project_name_from_folder(path)
-        project = create_project(path, name, runtime_dir, gitignore=git)
+        project = create_project(path, name, runtime_dir, gitignore=git, standard=standard)
     except (ProjectError, OSError) as exc:
         await show_error(page, TEXT["new_project"], str(exc))
         return None

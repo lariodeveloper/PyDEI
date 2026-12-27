@@ -344,6 +344,7 @@ WHATS_NEW = [
     ("Preview", "See a form working at any window size, without running the app."),
     ("Rename forms", "The files, the class and the code that uses the form change together."),
     ("Start screen", "Create and open projects without leaving the Studio."),
+    ("Standard project", "Start with the folders, the database and the libraries in place."),
     ("Trust mode", "Open a project you don't know without running any of its code."),
 ]
 

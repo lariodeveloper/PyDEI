@@ -430,6 +430,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
         preparing = True
         refresh_run_controls()
         ready = False
+        if not (project.root / ".venv").exists():
+            bottom.expand()  # the first install can take minutes: show it
         stopped = False  # the language server, so the sync can replace what Jedi holds open
         while True:
             bottom.write("info", TEXT["preparing_env"])
@@ -439,7 +441,12 @@ async def main(page: ft.Page, studio: Studio) -> None:
                 await asyncio.to_thread(lsp.stop)
                 stopped = True
             try:
-                await asyncio.to_thread(sync, project, on_start=keep_sync_process)
+                await asyncio.to_thread(
+                    sync,
+                    project,
+                    on_start=keep_sync_process,
+                    on_line=lambda line: bottom.write("info", line),
+                )
                 ready = True
             except UvNotFoundError:
                 await show_error(page, TEXT["env_error_title"], TEXT["uv_not_found"])

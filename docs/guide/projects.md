@@ -14,6 +14,14 @@ uv run pydei-studio
 
 With a project open, these items in the File menu open the other project in a second Studio.
 
+## Standard or blank
+
+A **blank project** has only what an app needs to run.
+
+A **standard project** also has folders for each part of a larger app, and libraries for the database, passwords, web APIs, spreadsheets and PDF files. It has no ready-made screens or tables. Its `README.md` says what goes in each folder and shows how to create your first table.
+
+The Studio installs the libraries when it opens the new project, and the **Console** shows each step. This needs the internet the first time. If it fails, the project stays there: click **Run** to try again.
+
 ## Open a project you don't know
 
 Running a project, or just installing its packages, runs its code on your computer. So the Studio asks **Do you trust this project?** the first time you open a folder:

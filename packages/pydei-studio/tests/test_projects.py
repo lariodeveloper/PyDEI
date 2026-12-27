@@ -170,11 +170,21 @@ def test_a_created_project_is_trusted(tmp_path, shown):
     assert made.trusted and made.prefs.get(f"trust:{project.root}") == "yes"
 
 
-def test_only_the_blank_option_is_on(tmp_path):
+def test_standard_project(tmp_path, shown):
+    async def scenario():
+        start = screen(tmp_path, tmp_path / "new")
+        await start.standard()
+        return start.chosen.result()
+
+    root = asyncio.run(scenario()).root
+    assert shown == [] and (root / "src" / "db" / "models" / "__init__.py").exists()
+
+
+def test_the_custom_option_is_off(tmp_path):
     async def scenario():
         start = screen(tmp_path)
         start.show_new()
         return [option.disabled for option in start.options]
 
-    assert asyncio.run(scenario()) == [True, False, True]
+    assert asyncio.run(scenario()) == [False, False, True]
     assert start_screen.WHATS_NEW  # the release notes shown on the right

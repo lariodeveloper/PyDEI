@@ -40,7 +40,7 @@ Os passos da release estão na tarefa 20.
 | 14 | Abrir projetos e modo de confiança | RF-001, RF-002, RF-003, §16.1 | — | Concluída |
 | 15 | Busca, abas e janelas | RF-015 | — | Concluída |
 | 16 | Desempenho do designer e testes de interface | RNF-002, RNF-003, RNF-019, §19.5 | 5, 8, 10 | Concluída |
-| 17 | Projeto padrão | RF-001, §5.1 | 14 | Pendente |
+| 17 | Projeto padrão | RF-001, §5.1 | 14 | Concluída |
 | 18 | Projeto customizado | RF-001, §5.1 | 17 | Pendente |
 | 19 | Guia: designer e componentes | §19.6 | 3–12, 14, 17, 18 | Pendente |
 | 20 | Aceitação e release 0.4.0 | todos acima | 1–19 | Pendente |
@@ -405,6 +405,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 - O que acontece se a instalação falhar, por exemplo sem internet?
 
 **Pronto quando:** um projeto padrão criado pelo Studio abre, roda e importa todas as bibliotecas padrão.
+
+**Resultado:** o projeto traz as pastas `forms`, `components`, `db`, `services`, `reports`, `assets` e `tests`, dez bibliotecas e o banco já ligado, sem tabelas. Um teste cria o projeto, instala tudo e segue o README até gravar numa tabela nova, no Python 3.12 e no 3.14. O Console mostra a instalação linha por linha. Sem internet, o projeto abre, o erro aparece no Console e o Run tenta de novo.
 
 ## 18. Projeto customizado
 

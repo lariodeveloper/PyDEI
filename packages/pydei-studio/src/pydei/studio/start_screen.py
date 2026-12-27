@@ -70,7 +70,7 @@ class StartScreen:
             label_style=ft.TextStyle(size=15, weight=ft.FontWeight.W_600),
         )
         self.options = [
-            self._option("standard_project", ft.Icons.FOLDER_OUTLINED),
+            self._option("standard_project", ft.Icons.FOLDER_OUTLINED, self.standard),
             self._option("blank_project", ft.Icons.INSERT_DRIVE_FILE_OUTLINED, self.blank),
             self._option("custom_project", ft.Icons.CHECKLIST),
         ]
@@ -134,9 +134,16 @@ class StartScreen:
     async def recent(self, root: Path) -> None:
         await self._open(None, self._find, root)
 
+    async def standard(self, e: ft.Event | None = None) -> None:
+        await self._create(standard=True)
+
     async def blank(self, e: ft.Event | None = None) -> None:
+        await self._create(standard=False)
+
+    async def _create(self, standard: bool) -> None:
         async def create(page: ft.Page, folder: Path) -> Project | None:
-            return await projects.create(page, self.studio, folder, bool(self.use_git.value))
+            git = bool(self.use_git.value)
+            return await projects.create(page, self.studio, folder, git, standard)
 
         await self._open(TEXT["choose_new_folder"], create)
 

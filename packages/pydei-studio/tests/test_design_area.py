@@ -8,6 +8,7 @@ import flet as ft
 import pytest
 
 from pydei.designer import create_project, ops
+from pydei.runtime.chart import ChartView
 from pydei.runtime.table import TableView
 from pydei.studio.canvas_view import CanvasView
 from pydei.studio.design_area import build_design_area
@@ -577,6 +578,20 @@ def test_a_table_in_the_canvas(state):
     [row] = fill(state, "Row")
     row.children = [table]
     assert shown() == ["table1: set its width, or turn on expand"]
+
+
+def test_a_chart_in_the_canvas(state):
+    [chart] = fill(state, "Chart")
+    view = drawn(build_design_area(state, None), ChartView)
+    assert [len(group.rods) for group in view.plot.content.groups] == [1] * 4
+    ops.set_prop(state.doc, chart.id, "series", ["Income", "Expenses", "Taxes", "Others"])
+    view = drawn(build_design_area(state, None), ChartView)
+    assert [len(group.rods) for group in view.plot.content.groups] == [4] * 4
+    [row] = fill(state, "Row")
+    row.children = [chart]
+    assert "chart1: set its width, or turn on expand" in texts(
+        form_of(build_design_area(state, None))
+    )
 
 
 @pytest.fixture

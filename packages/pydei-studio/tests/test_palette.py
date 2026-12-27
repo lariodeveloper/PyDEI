@@ -11,7 +11,7 @@ from pydei.studio.palette import Palette, component_icon
 LAYOUTS = ["Column", "Row", "Grid", "Stack", "FormView", "TabView"]
 ALL = LAYOUTS + ["Label", "Button", "TextField", "TextArea", "CheckBox", "Select"]
 ALL += ["RadioGroup"]
-ALL += ["DatePicker", "NumberField", "Image", "Table", "ProgressBar"]
+ALL += ["DatePicker", "NumberField", "Image", "Table", "ProgressBar", "Chart"]
 MENUS = ["MenuBar", "ToolBar", "StatusBar", "ContextMenu"]
 ALL += MENUS
 

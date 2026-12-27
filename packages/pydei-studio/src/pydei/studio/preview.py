@@ -11,7 +11,7 @@ from pydei.runtime import dialog, table
 from pydei.runtime.form import Form
 
 from .canvas_view import CanvasView, refresh
-from .design_area import find_image, root_box, sample_rows, show_place
+from .design_area import find_image, root_box, sample_chart, sample_rows, show_place
 from .preferences import Preferences
 from .strings import TEXT
 
@@ -35,6 +35,8 @@ class PreviewForm(Form):
                 find_image(project, component.control, component._box)
             elif component.type == "Table":  # the real ones come from the code
                 sample_rows(component.control)
+            elif component.type == "Chart":
+                sample_chart(component.control)
             elif component.type == "FormView":
                 name = component._values["form"]
                 screen = path.with_name(f"{name}.pydeiform")

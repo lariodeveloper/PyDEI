@@ -413,6 +413,18 @@ desktop = [
 ]
 
 [[package]]
+name = "flet-charts"
+version = "1.1.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "flet" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/89/12/955ea999c7cd034642b97bb985c90f7c20d69025313d91cdaed0cf44eb08/flet_charts-1.1.4.tar.gz", hash = "sha256:62aa813c965235cfcc011b5a80c31bdaf2ada358cecb489bff06003e9a968d4f", size = 58122, upload-time = "2026-11-26T20:43:07.357Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b0/21/e9426a108646f2181666f9d5c93f549cae96708e9ba5661a4d20232b3810/flet_charts-1.1.4-py3-none-any.whl", hash = "sha256:0545158eea866101a378eab7d3fdd752d0abe5b30714d8195166d626c9e28e09", size = 77806, upload-time = "2026-11-26T20:43:06.563Z" },
+]
+
+[[package]]
 name = "flet-desktop"
 version = "1.1.4"
 source = { registry = "https://pypi.org/simple" }
@@ -1039,6 +1051,7 @@ source = { editable = "packages/pydei-studio" }
 dependencies = [
     { name = "debugpy" },
     { name = "flet" },
+    { name = "flet-charts" },
     { name = "flet-desktop" },
     { name = "pillow" },
     { name = "pydei-designer" },
@@ -1051,6 +1064,7 @@ dependencies = [
 requires-dist = [
     { name = "debugpy", specifier = ">=1.8.23" },
     { name = "flet", specifier = "==1.1.4" },
+    { name = "flet-charts", specifier = "==1.1.4" },
     { name = "flet-desktop", specifier = "==1.1.4" },
     { name = "pillow", specifier = ">=13.0" },
     { name = "pydei-designer", editable = "packages/pydei-designer" },

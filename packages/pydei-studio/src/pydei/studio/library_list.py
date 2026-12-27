@@ -1,6 +1,6 @@
 """The libraries PyDEI suggests, to check: in a custom project and in the project settings."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 import flet as ft
 
@@ -9,8 +9,10 @@ from pydei.designer import LIBRARIES
 from .strings import TEXT
 
 
-def library_boxes(on_change: Callable[[str, bool], None]) -> dict[str, ft.Checkbox]:
-    """A box for each key of LIBRARIES. `on_change(key, checked)`."""
+def library_boxes(
+    on_change: Callable[[str, bool], None], keys: Iterable[str] = LIBRARIES
+) -> dict[str, ft.Checkbox]:
+    """A box for each of these keys of LIBRARIES. `on_change(key, checked)`."""
     return {
         key: ft.Checkbox(
             label=TEXT[f"library_{key}"],
@@ -20,7 +22,7 @@ def library_boxes(on_change: Callable[[str, bool], None]) -> dict[str, ft.Checkb
             label_style=ft.TextStyle(size=15, weight=ft.FontWeight.W_600),
             on_change=lambda e, key=key: on_change(key, bool(e.control.value)),
         )
-        for key in LIBRARIES
+        for key in keys
     }
 
 

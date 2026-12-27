@@ -4,7 +4,7 @@
 name = "pydei-studio-client"
 version = "0.3.0"
 requires-python = ">=3.12"
-dependencies = ["flet==1.1.4", "pydei-editor @ {editor_uri}"]
+dependencies = ["flet==1.1.4", "flet-charts==1.1.4", "pydei-editor @ {editor_uri}"]
 
 # The client keeps its settings in %APPDATA%/<company>/<product>.
 [tool.flet]

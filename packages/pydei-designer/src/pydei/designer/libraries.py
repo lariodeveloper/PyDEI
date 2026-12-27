@@ -44,8 +44,13 @@ LIBRARIES = {
     "spreadsheets": Library({"openpyxl": ("3.1", "Read and write Excel spreadsheets")}),
     "pdf": Library({"reportlab": ("5.2", "Make PDF files")}),
     "images": Library({"pillow": ("13.0", "Resize, crop and convert images")}),
+    # It asks for the version of Flet it goes with, so uv finds the right one.
+    "charts": Library({"flet-charts": ("1.1.4", "Draw the Chart component")}),
     "tests": Library({"pytest": ("9.2", "Run the tests. It does not go into the app")}, dev=True),
 }
+
+# The ones a new project can start with. Not everyone needs charts.
+STANDARD = tuple(key for key in LIBRARIES if key != "charts")
 
 # The files that only make sense with a library. A file under two of these needs both.
 _ONLY_WITH = (

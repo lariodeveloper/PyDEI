@@ -16,7 +16,7 @@ def test_registry_has_the_components():
     roots = {"Form", "Dialog"}
     menus = {"MenuBar", "ToolBar", "ContextMenu", "Menu", "MenuItem", "Separator"}
     menus |= {"StatusBar"}
-    others = {"Label", "Button", "Image", "Table", "ProgressBar"}
+    others = {"Label", "Button", "Image", "Table", "Chart", "ProgressBar"}
     assert set(REGISTRY) == roots | others | layouts | fields | menus
 
 

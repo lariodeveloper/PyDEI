@@ -146,6 +146,10 @@ def test_files_that_import_a_library(root):
     assert names == ["a.py", "b.py", "bad.py"]
     assert [p.name for p in importers(root, {"database"})] == ["d.py"]
     assert importers(root, set()) == []
+    for name, kind in (("sales", "Chart"), ("people", "Table")):
+        (root / "src" / f"{name}.pydeiform").write_text(f'{{"type": "{kind}"}}', "utf-8")
+    (root / "src" / "e.py").write_text("import flet_charts\n", "utf-8")
+    assert [p.name for p in importers(root, {"charts"})] == ["e.py", "sales.pydeiform"]
 
 
 @pytest.fixture

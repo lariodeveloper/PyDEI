@@ -5,6 +5,7 @@ import pytest
 from pydei.designer import FileOpError, create_form, create_project, ops
 from pydei.studio.environment import find_runtime_dir
 from pydei.studio.state import StudioState
+from pydei.studio.strings import TEXT
 
 
 @pytest.fixture
@@ -54,6 +55,20 @@ def test_bind_event_saves_once(state):
     state.apply(ops.rename_component, btn.id, "ok_button")
     state.bind_event(btn.id, "on_click", "on_button1_click")  # unchanged: no save
     assert state.dirty
+
+
+def test_a_chart_needs_its_library(state):
+    errors = []
+    state.on_error = errors.append
+    state.add("Chart")
+    assert errors == [TEXT["chart_needs_library"]] and state.selected
+    config = state.project.root / "pyproject.toml"
+    text = config.read_text("utf-8")
+    config.write_text(
+        text.replace("dependencies = [", 'dependencies = ["flet-charts>=1.1.4", '), "utf-8"
+    )
+    state.add("Chart")
+    assert len(errors) == 1
 
 
 def test_new_form(state):

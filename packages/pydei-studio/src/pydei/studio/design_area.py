@@ -262,6 +262,17 @@ def sample_rows(table: TableView) -> None:
     table.set_rows(found, [None] * len(found))
 
 
+def sample_chart(chart: ft.Control) -> None:
+    """The data comes from the code too."""
+    count = max(len(chart.series), 1)
+    numbers = ((1200, 800, 500), (1900, 950, 700), (900, 1400, 600), (2300, 1100, 900))
+    chart.rows = tuple(
+        (label, tuple(row[i % 3] for i in range(count)))
+        for label, row in zip("ABCD", numbers, strict=True)
+    )
+    chart.draw()
+
+
 def _overlay(**place: object) -> ft.Container:
     """Drawn over a component: it takes no space and no clicks."""
     return ft.Container(ignore_interactions=True, **(dict.fromkeys(_OPPOSITE, 0) | place))
@@ -743,7 +754,7 @@ def build_design_area(
             control.content.controls[0].on_click = lambda e: on_click(tabs[int(e.data)])
         elif node.type == "FormView":
             show_place(node.name, props.get("form", ""), control)
-        elif node.type in ("Grid", "Table") and not width:
+        elif node.type in ("Grid", "Table", "Chart") and not width:
             text = TEXT["needs_width"].format(name=node.name)
             box.content = ft.Text(text, size=11, color=ft.Colors.ERROR)
         elif node.type == "Table" and not control.columns:
@@ -752,6 +763,9 @@ def build_design_area(
         elif node.type == "Table":
             sample_rows(control)
             control.list.opacity = 0.5
+        elif node.type == "Chart":
+            sample_chart(control)
+            control.opacity = 0.7
         # Hidden or disabled in the app, but it must still be seen, selected and dragged here.
         box.visible, box.tooltip = True, None
         # The place in the container is the one of the outermost control, the slot.

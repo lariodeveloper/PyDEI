@@ -1,6 +1,7 @@
 """Translation of form nodes into Flet controls."""
 
 from datetime import date
+from decimal import Decimal
 
 import flet as ft
 
@@ -8,6 +9,7 @@ from pydei.core import COLOR_ROLES, ROOTS, SIDES, Node, check_props, node_props,
 
 from .date_field import DateField
 from .dates import region
+from .number_edit import NumberEdit
 from .table import TableView
 from .updates import request_update
 
@@ -18,13 +20,16 @@ EVENT_ATTRS: dict[tuple[str, str], str] = {
     ("TextArea", "on_change"): "on_change",
     ("CheckBox", "on_change"): "on_change",
     ("Select", "on_change"): "on_change",
-    ("DatePicker", "on_change"): "on_date",
+    ("DatePicker", "on_change"): "on_typed",
+    ("NumberField", "on_change"): "on_typed",
     ("TabView", "on_change"): "on_change",
     ("Table", "on_select"): "on_select",
     ("Table", "on_open"): "on_open",
     **{
         (type_name, event): event
-        for type_name in ("TextField", "TextArea", "CheckBox", "Select", "DatePicker")
+        for type_name in (
+            *("TextField", "TextArea", "CheckBox", "Select", "DatePicker", "NumberField"),
+        )
         for event in ("on_focus", "on_blur")
     },
 }
@@ -124,10 +129,15 @@ _FACTORIES = {
     "CheckBox": lambda children: ft.Checkbox(),
     "Select": lambda children: _select(),
     "DatePicker": lambda children: DateField(),
+    "NumberField": lambda children: NumberEdit(),
     "Image": lambda children: ft.Image(src=""),
     "Table": lambda children: TableView(),
 }
-_FIELDS = ("TextField", "TextArea", "Select", "DatePicker")  # a box with a label, drawn alike
+# A box with a label, drawn alike.
+_FIELDS = ("TextField", "TextArea", "Select", "DatePicker", "NumberField")
+_LIMITS = {"min_date": "low", "min_value": "low", "max_date": "high", "max_value": "high"}
+
+_TYPED = {"DatePicker": date.fromisoformat, "NumberField": Decimal}  # from the text in the file
 
 _RENAMED = {
     (kind, name): flet_name
@@ -245,12 +255,16 @@ def apply_prop(
     if type_name == "Table" and name == "autofocus":
         control.keys.autofocus = value
         return box
-    if type_name == "DatePicker" and name in ("value", "min_date", "max_date"):
-        found = date.fromisoformat(value) if value else None
+    if type_name == "NumberField" and name in ("value", "decimals", "thousands"):
+        control.set_format(values["decimals"], values["thousands"])
+        if name != "value":
+            return control
+    if type_name in _TYPED and (name == "value" or name in _LIMITS):
+        found = _TYPED[type_name](value) if value else None
         if name == "value":
-            control.set_date(found)
+            control.set_typed(found)
         else:
-            setattr(control, name, found)
+            setattr(control, _LIMITS[name], found)
             control.settle()
         return control
     if name == "selected_index":

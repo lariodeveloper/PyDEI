@@ -163,16 +163,16 @@ Every component except the Form and the Dialog has the ones marked *all*.
 | `max_width` | auto | all | Never wider than this |
 | `max_height` | auto | all | Never taller than this |
 | `margin` | `0` | all | Space outside the component |
-| `padding` | `0`, auto in `Button`, `TextField`, `TextArea`, `Select` and `DatePicker` | all | Space between the edge of the component and its content |
+| `padding` | `0`, auto in `Button`, `TextField`, `TextArea`, `Select`, `DatePicker` and `NumberField` | all | Space between the edge of the component and its content |
 | `bgcolor` | auto | all | Background color |
-| `border_radius` | `0`, auto in `Button`, `TextField`, `TextArea`, `Select` and `DatePicker` | all | How round the corners are |
+| `border_radius` | `0`, auto in `Button`, `TextField`, `TextArea`, `Select`, `DatePicker` and `NumberField` | all | How round the corners are |
 | `visible` | on | all | Off hides the component, and the others take its place. The designer shows it faded |
-| `disabled` | off | `Column`, `Row`, `Grid`, `Stack`, `TabView`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `Table` | It cannot be used. In a container, neither can what is inside |
-| `color` | auto | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker` | Color of the text |
-| `font_family` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker` | Name of a font installed in Windows, such as `Consolas` |
-| `bold` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker` | Bold text |
-| `italic` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker` | Italic text |
-| `semantics_label` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `Image` | What a screen reader says instead of the text, such as `Close` for a button that shows `X`. For an Image, what it shows |
+| `disabled` | off | `Column`, `Row`, `Grid`, `Stack`, `TabView`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField`, `Table` | It cannot be used. In a container, neither can what is inside |
+| `color` | auto | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField` | Color of the text |
+| `font_family` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField` | Name of a font installed in Windows, such as `Consolas` |
+| `bold` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField` | Bold text |
+| `italic` | off | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField` | Italic text |
+| `semantics_label` | empty | `Label`, `Button`, `TextField`, `TextArea`, `CheckBox`, `Select`, `DatePicker`, `NumberField`, `Image` | What a screen reader says instead of the text, such as `Close` for a button that shows `X`. For an Image, what it shows |
 
 !!! note
     In a Column with `horizontal_alignment` set to `stretch`, `width` and `max_width` have no effect.
@@ -416,6 +416,45 @@ if not self.due_date.valid:
 ```
 
 Events: `on_change`, `on_focus` and `on_blur`. The first one happens when the date changes: on Enter, when the user leaves the field, or with the calendar.
+
+### NumberField
+
+The user types a number: an amount of money, a quantity, a percentage.
+
+| Property | Default | What it does |
+|---|---|---|
+| `value` | auto | The number. While the field is empty, it is `None` in your code |
+| `label` | empty | Title of the field |
+| `hint` | empty | Hint shown while the field is empty |
+| `prefix` | empty | Text before the number, such as `R$ ` |
+| `suffix` | empty | Text after the number, such as ` %` |
+| `size` | auto | Size of the text |
+| `text_align` | `end` | Position of the text: `start`, `center` or `end` |
+| `decimals` | `2` | How many digits after the decimal separator. Use `0` for a quantity |
+| `thousands` | on | Separates the thousands, as in `1,234` |
+| `min_value` | auto | The user cannot type a smaller number |
+| `max_value` | auto | The user cannot type a larger number |
+| `read_only` | off | The user can select and copy the number, but not change it |
+| `autofocus` | off | It has the keyboard focus when the form opens |
+
+The separators are the ones of the Windows where the app runs: the same number is `1.234,50` in Brazil and `1,234.50` in the United States. The user can leave out the ones of the thousands. In the Object Inspector, write the numbers with a dot, as in `1234.50`.
+
+In your code, the numbers are `Decimal` values, which add up cents without the small errors of a `float`:
+
+```python
+self.total.value = self.price.value * self.quantity.value
+```
+
+You can also assign an `int` or a `float`. The field rounds what you assign to its `decimals`.
+
+When the text is not a number, or is out of the limits, the field turns red, `value` is `None` and `valid` is `False`. So does a text that could be two numbers: where the decimal separator is a comma, `12.50` is not accepted.
+
+```python
+if not self.price.valid:
+    show_message("Check the price")
+```
+
+Events: `on_change`, `on_focus` and `on_blur`. The first one happens when the number changes: on Enter, or when the user leaves the field.
 
 ### Image
 

@@ -10,7 +10,7 @@ from pydei.studio.palette import Palette, component_icon
 
 LAYOUTS = ["Column", "Row", "Grid", "Stack", "TabView"]
 ALL = LAYOUTS + ["Label", "Button", "TextField", "TextArea", "CheckBox", "Select"]
-ALL += ["DatePicker", "Image", "Table"]
+ALL += ["DatePicker", "NumberField", "Image", "Table"]
 
 
 @pytest.fixture
@@ -39,7 +39,7 @@ def test_unknown_component_has_a_generic_icon():
     ("text", "found"),
     [
         ("BUT", ["Button"]),
-        (" field ", ["TextField"]),
+        (" field ", ["TextField", "NumberField"]),
         ("layout", LAYOUTS),
         ("  ", ALL),
         ("nothing", []),

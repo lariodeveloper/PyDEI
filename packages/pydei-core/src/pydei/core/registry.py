@@ -59,6 +59,11 @@ class Date:
     """Property type: a text such as "2026-12-31". In the user's code it is a datetime.date."""
 
 
+class Number:
+    """Property type: a text such as "1234.50", which loses no digit. In the user's code it is a
+    decimal.Decimal."""
+
+
 class Options:
     """Property type: a list of different texts, one line each."""
 
@@ -377,6 +382,30 @@ _SPECS = (
             *_box(None),
             PropSpec("min_date", Date, None, category="Behavior"),
             PropSpec("max_date", Date, None, category="Behavior"),
+            _READ_ONLY,
+            _DISABLED,
+            _AUTOFOCUS,
+        ),
+        ("on_change", "on_focus", "on_blur"),
+    ),
+    ComponentSpec(
+        "NumberField",
+        "Basic Controls",
+        False,
+        (
+            PropSpec("value", Number, None),
+            _LABEL,
+            _HINT,
+            PropSpec("prefix", str, ""),
+            PropSpec("suffix", str, ""),
+            _TOOLTIP,
+            *_text(_AUTO_SIZE),
+            replace(_TEXT_ALIGN, default="end"),
+            *_box(None),
+            PropSpec("decimals", int, 2, category="Behavior", minimum=0),
+            PropSpec("thousands", bool, True, category="Behavior"),
+            PropSpec("min_value", Number, None, category="Behavior"),
+            PropSpec("max_value", Number, None, category="Behavior"),
             _READ_ONLY,
             _DISABLED,
             _AUTOFOCUS,

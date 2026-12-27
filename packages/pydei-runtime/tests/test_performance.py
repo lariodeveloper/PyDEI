@@ -18,7 +18,7 @@ from flet.controls.base_control import BaseControl
 from flet.messaging.protocol import configure_encode_object_for_msgpack
 from flet.messaging.session import Session
 
-from pydei.core import Color, Columns, Date, Options, Spacing
+from pydei.core import Color, Columns, Date, Number, Options, Spacing
 from pydei.runtime import Form, run, updates
 from pydei.runtime.components import COMPONENT_CLASSES
 
@@ -181,7 +181,7 @@ def test_a_key_sends_nothing(app):
 def test_every_property_assigned_reaches_the_screen(app, type_name):
     """After any assignment, comparing the whole page finds nothing left to send."""
     values = {bool: True, int: 7, str: "x", Color: "#112233", Spacing: 3, Options: ["a", "x"]}
-    values |= {Columns: [{"title": "B"}], Date: date(2026, 12, 31)}
+    values |= {Columns: [{"title": "B"}], Date: date(2026, 12, 31), Number: 5}
     props = {"columns": [{"title": "A"}]} if type_name == "Table" else {}
 
     async def assign(app):

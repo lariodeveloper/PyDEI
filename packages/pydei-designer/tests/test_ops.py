@@ -679,3 +679,18 @@ def test_dates_of_a_date_picker(make_doc):
     set_prop(doc, due.id, "min_date", "")
     set_prop(doc, due.id, "max_date", None)
     assert due.props == {}
+
+
+def test_numbers_of_a_number_field(make_doc):
+    doc = make_doc([])
+    price = add_component(doc, "NumberField", doc.form.children[0].id, 0)
+    set_prop(doc, price.id, "value", "10")
+    with pytest.raises(OperationError, match="use a dot, such as 1234.50"):
+        set_prop(doc, price.id, "value", "1,5")
+    set_prop(doc, price.id, "max_value", "50")
+    with pytest.raises(OperationError, match="50.5 is more than the max_value, 50"):
+        set_prop(doc, price.id, "value", "50.5")
+    assert price.props == {"value": "10", "max_value": "50"}
+    set_prop(doc, price.id, "max_value", "9.99")  # and the value is out
+    set_prop(doc, price.id, "min_value", "")
+    assert price.props == {"max_value": "9.99"}

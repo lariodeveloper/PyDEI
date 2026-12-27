@@ -44,7 +44,7 @@ Os passos da release estão na tarefa 30.
 | 18 | Projeto customizado | RF-001, §5.1 | 17 | Concluída |
 | 19 | Configuração do projeto | RF-026, §5.2 | 17, 18 | Concluída |
 | 20 | Campo de data | RF-011, §8.1 | 2, 3 | Concluída |
-| 21 | Campo de número e valor | RF-011 | 20 | Pendente |
+| 21 | Campo de número e valor | RF-011 | 20 | Concluída |
 | 22 | Máscara no TextField | RF-011 | 21 | Pendente |
 | 23 | Select com valor e busca | RF-011 | 7 | Pendente |
 | 24 | Table: ordenar, formatar, colorir e selecionar várias | RF-011 | 9, 20, 21 | Pendente |
@@ -467,6 +467,8 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Pronto quando:** um valor digitado como `1.234,56` chega ao código como `Decimal("1234.56")`, e o contrário também.
 
+**Resultado:** o componente `NumberField`. Um texto que poderia ser dois números, como `12.50` com vírgula decimal, vira erro no campo. O que o código atribui é arredondado para as casas do campo. O DatePicker e o NumberField agora têm uma base comum.
+
 ## 22. Máscara no TextField
 
 **Objetivo:** digitar CPF, CNPJ, telefone e CEP com a pontuação colocada pelo campo.
@@ -547,8 +549,12 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 
 **Escopo:** grupo de Radio, barra de progresso, barra de status e gráfico de barras, linhas e pizza.
 
+**Decidido em 2026-12-27:** o gráfico usa a biblioteca `flet-charts` (Apache 2.0). O cliente do Flet dos aplicativos já a traz, e um teste em janela real desenhou barras, linhas e pizza. A versão precisa ser a mesma do Flet (1.1.4). Descartados: `matplotlib` (soma cerca de 9 MB mais o `numpy`, e o gráfico vira uma imagem parada), `plotly` (precisa de um navegador) e `pygal` (LGPL).
+
+- Ela entra só pelo Project Settings: não aparece no projeto padrão nem na lista do projeto customizado.
+
 **Perguntas abertas:**
-- O gráfico não vem no pacote principal do Flet. O pacote `flet-charts` funciona com o cliente do PyDEI e com o aplicativo gerado, e a licença serve? Se não, o gráfico pode ser desenhado com o que o Flet já tem?
+- O que o designer mostra quando o projeto não tem a biblioteca? E o cliente do Studio, que é compilado à parte, traz o `flet-charts`?
 
 **Pronto quando:** os quatro são montados no designer e funcionam num aplicativo.
 

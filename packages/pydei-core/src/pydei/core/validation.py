@@ -6,6 +6,7 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from typing import Literal
 
 from .model import SCHEMA_VERSION, FormDocument, Node
@@ -18,6 +19,7 @@ from .registry import (
     Color,
     Columns,
     Date,
+    Number,
     Options,
     PropSpec,
     Spacing,
@@ -82,6 +84,14 @@ def _check_date(value: object) -> str | None:
     return f"{value!r} is not a date: use YYYY-MM-DD, such as 2026-12-31"
 
 
+def _check_number(value: object) -> str | None:
+    if not isinstance(value, str):
+        return f"expected a number in a text, got {type(value).__name__}"
+    if re.fullmatch(r"-?\d+(\.\d+)?", value, re.ASCII):
+        return None
+    return f"{value!r} is not a number: use a dot, such as 1234.50"
+
+
 def _check_options(value: object) -> str | None:
     if not isinstance(value, list | tuple):
         return f"expected a list of texts, got {type(value).__name__}"
@@ -127,6 +137,8 @@ def check_value(prop: PropSpec, value: object) -> str | None:
         return _check_spacing(value)
     if prop.type is Date:
         return _check_date(value)
+    if prop.type is Number:
+        return _check_number(value)
     if prop.type is Options:
         return _check_options(value)
     if prop.type is Columns:
@@ -153,8 +165,8 @@ def check_value(prop: PropSpec, value: object) -> str | None:
 
 
 def check_props(type_name: str, props: Mapping[str, object]) -> str | None:
-    """The rule between properties: the value of a Select is one of its options, and the one of a
-    DatePicker is between its limits."""
+    """The rule between properties: the value of a Select is one of its options, and the ones
+    of a DatePicker and of a NumberField are between their limits."""
     value = props.get("value")
     if type_name == "DatePicker" and value is not None:  # these texts are in the order of the dates
         low, high = props.get("min_date"), props.get("max_date")
@@ -162,6 +174,12 @@ def check_props(type_name: str, props: Mapping[str, object]) -> str | None:
             return f"{value} is before the min_date, {low}"
         if high is not None and value > high:
             return f"{value} is after the max_date, {high}"
+    if type_name == "NumberField" and value is not None:
+        low, high = props.get("min_value"), props.get("max_value")
+        if low is not None and Decimal(value) < Decimal(low):
+            return f"{value} is less than the min_value, {low}"
+        if high is not None and Decimal(value) > Decimal(high):
+            return f"{value} is more than the max_value, {high}"
     if type_name != "Select" or value is None or value in (props.get("options") or ()):
         return None
     return f"{value!r} is not one of the options"

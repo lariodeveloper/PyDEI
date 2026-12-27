@@ -392,7 +392,8 @@ WHATS_NEW = [
     ("Copy, paste and select several", "Move, copy or change many components at once."),
     (
         "New components",
-        "TextArea, CheckBox, Select, DatePicker, Image, Table, Grid, Stack, TabView and dialogs.",
+        "TextArea, CheckBox, Select, DatePicker, NumberField, Image, Table, Grid, Stack, TabView "
+        "and dialogs.",
     ),
     ("Preview", "See a form working at any window size, without running the app."),
     ("Rename forms", "The files, the class and the code that uses the form change together."),

@@ -124,6 +124,8 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Table: ordem pelo teclado e pelo código | Só o clique no cabeçalho ordena. O código pode entregar a lista já ordenada, mas a seta não aparece. | 1.0 (acessibilidade) |
 | Table: conteúdo das células | Só texto, número e data: sem edição na célula, botões, imagens nem cor em uma célula só. | Quando fizer falta |
 | Table: largura das colunas | A pessoa que usa o aplicativo não muda a largura arrastando o cabeçalho. | Quando fizer falta |
+| Component Tree: rolar durante o arrasto | A árvore não rola sozinha quando o arrasto chega à borda. Num formulário longo, feche containers, use Alt+setas ou recorte e cole. | Quando fizer falta |
+| `focus()` no CheckBox e no RadioGroup | O Flet não oferece como dar o foco a eles por código; só o `autofocus` funciona. | Quando o Flet oferecer |
 | Table: barra vertical com rolagem horizontal | A barra vertical fica na borda direita do conteúdo, e só aparece quando se rola até lá. | Quando incomodar |
 | Table: leitor de tela | O foco fica num campo invisível, que não anuncia a linha selecionada. | 1.0 (acessibilidade) |
 | FormView: abas abertas pelo código | Uma tela em cada aba funciona com um FormView em cada Tab, no designer. O código não cria nem fecha abas, como um navegador faria. | Quando fizer falta |

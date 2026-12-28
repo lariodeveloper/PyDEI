@@ -1607,6 +1607,8 @@ Os principais resultados esperados são:
 | Menu Database (0.4) | Cria models e migrações sem terminal, com o Alembic do projeto rodando no Python dele. Só aparece com as pastas do projeto padrão. Run Tests roda o pytest no lugar do app. |
 | Teclado no Explorer (0.4) | Um clique abre o arquivo e deixa o teclado no Explorer, onde F2 renomeia. O segundo clique vai para o texto. Abas com o mesmo nome de arquivo mostram a pasta. |
 | Cores no Console (0.4) | O Console desenha as cores que o pytest e o app mandam, com as cores do tema. No stderr, avisos ficam amarelos e logs `INFO` e `DEBUG` na cor normal. Run Tests usa `--tb=short`. |
+| Opções com vírgulas (0.4) | Uma única linha com vírgulas vira várias opções, porque uma opção só não é escolha. Com mais de uma linha, a vírgula faz parte do texto. Nas séries de um Chart, a vírgula sempre faz parte do nome. |
+| Eventos na Component Tree (0.4) | Um raio marca quem tem evento, e um aviso vermelho, o evento cujo método não existe no código. Ao renomear, se o método antigo não existe e o novo já existe, o evento passa a usar o novo. |
 | Modo de confiança (0.4) | A resposta fica por pasta nas preferências do Studio, inclusive a de abrir restrito. No modo restrito não há Run, Debug, `uv` nem language server; o designer e o preview funcionam, porque não importam código do projeto. File > Stop Trusting This Project revoga na hora. |
 
 ## 23.2. Pontos que precisam de validação

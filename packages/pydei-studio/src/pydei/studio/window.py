@@ -12,7 +12,7 @@ from pathlib import Path
 import flet as ft
 
 from pydei.core import FormError
-from pydei.designer import CodeEditError
+from pydei.designer import CodeEditError, user_path
 
 from .bottom_panel import BottomPanel
 from .code_sync import CodeSync
@@ -131,24 +131,34 @@ class Studio:
 
     async def open_event_method(
         self, node_id: str, event: str, method_name: str, is_async: bool
-    ) -> None:
-        """Add the event's method if missing and show it in the editor (main window in front)."""
+    ) -> bool:
+        """Add the event's method if missing and show it in the editor (main window in front).
+        False: it could not."""
         if self.editor is None:
             show_message(self.designer_page, TEXT["still_starting"])
-            return
+            return False
         async with self.event_lock:
             try:
-                await open_event_method(
-                    self.state, self.editor, node_id, event, method_name, is_async
+                created = await open_event_method(
+                    self.state,
+                    self.editor,
+                    node_id,
+                    event,
+                    method_name,
+                    is_async,
+                    self.sync.refresh,
                 )
             except (CodeEditError, OSError) as exc:
                 await show_error(self.designer_page, TEXT["error"], str(exc))
-                return
-        await self.sync.refresh()
+                return False
+        text = TEXT["event_created" if created else "event_opened"]
+        file = user_path(self.state.form_path).name
+        show_message(self.designer_page, text.format(method=method_name, file=file))
         try:
             await self.main_page.window.to_front()
         except (RuntimeError, TimeoutError):  # the main client is gone
             pass
+        return True
 
     async def set_theme(self, mode: ft.ThemeMode) -> None:
         """Restyle both windows and the code editor, and remember the choice."""

@@ -201,6 +201,11 @@ class Inspector:
         self._search()
         await self.editors["name"].focus()
 
+    def show_events(self) -> None:
+        if len(self.state.selected) == 1:
+            self._tabs.selected_index = 1
+            self._update(self._tabs)
+
     def clear_search(self) -> None:
         self._box.clear()
 

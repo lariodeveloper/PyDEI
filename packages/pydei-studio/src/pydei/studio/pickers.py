@@ -345,7 +345,7 @@ async def pick_options(
     )
 
     def accept(choose: Callable[[list[str]], None]) -> None:
-        options = ops.parse_options(field.value)
+        options = ops.parse_options(field.value, commas=not series)
         field.error = check_value(_OPTIONS, options)
         if field.error:
             field.update()

@@ -7,7 +7,7 @@ The **PyDEI Designer** window is where you draw a form. To open a form, click it
 ## Add and move components
 
 - **Add:** drag a component from **Components** to the form, or double-click it to add it next to the selected component. To find one quickly, type in the search field; ++esc++ clears it.
-- **Move:** drag a component that is already on the form to another place, even into another container.
+- **Move:** drag a component that is already on the form to another place, even into another container. You can also drag it in the **Component Tree**: a line shows if it goes before or after the one under the mouse, and an outline shows that it goes into that container.
 - **Where it goes:** while you drag, a blue line shows the place. Over a component, the half under the mouse decides between before and after it. To put something beside a container, point at its border. A blue frame means *into this container*.
 - **Select:** click it on the form or in the **Component Tree**.
 - **Delete:** select it and press ++delete++.
@@ -205,6 +205,7 @@ A form that opens over the window. See [Dialogs](#dialogs).
 | `width` | `400` | Width of the box, 280 or more |
 | `height` | auto | Height of the box. Without one, it has the height of what is inside, and `expand` does nothing for the components directly in it |
 | `bgcolor` | auto | Background color |
+| `border_radius` | `28` | Rounded corners: 0 makes them square |
 
 Event: `on_load`, each time it opens.
 
@@ -399,7 +400,7 @@ The user chooses one text from a list.
 
 | Property | Default | What it does |
 |---|---|---|
-| `options` | empty | The texts of the list, all different. The button opens a box where you write one on each line |
+| `options` | empty | The texts of the list, all different. The button opens a box where you write one on each line, or all of them in one line with commas |
 | `value` | auto | The chosen option. While nothing is chosen, it is `None` in your code |
 | `label` | empty | Title of the field |
 | `hint` | empty | Hint shown while nothing is chosen |
@@ -431,7 +432,7 @@ The user chooses one of a few options, all of them in sight. For a long list, us
 
 | Property | Default | What it does |
 |---|---|---|
-| `options` | empty | The texts of the options, all different. The button opens a box where you write one on each line |
+| `options` | empty | The texts of the options, all different. The button opens a box where you write one on each line, or all of them in one line with commas |
 | `value` | auto | The chosen option. While nothing is chosen, it is `None` in your code |
 | `label` | empty | Title of the group |
 | `horizontal` | off | The options are side by side, and continue on the next line when they do not fit |
@@ -610,7 +611,7 @@ Bars, lines or a pie, from the numbers of your code.
 | Property | Default | What it does |
 |---|---|---|
 | `kind` | `bar` | `bar`, `line` or `pie` |
-| `series` | empty | The names of what you compare, such as `Income` and `Expenses`. The button opens a box where you write one on each line |
+| `series` | empty | The names of what you compare, such as `Income` and `Expenses`. The button opens a box where you write one on each line, or all of them in one line with commas |
 | `legend` | on | Shows the names and their colors below the chart |
 | `height` | `240` | Fixed height |
 | `semantics_label` | empty | What a screen reader says about the chart, such as `Income and expenses by month` |
@@ -842,6 +843,16 @@ class EditCustomer(EditCustomerUI):
 ```
 
 `close()` takes any value, such as a number or a list, and `show()` returns it.
+
+### Put the cursor in a field
+
+`focus()` puts the cursor in a component, as a click does:
+
+```python
+self.password.focus()
+```
+
+It works in a TextField, TextArea, NumberField, DatePicker, Select, Button and Table that is on the screen: call it in `on_show`, not in `on_load`. For the field that has the cursor when the form opens, turn on its `autofocus` instead.
 
 ### Messages and questions
 

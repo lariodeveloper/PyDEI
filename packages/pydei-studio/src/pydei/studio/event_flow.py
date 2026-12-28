@@ -5,6 +5,8 @@ edit and the file on disk is left alone. The code is edited before the event is 
 failed edit leaves the form untouched.
 """
 
+from collections.abc import Awaitable, Callable
+
 from pydei.core import Node, get_spec, is_valid_method_name
 from pydei.designer import (
     CodeEditError,
@@ -42,8 +44,10 @@ async def open_event_method(
     event: str,
     method_name: str,
     is_async: bool,
-) -> None:
-    """Add the method if missing, bind the event, and show the method in the editor.
+    written: Callable[[], Awaitable[None]] | None = None,
+) -> bool:
+    """Add the method if missing, bind the event, and show the method in the editor. True: the
+    method is new. `written` is called when the code has it, before the event does.
 
     Raises CodeEditError or OSError before binding anything."""
     if not is_valid_method_name(method_name):
@@ -60,15 +64,17 @@ async def open_event_method(
         created = insert is not None
     else:
         created = ensure_method(path, class_name, method_name, is_async)
+    if written is not None:
+        await written()
     state.bind_event(node_id, event, method_name)
 
     await editor.open(path, preview=False)
     if editor.tabs.find(path) is None:  # could not open it (open showed why)
-        return
+        return created
     text = await editor.text_of(path)
     found = find_method(text, class_name, method_name)
     if found is None:  # ponytail: changed between the edit and now; nothing to show
-        return
+        return created
     line, column = found
     uri = path.as_uri()
     if created:  # select the `pass`, ready to type over
@@ -77,3 +83,4 @@ async def open_event_method(
         await editor.editor.reveal(uri, line + 1, start + 1, len(body.strip()))
     else:
         await editor.editor.reveal(uri, line, column, len(method_name))
+    return created

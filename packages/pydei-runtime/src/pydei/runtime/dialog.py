@@ -51,8 +51,11 @@ class _Modal:
             on_dismiss=lambda e: self._gone.set(),
         )
 
-    async def show(self, bgcolor: str | None = None, page: ft.Page | None = None) -> object:
+    async def show(
+        self, bgcolor: str | None = None, page: ft.Page | None = None, radius: int = 28
+    ) -> object:
         self._alert.bgcolor = bgcolor
+        self._alert.shape = ft.RoundedRectangleBorder(radius=radius)
         (page or _page).show_dialog(self._alert)
         _open.append(self)
         try:
@@ -121,7 +124,9 @@ class Dialog(Form):
             self._set_first_focus()
             screens.fill(self)
             self._opening = asyncio.create_task(screens.open_root(self))  # kept while it runs
-            result = await modal.show(flet_color(self._doc.form.props.get("bgcolor")))
+            props = self._doc.form.props
+            radius = props.get("border_radius", 28)
+            result = await modal.show(flet_color(props.get("bgcolor")), radius=radius)
         finally:
             self._modal = None
             if self in screens.roots:

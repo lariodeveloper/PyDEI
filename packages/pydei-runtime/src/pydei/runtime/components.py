@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, NoReturn
 
 import flet as ft
 
-from pydei.core import Color, Node, PropSpec, check_props, check_value, node_props
+from pydei.core import Color, Node, PropSpec, check_props, check_value, node_props, not_an_option
 
 from . import screens
 from .cells import cell_text
@@ -20,7 +20,7 @@ from .renderer import apply_prop, flet_color
 from .select_field import SearchField, SelectField, has_option
 from .table import TableView
 from .typed_field import TypedField
-from .updates import call_on_loop, is_enabled, reach, request_update, run_on_page
+from .updates import call_on_loop, flush, is_enabled, reach, request_update, run_on_page
 
 if TYPE_CHECKING:
     from .chart import ChartView
@@ -183,6 +183,21 @@ class _Visual(Component):
     bottom: int | None
 
 
+class _Focusable:
+    """What the code can give the focus to. Flet cannot give it to a CheckBox or a RadioGroup."""
+
+    def focus(self) -> None:
+        """Put the cursor in it, as if the user clicked it. It must be on the screen: in
+        `on_show`, not in `on_load`."""
+        target = self._control.keys if isinstance(self._control, TableView) else self._control
+
+        async def give() -> None:
+            flush()  # it may have just been enabled
+            await target.focus()
+
+        run_on_page(target, give)
+
+
 class _WithText(_Visual):
     color: str | None
     font_family: str
@@ -326,7 +341,7 @@ class Label(_WithText):
     context_menu: str
 
 
-class Button(_WithText):
+class Button(_Focusable, _WithText):
     """A button. `on_click` runs when the user clicks it."""
 
     text: str
@@ -340,7 +355,7 @@ class Button(_WithText):
     context_menu: str
 
 
-class TextField(_WithText):
+class TextField(_Focusable, _WithText):
     """A line of text the user types. What was typed is in `value`; with a `mask`, without the
     punctuation, which `text` has."""
 
@@ -373,7 +388,7 @@ class TextField(_WithText):
         return self._control.raw if name == "value" else super().__getattr__(name)
 
 
-class TextArea(_WithText):
+class TextArea(_Focusable, _WithText):
     """A text of many lines the user types. What was typed is in `value`."""
 
     value: str
@@ -432,7 +447,7 @@ class _Choice(_WithText):
                     )
         elif name == "value" and by_value:
             if value is not None and not has_option(self.options, value):
-                raise ValueError(f"{self.name}.value: {value!r} is not one of the options")
+                raise ValueError(f"{self.name}.value: {not_an_option(value, self.options)}")
         else:
             super().__setattr__(name, value)
             return
@@ -440,7 +455,7 @@ class _Choice(_WithText):
         request_update(apply_prop(self._control, self._box, self.type, name, self._values))
 
 
-class Select(_Choice):
+class Select(_Focusable, _Choice):
     """A list to choose one of the `options`: texts, or a dict with the text of each value. The
     value chosen is in `value`, or None, and its text in `text`."""
 
@@ -497,7 +512,7 @@ class _Typed(_WithText):
         super().__setattr__(name, value)
 
 
-class DatePicker(_Typed):
+class DatePicker(_Focusable, _Typed):
     """A date the user types or chooses in a calendar. It is in `value`, or None."""
 
     _typed = ("value", "min_date", "max_date")
@@ -515,7 +530,7 @@ class DatePicker(_Typed):
         return (value.date() if isinstance(value, datetime) else value).isoformat()
 
 
-class NumberField(_Typed):
+class NumberField(_Focusable, _Typed):
     """A number the user types. It is in `value` as a Decimal, or None."""
 
     _typed = ("value", "min_value", "max_value")
@@ -567,7 +582,7 @@ def _list_of_rows(name: str, value: object) -> list[tuple[object, ...]]:
     return rows
 
 
-class Table(_Visual):
+class Table(_Focusable, _Visual):
     """Rows of values in `columns`. Put the data in `rows`; the row chosen is in `selected_index`.
     The number of a row is always the one it has in `rows`, in any order on screen."""
 

@@ -3,10 +3,11 @@
 import keyword
 import re
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from itertools import islice
 from typing import Literal
 
 from .model import SCHEMA_VERSION, FormDocument, Node
@@ -37,6 +38,7 @@ from .registry import (
 
 # Attributes and methods of pydei.runtime.Form that a component must not shadow.
 RESERVED_NAMES = frozenset({"components", "controls", "handler", "page", "parent_form"})
+_OPTIONS_SHOWN = 10  # in an error
 _DIALOG_NAMES = frozenset({"close", "show", "show_async"})  # and of Dialog
 
 
@@ -249,7 +251,15 @@ def check_props(type_name: str, props: Mapping[str, object]) -> str | None:
     has_options = type_name in ("Select", "RadioGroup")
     if not has_options or value is None or value in (props.get("options") or ()):
         return None
-    return f"{value!r} is not one of the options"
+    return not_an_option(value, props.get("options") or ())
+
+
+def not_an_option(value: object, options: Iterable[object]) -> str:
+    """The error, with the options: a letter or another language can be the whole difference."""
+    names = [str(option) for option in islice(options, _OPTIONS_SHOWN + 1)]
+    if len(names) > _OPTIONS_SHOWN:
+        names[-1] = "..."
+    return f"{value!r} is not one of the options: {', '.join(names) or 'there are none'}"
 
 
 def validate(doc: FormDocument, *, form_name: str | None = None) -> list[Issue]:

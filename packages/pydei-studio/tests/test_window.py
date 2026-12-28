@@ -225,3 +225,24 @@ def test_a_designer_window_that_opens_while_the_studio_closes_goes_away():
     studio.closing = True
     asyncio.run(designer_window.main(_page(log, "designer"), studio))
     assert log == ["designer"]
+
+
+@pytest.mark.parametrize("created", [True, False])
+def test_the_designer_says_what_was_done_with_the_event(monkeypatch, created):
+    async def open_event_method(*args):
+        return created
+
+    async def nothing():
+        pass
+
+    monkeypatch.setattr(window, "open_event_method", open_event_method)
+    shown = []
+    studio = Studio(Path("."))
+    studio.editor = object()
+    studio.sync = SimpleNamespace(refresh=nothing)
+    studio.state = SimpleNamespace(form_path=Path("login.pydeiform"))
+    studio.designer_page = SimpleNamespace(show_dialog=shown.append)
+    studio.main_page = SimpleNamespace(window=SimpleNamespace(to_front=nothing))
+    assert asyncio.run(studio.open_event_method("id", "on_click", "go", False))
+    text = "Created go in login.py" if created else "go is in login.py"
+    assert shown[0].content.value == text

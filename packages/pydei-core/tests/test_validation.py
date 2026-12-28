@@ -21,6 +21,7 @@ from pydei.core import (
     get_spec,
     is_valid_name,
     load_form,
+    not_an_option,
     save_form,
     shortcut_text,
     validate,
@@ -262,7 +263,7 @@ def test_the_value_must_be_an_option(kind):
     select = node(kind, "s", props={"options": ["SP"], "value": "RJ"})
     [issue] = validate(doc_with(select))
     assert (issue.severity, issue.path) == ("warning", "form.children[0].children[0].props.value")
-    assert issue.message == "'RJ' is not one of the options"
+    assert issue.message == "'RJ' is not one of the options: SP"
     select.props["value"] = "SP"
     assert validate(doc_with(select)) == []
     select.props = {"options": 3, "value": "SP"}  # only the wrong type is reported
@@ -480,3 +481,9 @@ def test_a_menu_that_is_not_there():
     assert issue.message == "There is no ContextMenu 'row_menu'"
     doc.form.children.append(node("ContextMenu", "row_menu"))
     assert validate(doc) == []
+
+
+def test_the_error_shows_the_options():
+    assert not_an_option("a", []) == "'a' is not one of the options: there are none"
+    assert not_an_option("a", ["b", 1]) == "'a' is not one of the options: b, 1"
+    assert not_an_option("a", range(12)).endswith(": 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, ...")

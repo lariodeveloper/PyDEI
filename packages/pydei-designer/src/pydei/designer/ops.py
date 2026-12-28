@@ -333,9 +333,13 @@ def set_side(value: int | dict[str, int] | None, side: str, text: str) -> int | 
     return {name: size for name, size in sides.items() if size}
 
 
-def parse_options(text: str) -> list[str]:
-    """One option in each line that is not empty."""
-    return [line.strip() for line in text.splitlines() if line.strip()]
+def parse_options(text: str, commas: bool = True) -> list[str]:
+    """One option in each line that is not empty. `commas`: a single line can have them all, with
+    commas, as one option alone is no choice."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    if commas and len(lines) == 1:
+        lines = lines[0].split(",")
+    return [line.strip() for line in lines if line.strip()]
 
 
 def set_prop(doc: FormDocument, node_id: str, name: str, value: object) -> None:

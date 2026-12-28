@@ -55,6 +55,7 @@ Os passos da release estão na tarefa 30.
 | 28a | Explorer, abas e fim do depurador | RF-015 | 28 | Concluída |
 | 28b | Menu Database e testes | — | 28a | Concluída |
 | 28c | Cores no Console | RF-017 | 28b | Concluída |
+| 28d | Correções do tutorial: árvore, eventos e diálogos | RF-005, RF-013 | 28c | Concluída |
 | 29 | Guia: designer e componentes | §19.6 | 3–12, 14, 17–28 | Pendente |
 | 30 | Aceitação e release 0.4.0 | todos acima | 1–29 | Pendente |
 
@@ -588,6 +589,14 @@ Entrou na 0.4 em 2026-12-27: o dono criou o app de contas no Studio, seguindo o 
 **Escopo:** cores do pytest e do app do usuário, avisos e logs separados dos erros, resultado de cada execução e dos comandos do banco.
 
 **Resultado:** o Console desenha as cores ANSI com as cores do tema, e Run Tests usa o formato curto do pytest, com links. Spec: `docs/desenvolvimento/specs/2026-12-28-console-colours-design.md`.
+
+## 28d. Correções do tutorial: árvore, eventos e diálogos
+
+**Objetivo:** corrigir o que faltou ao montar a janela principal e o login do app de contas.
+
+**Escopo:** sinal de evento criado, marca de eventos na árvore, arrastar na árvore, cantos do Dialog, religar o evento ao renomear, opções no erro e na vírgula, `focus()`.
+
+**Resultado:** criar um evento mostra uma mensagem e a aba Events, e a árvore marca eventos e métodos que faltam. A árvore aceita arrastar. O Dialog tem `border_radius`, e os campos têm `focus()`. Spec: `docs/desenvolvimento/specs/2026-12-28-tutorial-fixes-design.md`.
 
 ## 29. Guia: designer e componentes
 

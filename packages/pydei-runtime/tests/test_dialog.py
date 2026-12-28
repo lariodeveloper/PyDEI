@@ -395,3 +395,21 @@ def test_corners_of_a_dialog(make, page):
 
     assert asyncio.run(shape_of()).radius == 28  # of Material
     assert asyncio.run(shape_of(border_radius=0)).radius == 0
+
+
+def test_enter_is_not_for_a_table_that_is_hidden(make, page, monkeypatch):
+    opened = []
+
+    async def on_open(self, event):
+        opened.append(event.data)
+
+    people = node("Table", "people", columns=[{"title": "Name"}], events={"on_open": "on_open"})
+    form = make(people, base=Form, on_open=on_open)
+    form.people.rows = [["Ana"]]
+    form.people.selected_index = 0
+    monkeypatch.setattr(table, "focused", form.people.control)
+    asyncio.run(key("Enter", form))
+    assert opened == [0]
+    form.people.control.visible = False
+    asyncio.run(key("Enter", form))
+    assert opened == [0]

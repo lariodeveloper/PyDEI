@@ -242,3 +242,10 @@ def test_many_options(screen):
         assert who.value == 512
 
     asyncio.run(main())
+
+
+def test_a_search_field_that_leaves_the_screen_loses_the_focus(screen):
+    who = make(search=True)
+    who.control.on_focus(None)
+    who.control.will_unmount()
+    assert table.focused is None

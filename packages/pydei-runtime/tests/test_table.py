@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+import weakref
 from types import SimpleNamespace
 
 import flet as ft
@@ -164,6 +165,26 @@ def test_the_table_with_the_focus(table):
     keys.on_blur(None)
     assert table_module.focused is None
     assert table.control.border.top.color == ft.Colors.OUTLINE_VARIANT
+
+
+def test_a_table_that_leaves_the_screen_loses_the_focus(table):
+    table.control.keys.on_focus(None)
+    assert table_module.with_focus() is table.control
+    table.control.will_unmount()  # another form took its place: Flet sends no on_blur
+    assert table_module.focused is None
+    assert table.control.border.top.color == ft.Colors.OUTLINE_VARIANT
+
+
+def test_a_hidden_table_does_not_have_the_focus(table):
+    around = ft.Column([table.control])
+    table.control._parent = weakref.ref(around)
+    table.control.keys.on_focus(None)
+    assert table_module.with_focus() is table.control
+    around.visible = False
+    assert table_module.with_focus() is None
+    around.visible = True
+    assert table_module.with_focus() is table.control
+    table.control.keys.on_blur(None)
 
 
 def test_what_a_debugger_shows(table):

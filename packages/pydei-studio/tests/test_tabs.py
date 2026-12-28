@@ -135,3 +135,16 @@ def test_dirty_tabs_only_dirty():  # Review focus 1
 
 def test_find_missing():
     assert TabSet().find(A) is None
+
+
+def test_same_names_are_told_apart_by_the_folder():
+    tabs = TabSet()
+    root = Path("C:/bills/src")
+    names = ("services/users.py", "forms/users.py", "db/models/user.py", "old/models/user.py")
+    paths = [root / name for name in names] + [root / "main.py"]
+    for path in paths:
+        tabs.open(path, preview=False)
+    folders = [tabs.folder_of(tab) for tab in tabs.tabs]
+    assert folders == ["services", "forms", "db/models", "old/models", ""]
+    tabs.close(paths[1])
+    assert tabs.folder_of(tabs.tabs[0]) == ""

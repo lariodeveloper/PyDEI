@@ -78,6 +78,9 @@ Partes da proposta de 24/12/2026 (imagens em `desenvolvimento/propostas/2026-12-
 | Salvar arquivo no Linux e no macOS | `save_file` usa a janela do Windows (`GetSaveFileNameW`), porque a do Flet esvazia o arquivo que a pessoa aceita substituir. As outras três funções usam o Flet. | Etapa Linux |
 | Campo de arquivo pronto e arrastar arquivos | Um campo com o caminho e o botão "…", e soltar arquivos do Windows no aplicativo. Hoje o campo se monta com um TextField e um Button. | Quando fizer falta |
 | Mais do gráfico | Cor de cada série, barras empilhadas, evento de clique numa barra ou fatia, salvar como imagem e uma escala que não comece no zero. | Quando fizer falta |
+| Painel lateral Database | Uma lista com os models do projeto, que os cria na pasta certa e os abre com um clique. Pedido pelo dono em 2026-12-27, para desenhar com calma. O menu Database (tarefa 28b) já cria e migra. | A definir |
+| Terminal dentro do Studio | Usar um terminal fora do Studio incomodou o dono. Um de verdade precisa de um componente novo no cliente (por exemplo, `xterm` com o ConPTY do Windows). O menu Database e o Run Tests dispensam o terminal nos casos comuns. | A definir |
+| Outras teclas no Explorer | Só F2 funciona. Faltam as setas, Enter para abrir e Delete para apagar. | Quando incomodar |
 | Aba Favorites no Inspector | As propriedades mais usadas numa aba, como no Lazarus. A busca de propriedades entrou no lugar. | Se a busca não bastar |
 | Fontes no pacote do app | `font_family` só usa fontes instaladas; não há como levar uma fonte junto com o app. | 0.5 (empacotamento) |
 | Configuração do projeto: ícone fora do Windows | O runtime usa `icon.ico`, que só tem efeito no Windows, e o `flet build` ignora um `.ico` no Linux e no macOS. Lá será preciso um `icon.png`. | Com o Linux |

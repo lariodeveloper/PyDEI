@@ -78,7 +78,7 @@ def _find(entries, name):
 
 def test_list_tree_hides_always_hidden_and_gitignored(project):
     root = project.root
-    for folder in (".venv", ".git", "src/__pycache__"):
+    for folder in (".venv", ".git", ".pytest_cache", ".ruff_cache", "src/__pycache__"):
         (root / folder).mkdir()
     (root / "uv.lock").write_text("")
     (root / ".gitignore").write_text("uv.lock\n", encoding="utf-8")

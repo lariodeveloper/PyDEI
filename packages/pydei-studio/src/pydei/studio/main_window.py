@@ -679,11 +679,14 @@ async def main(page: ft.Page, studio: Studio) -> None:
         if editor.tabs.active is not None:
             await editor.editor.run_action(action_id)
 
-    async def open_file(path: Path) -> None:
+    async def open_file(path: Path, edit: bool = False) -> None:
+        """`edit`: keep its tab and take the keyboard to the text."""
         if path.suffix == ".pydeiform":
             await studio.open_form(page, path)
-        else:
-            await editor.open(path)
+            return
+        await editor.open(path, preview=not edit)
+        if edit and editor.tabs.find(path) is not None:
+            await editor.editor.focus()
 
     def shortcut(button: ft.Control):
         """What a key does: the same as its button, when the button is enabled."""
@@ -937,6 +940,8 @@ async def main(page: ft.Page, studio: Studio) -> None:
             await editor.toggle_breakpoint()
         elif e.alt and e.key == "Arrow Left":
             await editor.go_back()
+        elif not (e.ctrl or e.shift or e.alt):
+            await explorer.press(e.key)
 
     page.on_keyboard_event = on_keyboard
 

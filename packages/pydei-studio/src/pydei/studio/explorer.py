@@ -16,6 +16,7 @@ from pydei.designer import (
     list_tree,
 )
 
+from .clicks import DoubleClick
 from .design_area import feedback
 from .dialogs import ask, ask_text, show_message
 from .strings import TEXT
@@ -55,14 +56,15 @@ def _header_button(icon: ft.Icons, tooltip: str, on_click) -> ft.IconButton:
 
 
 class Explorer:
-    """Clicking a folder opens or closes it; clicking a file opens it (Enter does the same).
+    """Clicking a folder opens or closes it; clicking a file opens it and leaves the keyboard
+    here, and a second quick click takes it to the text.
     A form's generated file is shown under the form, closed until its arrow is clicked."""
 
     def __init__(
         self,
         studio: Studio,
         page: ft.Page,
-        on_open_file: Callable[[Path], Awaitable[None]],
+        on_open_file: Callable[[Path, bool], Awaitable[None]],  # the file, and whether to edit it
         on_renamed: Callable[[Path, Path], Awaitable[None]],
         on_deleted: Callable[[list[Path]], Awaitable[None]],
     ) -> None:
@@ -78,6 +80,19 @@ class Explorer:
         self.active: Path | None = None  # the file of the active tab
         self.changed: set[Path] = set()  # files with unsaved changes
         self.shown: list[Path] = []  # one per line, in order
+        self.focused = False  # the keyboard is here
+        self._clicks = DoubleClick()
+        # as in the Component Tree: what has the focus while the keys are for the lines
+        self._keys = ft.TextField(
+            read_only=True,
+            show_cursor=False,
+            width=1,
+            height=1,
+            opacity=0,
+            border=ft.NoInputBorder(),
+            on_focus=lambda e: self._focus(True),
+            on_blur=lambda e: self._focus(False),
+        )
         self._tree: list[Entry] = []  # what is shown
         self.scripts: list[Path] = []  # the files that can be run, src/main.py first
         self._top, self._height = 0.0, 0.0  # what the list shows, in pixels
@@ -89,6 +104,7 @@ class Explorer:
         )
         header = ft.Row(
             [
+                self._keys,
                 ft.Text(
                     TEXT["explorer"].upper(),
                     size=11,
@@ -110,9 +126,9 @@ class Explorer:
             ],
             spacing=0,
         )
-        self.control = ft.Column(
+        content = ft.Column(
             [
-                ft.Container(header, padding=ft.Padding.only(left=8)),
+                ft.Container(header, padding=ft.Padding.only(left=7)),
                 # The empty space below the lines is the project's folder. A DragTarget ignores
                 # `expand`, so the Container has it.
                 ft.Container(self._drop_target(self._rows, self.root), expand=True),
@@ -120,8 +136,48 @@ class Explorer:
             expand=True,
             spacing=2,
         )
+        self.control = ft.Container(content, expand=True, border_radius=4)
+        self._focus(False)
         studio.state.listeners.append(self.sync)  # the form has changes, or was saved
         self.refresh()
+
+    # Keyboard
+
+    def _focus(self, focused: bool) -> None:
+        self.focused = focused
+        color = ft.Colors.PRIMARY if focused else ft.Colors.TRANSPARENT
+        self.control.border = ft.Border.all(1, color)
+        try:
+            self.control.update()
+        except RuntimeError:  # not on the page yet
+            pass
+
+    async def focus(self) -> None:
+        try:
+            await self._keys.focus()
+        except RuntimeError:  # not on the page yet
+            pass
+
+    async def press(self, key: str) -> bool:
+        """A key pressed in the window. False: it is not for the Explorer."""
+        if not self.focused or key != "F2" or self.selected not in self.shown:
+            return False
+        await self.rename(self.selected)
+        await self.focus()  # the dialog took it
+        return True
+
+    async def click(self, path: Path) -> None:
+        """Click on a line."""
+        again = self._clicks.again(path)
+        self.selected = path
+        if path.is_dir():
+            self.toggle(path)
+        else:
+            self.refresh()
+            await self.on_open_file(path, again)
+            if again:
+                return
+        await self.focus()
 
     # Tree
 
@@ -222,12 +278,7 @@ class Explorer:
             more.update()
 
         async def on_click(e: ft.Event) -> None:
-            self.selected = path
-            if entry.is_dir:
-                self.toggle(path)
-            else:
-                self.refresh()
-                await self.on_open_file(path)
+            await self.click(path)
 
         parts: list[ft.Control] = [
             *(ft.Container(width=_INDENT, height=_ROW, border=guide) for _ in range(level)),
@@ -363,6 +414,8 @@ class Explorer:
         self.expanded.add(parent)
         self.selected = path
         self.refresh()
+        if not folder:
+            await self.on_open_file(path, True)
 
     def form_renamed(self, old: Path, new: Path) -> None:
         self.expanded = {new if p == old else p for p in self.expanded}

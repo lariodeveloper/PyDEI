@@ -271,3 +271,69 @@ def test_where_a_drop_goes(tree):
     assert not view.can_drop(src / "main.py", src)  # it is there
     assert not view.can_drop(src, src / "services")  # inside itself
     assert not view.can_drop(src, src)
+
+
+# Keyboard and new files (spec 2026-12-27-explorer-tabs)
+
+
+@pytest.fixture
+def opened(tree):
+    """The tree, with what it opened: (path, to edit)."""
+    view, _, root = tree
+    calls: list = []
+
+    async def on_open_file(path, edit=False):
+        calls.append((path, edit))
+
+    view.on_open_file = on_open_file
+    return view, root, calls
+
+
+def _name(monkeypatch, name):
+    async def ask_text(page, title, label, value="", ok=""):
+        return name
+
+    monkeypatch.setattr(explorer, "ask_text", ask_text)
+
+
+def test_a_new_file_opens_to_edit(opened, monkeypatch):
+    view, root, calls = opened
+    _name(monkeypatch, "users.py")
+    asyncio.run(view.new_item(False, root / "src" / "services"))
+    assert calls == [(root / "src" / "services" / "users.py", True)]
+
+
+def test_a_new_folder_opens_nothing(opened, monkeypatch):
+    view, root, calls = opened
+    _name(monkeypatch, "reports")
+    asyncio.run(view.new_item(True, root / "src"))
+    assert calls == [] and (root / "src" / "reports").is_dir()
+
+
+def test_the_second_quick_click_goes_to_the_text(opened):
+    view, root, calls = opened
+    path = root / "src" / "main.py"
+    asyncio.run(view.click(path))
+    asyncio.run(view.click(path))
+    assert calls == [(path, False), (path, True)]
+
+
+def test_f2_renames_only_with_the_focus_in_the_explorer(opened, monkeypatch):
+    view, root, _ = opened
+    path = root / "src" / "services" / "a.py"
+    path.write_text("", encoding="utf-8")
+    _name(monkeypatch, "b.py")
+    view.toggle(path.parent)
+    renamed: list = []
+
+    async def on_renamed(old, new):
+        renamed.append((old, new))
+
+    view.on_renamed = on_renamed
+    assert not asyncio.run(view.press("F2"))  # nothing selected
+    view.selected = path
+    assert not asyncio.run(view.press("F2"))  # the focus is elsewhere
+    view.focused = True
+    assert not asyncio.run(view.press("F3"))
+    assert asyncio.run(view.press("F2"))
+    assert renamed == [(path, path.with_name("b.py"))]

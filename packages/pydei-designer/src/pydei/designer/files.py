@@ -10,7 +10,7 @@ from send2trash import send2trash
 
 from .project import Project
 
-ALWAYS_HIDDEN = frozenset({".venv", "__pycache__", ".git"})
+ALWAYS_HIDDEN = frozenset({".venv", "__pycache__", ".git", ".pytest_cache", ".ruff_cache"})
 
 
 def _translate(pattern: str) -> str:

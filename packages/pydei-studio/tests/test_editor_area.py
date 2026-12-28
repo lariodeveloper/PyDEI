@@ -1132,3 +1132,15 @@ def test_typed_preview_is_not_replaced(tmp_path):
 
     asyncio.run(flow())
     assert [(t.path.name, t.preview) for t in area.tabs.tabs] == [("b.py", False), ("c.py", True)]
+
+
+def test_tabs_with_the_same_name_show_their_folder(tmp_path):
+    area, _ = _area()
+    area.root = tmp_path
+    for name in ("services/users.py", "forms/users.py", "main.py"):
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        asyncio.run(area.open(_write(path), preview=False))
+    chips = [{t.value for t in _texts(area._chip(tab))} for tab in area.tabs.tabs]
+    assert chips == [{"users.py", "services"}, {"users.py", "forms"}, {"main.py"}]
+    assert area._chip(area.tabs.tabs[0]).content.tooltip == "services/users.py"

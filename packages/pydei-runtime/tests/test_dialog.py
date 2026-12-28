@@ -382,3 +382,16 @@ def test_enter_keeps_the_field_unless_the_dialog_closes(make, page):
         assert await task == "ok" and focused == [1]
 
     asyncio.run(main())
+
+
+def test_corners_of_a_dialog(make, page):
+    async def shape_of(**props):
+        ask = make(node("Label", "x"), props=props)
+        waiting = asyncio.create_task(ask.show_async())
+        await later()
+        ask.close()
+        await waiting
+        return page.shown[-1].shape
+
+    assert asyncio.run(shape_of()).radius == 28  # of Material
+    assert asyncio.run(shape_of(border_radius=0)).radius == 0

@@ -75,10 +75,15 @@ async def main(page: ft.Page, studio: Studio) -> None:
     state = studio.state
 
     state.on_error = lambda text: show_message(page, text)
-    tree = Tree(state, studio.open_event_method)
+
+    async def open_event_method(node_id: str, event: str, method: str, is_async: bool) -> None:
+        if await studio.open_event_method(node_id, event, method, is_async):
+            inspector.show_events()
+
+    tree = Tree(state, open_event_method)
     no_form = ft.Text(TEXT["no_form"], color=ft.Colors.ON_SURFACE_VARIANT)
     view = CanvasView(studio.prefs)
-    surface = build_design_area(state, studio.open_event_method, lambda: tree.focus(), view)
+    surface = build_design_area(state, open_event_method, lambda: tree.focus(), view)
     surface.visible = False
     design = ft.Column(
         [no_form, surface],
@@ -102,7 +107,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
         )
     )
     palette = Palette(state)
-    inspector = Inspector(state, studio.open_event_method)
+    inspector = Inspector(state, open_event_method)
     inspector.on_renamed = tree.focus
     sync = studio.sync
 
@@ -118,8 +123,9 @@ async def main(page: ft.Page, studio: Studio) -> None:
         page.run_task(sync.rename_component, node_id, name)
 
     def show_methods() -> None:
-        inspector.methods = sync.methods
+        inspector.methods = tree.methods = sync.methods
         inspector.refresh()
+        tree.refresh()
 
     inspector.on_rename = rename_component
     inspector.on_rename_method = lambda name: page.run_task(sync.rename_method, name)
@@ -130,10 +136,11 @@ async def main(page: ft.Page, studio: Studio) -> None:
     def read_methods() -> None:
         nonlocal read
         if state.form_path != read:
-            read, inspector.methods = state.form_path, None
+            read = state.form_path
+            sync.methods = inspector.methods = tree.methods = None
             page.run_task(sync.refresh)
 
-    state.listeners.append(read_methods)
+    state.listeners.insert(0, read_methods)  # before the ones that show them
     inspector.on_file_added = lambda: studio.files_changed()
     preview = Preview(studio.prefs)
     previewed = None  # the file of the form in the preview

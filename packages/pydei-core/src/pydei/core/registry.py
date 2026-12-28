@@ -206,6 +206,7 @@ _SPECS = (
             PropSpec("width", int, 400, category="Layout", minimum=280),
             PropSpec("height", int, None, category="Layout", minimum=0),
             _BGCOLOR,
+            PropSpec("border_radius", int, 28, category="Appearance", minimum=0),  # Material's
         ),
         ("on_load",),
     ),

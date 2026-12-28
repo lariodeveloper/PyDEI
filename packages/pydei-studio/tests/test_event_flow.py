@@ -111,6 +111,19 @@ def test_closed_file_written_and_opened(setup):
     assert pass_line[column - 1 : column + 3] == "pass"
 
 
+def test_tells_if_the_method_is_new_and_when_it_is_written(setup):
+    state, area, btn, py = setup
+    seen = []
+
+    async def written():
+        seen.append(("on_button1_click" in py.read_text("utf-8"), dict(btn.events)))
+
+    args = (state, area, btn.id, "on_click", "on_button1_click", False, written)
+    assert asyncio.run(open_event_method(*args)) is True
+    assert seen == [(True, {})]  # before the event has it: else it would seem to be missing
+    assert asyncio.run(open_event_method(*args)) is False
+
+
 def test_method_only_in_buffer_just_navigates(setup):
     state, area, btn, py = setup
     disk = py.read_bytes()
@@ -231,6 +244,7 @@ def test_two_quick_requests_insert_once(setup):  # final review Minor 2
         async def to_front(): ...
 
         studio.main_page = SimpleNamespace(window=SimpleNamespace(to_front=to_front))
+        studio.designer_page = SimpleNamespace(show_dialog=lambda message: None)
         args = (btn.id, "on_click", "on_button1_click", False)
         await asyncio.gather(studio.open_event_method(*args), studio.open_event_method(*args))
 
@@ -355,6 +369,22 @@ def test_no_question_when_the_code_does_not_use_the_name(studio):
     studio.py.unlink()
     rename(studio, name="again")
     assert studio.errors == [] and node(studio).name == "again"
+
+
+def test_rename_binds_the_method_that_is_already_in_the_code(studio):
+    text = CODE.replace("on_button1_click", "on_save_click").replace("self.button1", "self")
+    studio.py.write_text(text, encoding="utf-8")
+    rename(studio)
+    assert studio.asked == [] and disk(studio) == text
+    assert (node(studio).name, node(studio).events) == ("save", {"on_click": "on_save_click"})
+
+
+def test_rename_keeps_a_method_that_another_base_class_can_have(studio):
+    text = CODE.replace("on_button1_click", "on_save_click").replace("self.button1", "self")
+    text = text.replace("(MainWindowUI)", "(Base, MainWindowUI)")
+    studio.py.write_text(text, encoding="utf-8")
+    rename(studio)
+    assert node(studio).events == {"on_click": "on_button1_click"}
 
 
 def test_a_name_the_code_uses_for_something_else(studio):

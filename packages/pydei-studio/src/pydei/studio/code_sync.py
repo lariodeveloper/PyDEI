@@ -160,13 +160,23 @@ class CodeSync:
             and written is not None
             and method in written.names
         }
+        # One that the code does not have, but it has the one with the new name.
+        rebound = {
+            method: default_handler_name(new, event)
+            for event, method in node.events.items()
+            if written is not None
+            and written.complete
+            and method == default_handler_name(node.name, event)
+            and method not in written.names
+            and default_handler_name(new, event) in written.names
+        }
         names = {node.name: new}
         renamed = await self._rename_code(names | methods)
         if renamed is None:
             return
         if renamed:
             names |= methods
-        self.state.apply(ops.rename_component, node_id, new, methods if renamed else {})
+        self.state.apply(ops.rename_component, node_id, new, rebound | (methods if renamed else {}))
         self.state.note_rename(names)
         if renamed:
             self.studio.save()

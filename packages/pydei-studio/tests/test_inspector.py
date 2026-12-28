@@ -619,3 +619,16 @@ def test_an_icon_and_a_shortcut(state, inspector, monkeypatch):
     assert inspector.editors["shortcut"].helper == TEXT["shortcut_taken"].format(name=first.name)
     write(inspector.editors["shortcut"], "Ctrl+C")
     assert "Windows already uses" in inspector.editors["shortcut"].error
+
+
+def test_show_the_events(state, inspector):
+    state.select(state.doc.form.id)
+    inspector.show_events()
+    assert inspector._tabs.selected_index == 1
+    first, second = add(state, "Button"), add(state, "Button")
+    state.select(first.id)
+    assert inspector._tabs.selected_index == 0
+    state.toggle(second.id)
+    inspector.show_events()  # two components have no events in sight
+    state.select(None)
+    inspector.show_events()

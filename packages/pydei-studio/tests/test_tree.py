@@ -7,6 +7,7 @@ import flet as ft
 import pytest
 
 from pydei.designer import create_project, ops
+from pydei.designer.code import FormMethods
 from pydei.studio.environment import find_runtime_dir
 from pydei.studio.palette import Palette
 from pydei.studio.state import StudioState
@@ -162,3 +163,123 @@ def test_enter_in_the_search_adds_the_first(state, monkeypatch):
     palette.search.on_change(None)
     asyncio.run(palette.search.on_submit(None))
     assert ops.find_node(state.doc, state.selected_id).type == "TextField"
+
+
+# The mark of the events
+
+
+def marks(tree, index):
+    """The icons of a line, but not its arrow."""
+
+    def icons(control):
+        if isinstance(control, ft.Icon) and control.tooltip:
+            yield control
+        for child in [
+            getattr(control, "content", None),
+            *(getattr(control, "controls", None) or []),
+        ]:
+            if isinstance(child, ft.Control):
+                yield from icons(child)
+
+    return list(icons(tree._lines.controls[index]))
+
+
+def test_a_component_with_events_has_a_mark(state, tree):
+    first = buttons(state)[0]
+    assert marks(tree, 2) == []
+    state.apply(ops.set_event, first.id, "on_click", "go")
+    [icon] = marks(tree, 2)
+    assert (icon.icon, icon.tooltip) == (ft.Icons.BOLT, "on_click: go")
+    tree.methods = FormMethods(set(), [], False)  # another base class can have it
+    tree.refresh()
+    assert marks(tree, 2)[0].icon == ft.Icons.BOLT
+    tree.methods = FormMethods(set(), [], True)
+    tree.refresh()
+    [icon] = marks(tree, 2)
+    assert icon.icon == ft.Icons.WARNING_AMBER and icon.color == ft.Colors.ERROR
+    assert icon.tooltip == "The code has no method go"
+    tree.methods = FormMethods({"go"}, ["go"], True)
+    tree.refresh()
+    assert marks(tree, 2)[0].icon == ft.Icons.BOLT
+
+
+# Drag
+
+
+def at(source, y):
+    """`source` over a line, with the mouse at `y` from its top."""
+    return SimpleNamespace(src=SimpleNamespace(data=source), local_position=ft.Offset(0, y))
+
+
+def names(parent):
+    return [n.name for n in parent.children]
+
+
+@pytest.mark.parametrize(
+    ("line", "y", "place"),
+    [
+        (2, 2, ("column1", 0, "top")),
+        (2, 20, ("column1", 1, "bottom")),
+        (4, 20, ("column1", 3, "bottom")),
+        (1, 2, ("main_window", 0, "top")),
+        (1, 12, ("column1", 3, "all")),
+        (1, 20, ("column1", 0, "bottom")),  # it is open: the line below is its first one
+        (0, 2, ("main_window", 1, "all")),
+        (0, 22, ("main_window", 1, "all")),
+    ],
+)
+def test_where_a_drag_goes(state, tree, line, y, place):
+    node = state.visible()[line]
+    spot = tree._spot(node.id, at("new:Label", y))
+    assert (spot.parent.name, spot.index, spot.side) == place
+
+
+def test_after_a_closed_container(state, tree):
+    column = state.doc.form.children[0]
+    state.toggle_collapsed(column.id)
+    spot = tree._spot(column.id, at("new:Label", 20))
+    assert (spot.parent.name, spot.index) == ("main_window", 1)
+
+
+def test_a_tabview_takes_only_tabs(state, tree):
+    tabs = state.apply(ops.add_component, "TabView", state.doc.form.children[0].id, 0)
+    assert tree._spot(tabs.id, at("new:Label", 10)).side == "top"
+    assert tree._spot(tabs.id, at(f"move:{tabs.children[0].id}", 12)).side == "all"
+
+
+def test_drag_to_another_place(state, tree):
+    first, second, third = buttons(state)
+    tree._drop(third.id, at(f"move:{first.id}", 20))
+    assert buttons(state) == [second, third, first] and state.can_undo
+    state.select(second.id)
+    state.toggle(third.id)
+    tree._drop(first.id, at(f"move:{third.id}", 20))  # with all that is selected
+    assert buttons(state) == [first, second, third]
+    tree._drop(third.id, at("new:Label", 20))
+    assert buttons(state)[3].type == "Label" and state.selected == [buttons(state)[3].id]
+
+
+def test_drop_where_it_was(state, tree):
+    column = state.doc.form.children[0]
+    errors = []
+    state.on_error = errors.append
+    before = state.revision
+    for source in (column.id, buttons(state)[0].id):
+        tree._drop(buttons(state)[0].id if source == column.id else source, at(f"move:{source}", 2))
+    assert errors == [] and len(state.doc.form.children) == 1
+    tree._drop("gone", at("new:Label", 2))
+    tree._drop(column.id, at("move:gone", 12))
+    assert errors == [] and state.revision == before
+
+
+def test_the_place_is_shown(state, tree):
+    first, second, _ = buttons(state)
+    tree._over(first.id, at("new:Label", 2))
+    mark = tree._marks[first.id]
+    assert mark.visible and (mark.top, mark.bottom, mark.height) == (0, None, 2)
+    tree._over(second.id, at("size:width", 2))  # a handle of the design area
+    assert mark.visible
+    tree._over(second.id, at("new:Label", 20))
+    assert not mark.visible and tree._marks[second.id].top is None
+    tree._show(None)
+    assert not tree._marks[second.id].visible

@@ -4,6 +4,7 @@ import asyncio
 import re
 import sys
 from datetime import UTC, date, datetime
+from functools import partial
 from types import SimpleNamespace
 
 import flet as ft
@@ -118,6 +119,10 @@ def test_write_the_options():
     act, errors = write_options("SP\nSP")
     assert answer(pickers.pick_options, None, act) is None
     assert errors == ["'SP' is repeated"]
+    act, _ = write_options("SP, RJ")
+    assert answer(pickers.pick_options, None, act) == ["SP", "RJ"]
+    series = partial(pickers.pick_options, series=True)
+    assert answer(series, None, write_options("Paid, net")[0]) == ["Paid, net"]
     act, _ = write_options("")
     assert answer(pickers.pick_options, ("MG",), act) == []
 

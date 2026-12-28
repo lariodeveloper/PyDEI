@@ -39,13 +39,12 @@ _GRIP = 8  # a handle, on the screen
 _TAG_HEIGHT = 18
 _SMALLEST = 8  # what a handle can leave of a component
 _PAGE_PADDING = 10  # what Flet leaves around the form in the app
-_DIALOG_RADIUS = 28  # of Material
 _SAMPLE_ROWS = 3  # in a Table
 _AT_THE_TOP = ("MenuBar", "ToolBar", "ContextMenu")  # what `ops.home` puts there
 _OPPOSITE = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}
 # Where the mouse is in each thing that can be dragged, by its data. Flutter gives a DragTarget
 # the corner of what is dragged, not the mouse.
-_GRABBED: dict[str, tuple[float, float]] = {}
+GRABBED: dict[str, tuple[float, float]] = {}
 
 
 def feedback(text: str) -> ft.Control:
@@ -59,7 +58,7 @@ def draggable(data: str, content: ft.GestureDetector, shown: ft.Control) -> ft.D
     """`data` is "new:" and a type, or "move:" and an id."""
 
     def on_hover(e: ft.HoverEvent) -> None:
-        _GRABBED[data] = (e.local_position.x, e.local_position.y)
+        GRABBED[data] = (e.local_position.x, e.local_position.y)
 
     content.on_enter = content.on_hover = on_hover
     content.hover_interval = 20
@@ -67,7 +66,7 @@ def draggable(data: str, content: ft.GestureDetector, shown: ft.Control) -> ft.D
 
 
 @dataclass(frozen=True)
-class _Spot:
+class Spot:
     """Where a component goes, and what shows it: a side of `mark`, or all of it."""
 
     parent: Node
@@ -200,7 +199,7 @@ def root_box(form: Node, box: ft.Container) -> ft.Container:
     if form.type == "Form":
         return ft.Container(box, bgcolor=color, padding=page_padding(box, _PAGE_PADDING))
     box.bgcolor = color or ft.Colors.SURFACE_CONTAINER_HIGH
-    box.border_radius = _DIALOG_RADIUS
+    box.border_radius = form.props.get("border_radius", 28)
     return box
 
 
@@ -306,9 +305,9 @@ def _nothing(*args: object) -> None:
     pass
 
 
-def _is_inside(node: Node, outer: Node | None) -> bool:
+def is_inside(node: Node, outer: Node | None) -> bool:
     return outer is not None and (
-        node is outer or any(_is_inside(node, child) for child in outer.children)
+        node is outer or any(is_inside(node, child) for child in outer.children)
     )
 
 
@@ -355,8 +354,8 @@ def build_design_area(
     changed: list[tuple[_Drawn, list[ft.Control]]] = []  # in this turn, and what they had in them
     opened = None  # the form on screen
     framed_as: ft.Control | None = None  # what the window of the form has in it
-    shown: _Spot | None = None  # the line on screen
-    last: _Spot | None = None  # the last one of this drag
+    shown: Spot | None = None  # the line on screen
+    last: Spot | None = None  # the last one of this drag
 
     async def on_click(node_id: str) -> None:
         if node_id not in places:  # deleted while the click was on its way
@@ -370,7 +369,7 @@ def build_design_area(
             state.select(node.id)
         on_picked()
 
-    def show(spot: _Spot | None) -> None:
+    def show(spot: Spot | None) -> None:
         nonlocal shown, last
         before, shown, last = shown, spot, spot or last
         if before and spot and (before.mark, before.side) == (spot.mark, spot.side):
@@ -389,15 +388,15 @@ def build_design_area(
             mark.border = ft.Border.all(_LINE, _SELECTED) if whole else None
             refresh(mark)
 
-    def beside(parent: Node, index: int, after: bool) -> _Spot:
+    def beside(parent: Node, index: int, after: bool) -> Spot:
         """Before or after the component at `index`."""
         side = (("left", "right"), ("top", "bottom"))[_axis(parent)][after]
-        return _Spot(parent, index + after, parent.children[index].id, side)
+        return Spot(parent, index + after, parent.children[index].id, side)
 
-    def on_component(node_id: str) -> Callable[[ft.DragTargetEvent], _Spot]:
+    def on_component(node_id: str) -> Callable[[ft.DragTargetEvent], Spot]:
         """Before or after a component: the half of it under the mouse."""
 
-        def where(e: ft.DragTargetEvent) -> _Spot:
+        def where(e: ft.DragTargetEvent) -> Spot:
             _, parent, index = places[node_id]
             axis = _axis(parent)
             size = sizes.get(node_id, (0, 0))[axis]
@@ -407,16 +406,16 @@ def build_design_area(
 
     def mouse(e: ft.DragTargetEvent) -> tuple[float, float]:
         """What is dragged is not drawn with the zoom, so the grab is in pixels of the screen."""
-        x, y = _GRABBED.get(e.src.data, (0, 0))
+        x, y = GRABBED.get(e.src.data, (0, 0))
         return e.local_position.x + x / view.scale, e.local_position.y + y / view.scale
 
-    def at_the_end(container: Node) -> _Spot:
+    def at_the_end(container: Node) -> Spot:
         seen = _drawn_in(container)
         if not seen:
-            return _Spot(container, len(container.children), container.id)
+            return Spot(container, len(container.children), container.id)
         return beside(container, container.children.index(seen[-1]), True)
 
-    def abreast(container: Node, point: tuple[float, float]) -> _Spot | None:
+    def abreast(container: Node, point: tuple[float, float]) -> Spot | None:
         """The place at the height of the mouse in a Column, or at its left in a Row. Beside a
         short container it is in that container. None: only Flutter knows where each one is."""
         props, axis = container.props, _axis(container)
@@ -454,10 +453,10 @@ def build_design_area(
         left, top, *_ = (sum(pair) for pair in sides)
         return left, top
 
-    def on_container(node_id: str) -> Callable[[ft.DragTargetEvent], _Spot]:
+    def on_container(node_id: str) -> Callable[[ft.DragTargetEvent], Spot]:
         """On the container itself, not on a component in it."""
 
-        def where(e: ft.DragTargetEvent) -> _Spot:
+        def where(e: ft.DragTargetEvent) -> Spot:
             container = target = places[node_id][0]
             if target.type == "TabView":
                 target = ops.open_tab(target, state.shown_tabs) or target
@@ -465,11 +464,11 @@ def build_design_area(
             if target.type == "Stack":
                 x, y = mouse(e)
                 if not str(e.src.data).startswith("new:"):  # the corner, not the mouse
-                    held = _GRABBED.get(e.src.data, (0, 0))
+                    held = GRABBED.get(e.src.data, (0, 0))
                     x, y = x - held[0], y - held[1]
                 left, top = inset(target)
                 at = (round(x - left), round(y - top))
-                return _Spot(target, len(children), target.id, at=at)
+                return Spot(target, len(children), target.id, at=at)
             found = abreast(target, mouse(e)) if target is container and children else None
             if found is None and last is not None and last.parent is target:
                 return last  # between two of them
@@ -477,7 +476,7 @@ def build_design_area(
 
         return where
 
-    def drop(e: ft.DragTargetEvent, spot: _Spot) -> None:
+    def drop(e: ft.DragTargetEvent, spot: Spot) -> None:
         nonlocal last
         show(None)
         last = None
@@ -487,7 +486,7 @@ def build_design_area(
             node = state.attempt(ops.add_component, value, *args)
             if node is not None:
                 state.select(node.id)
-        elif _is_inside(spot.parent, ops.find_node(state.doc, value)):
+        elif is_inside(spot.parent, ops.find_node(state.doc, value)):
             return  # dropped where it was
         else:
             moving = state.selected if value in state.selected else [value]
@@ -516,7 +515,7 @@ def build_design_area(
         for after, name in enumerate(names):
             place = {side: 0 for side in _OPPOSITE if side != _OPPOSITE[name]} | {length: _EDGE}
 
-            def where(e: ft.DragTargetEvent, after: bool = bool(after)) -> _Spot:
+            def where(e: ft.DragTargetEvent, after: bool = bool(after)) -> Spot:
                 return beside(*places[node.id][1:], after)
 
             found.append(target(ft.Container(), where, **place))
@@ -856,7 +855,9 @@ def build_design_area(
             color = _SELECTED if count else ft.Colors.OUTLINE_VARIANT
             # Outside a text, which it would cover.
             around = dict.fromkeys(_OPPOSITE, 0 if is_container else -2)
-            around["border_radius"] = _DIALOG_RADIUS if node.type == "Dialog" else None
+            around["border_radius"] = (
+                node.props.get("border_radius", 28) if node.type == "Dialog" else None
+            )
             thickness = 2 / view.scale if count else 1
             outline = [_overlay(border=ft.Border.all(thickness, color), **around)]
         if count:

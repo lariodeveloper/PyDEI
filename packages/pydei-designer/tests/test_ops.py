@@ -467,6 +467,9 @@ def test_slot_towards(nested, wanted, direction, place):
 def test_parse_options():
     assert parse_options(" SP \n\n  RJ\n") == ["SP", "RJ"]
     assert parse_options(" \n") == []
+    assert parse_options("SP, RJ,\n") == ["SP", "RJ"]
+    assert parse_options("Silva, Ana\nSouza, Rui") == ["Silva, Ana", "Souza, Rui"]
+    assert parse_options("Paid, net", commas=False) == ["Paid, net"]
 
 
 def test_options_of_a_select(make_doc):

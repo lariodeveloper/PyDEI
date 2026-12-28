@@ -4,10 +4,10 @@ An event calls a method of your form when something happens, such as a click.
 
 ## Create an event method
 
-- **Double-click** a component in the Designer to create the method for its first event: `on_click` for a Button, `on_change` for a TextField.
+- **Double-click** a component in the Designer to create the method for its first event: `on_click` for a Button, `on_change` for a TextField. In the **Component Tree**, press ++enter++. The method is **sync**.
 - Or select the component, open the **Events** tab in the Object Inspector and click **Create**. There you choose the method's name and whether it is **sync** or **async**.
 
-The Studio adds the method to your file and shows it in the editor. When the method already exists, the button says **Open** and takes you to it.
+The Studio adds the method to your file and shows it in the editor. The Designer says that it was created and shows the **Events** tab. In the **Component Tree**, a lightning bolt marks the components with events: rest the mouse on it to see their methods. When the method already exists, the button says **Open** and takes you to it.
 
 The Studio only *adds* methods to your file and, when you confirm it, replaces names. It never changes or removes anything else.
 
@@ -20,7 +20,9 @@ In the **Events** tab, click the name of the method to open a menu:
 - **Rename…** changes the name in your code and in every event of the form that uses it. You see the lines before anything changes.
 - **Unbind** makes the event call nothing. The method stays in your code: delete it there if you don't need it.
 
-A red name with a warning sign means that your code has no method with this name. Click **Create** to add it, or choose another one.
+A red name with a warning sign means that your code has no method with this name. Click **Create** to add it, or choose another one. The same sign is in the **Component Tree**, so you can see it before you run the app.
+
+When you rename a component whose method is missing and your code already has the method with the new name, the event starts to call that one.
 
 ## Sync or async
 

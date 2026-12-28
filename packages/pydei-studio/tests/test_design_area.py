@@ -321,7 +321,7 @@ class Canvas:
 @pytest.fixture(autouse=True)
 def no_screen(monkeypatch):
     monkeypatch.setattr(ft.Control, "update", lambda self: None)
-    monkeypatch.setattr("pydei.studio.design_area._GRABBED", {})
+    monkeypatch.setattr("pydei.studio.design_area.GRABBED", {})
 
 
 def fill(state, *types, parent=None):
@@ -613,9 +613,11 @@ def test_a_dialog_in_the_canvas(ask):
     assert not frames(canvas.area, {})[field.id].expand  # it has the height of its content
     ops.set_prop(ask.doc, form.id, "height", 300)
     ops.set_prop(ask.doc, form.id, "bgcolor", "error")
+    ops.set_prop(ask.doc, form.id, "border_radius", 0)
     canvas = Canvas(ask)
     assert frames(canvas.area, {})[field.id].expand
     assert canvas.stack("ask").controls[0].bgcolor == ft.Colors.ERROR
+    assert canvas.stack("ask").controls[0].border_radius == 0
 
 
 def test_drop_in_the_free_space_of_a_dialog(ask):

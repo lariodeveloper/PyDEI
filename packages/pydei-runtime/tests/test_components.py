@@ -1,4 +1,6 @@
+import asyncio
 import uuid
+from types import SimpleNamespace
 
 import pytest
 
@@ -183,3 +185,34 @@ def test_changing_an_image():
     image = make("Image")
     image.src = "photo.png"
     assert image.control.visible and image.control.src == "photo.png"
+
+
+FOCUSABLE = ("TextField", "TextArea", "NumberField", "DatePicker", "Select", "Button", "Table")
+
+
+@pytest.mark.parametrize("kind", FOCUSABLE)
+def test_focus(kind, monkeypatch):
+    component = make_component(kind)
+    component.focus()  # not on the screen: nothing to do
+    asked = []
+
+    async def focus():
+        asked.append(kind)
+
+    target = component._control.keys if kind == "Table" else component._control
+    monkeypatch.setattr(target, "focus", focus, raising=False)
+    page = SimpleNamespace(run_task=lambda call: asyncio.run(call()))
+    monkeypatch.setattr(type(target), "page", property(lambda self: page))
+    component.focus()
+    assert asked == [kind]
+
+
+def test_no_focus_for_what_flet_cannot_give_it_to():
+    for kind in ("Label", "CheckBox", "RadioGroup"):
+        with pytest.raises(AttributeError, match="has no attribute 'focus'"):
+            make_component(kind).focus()
+
+
+def make_component(kind):
+    node = Node(id=str(uuid.uuid4()), type=kind, name="c1")
+    return COMPONENT_CLASSES[kind](node, *build_control(node, []))

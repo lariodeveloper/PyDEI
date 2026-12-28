@@ -261,6 +261,9 @@ Itens encontrados durante a implementação e a aceitação da versão 0.1 (rela
 
 | Pendência | Detalhe | Quando |
 |---|---|---|
+| Cores que faltam no Console | Cor de fundo, itálico, 256 cores e uma cor que passa de uma linha para outra não são desenhados; o texto aparece sem eles. | Quando incomodar |
+| Enxurrada colorida para a tela | 20.000 linhas coloridas de uma vez param o Studio por cerca de 1 s, porque cada trecho de cor é um `TextSpan`. | Quando incomodar |
+| Mensagem do language server no fim dos testes | Às vezes a suíte do Studio passa e imprime `There is no current event loop`: em `test_trust.py`, a página simulada recebe um diagnóstico vindo de outra thread depois do teste. Só afeta os testes. | Quando incomodar |
 | Restart demora quando o app trava a saída | Se o app não fecha os pipes em 2 s depois do Stop, as linhas atrasadas da execução antiga são descartadas. | Sem prazo |
 | Saída atrasada depois do separador | Se o `join` de 2 s estourar, linhas da execução antiga podem aparecer depois do separador da nova, porque o contador de execução só muda no `start()`. | Sem prazo |
 

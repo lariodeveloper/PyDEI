@@ -20,6 +20,7 @@ PAIRS = [
     ("error", "editor"),
     ("blue", "canvas"),  # TextButtons, tab labels and dialog actions draw in primary
     ("blue", "chrome"),
+    *((name, "canvas") for name in ("green", "yellow", "purple", "cyan")),  # the console's text
 ]
 
 

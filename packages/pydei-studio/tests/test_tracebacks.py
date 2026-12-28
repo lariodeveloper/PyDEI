@@ -45,3 +45,23 @@ def test_last_link_wanted():
     assert last_link(["hello"], lambda path: True) is None
     two = ['File "a.py", line 1 File "b.py", line 2']
     assert last_link(two, lambda path: True) == (Path("b.py"), 2)
+
+
+def test_short_places_are_links():
+    text = (
+        "tests\\test_a.py:8: in test_total\n"
+        "  C:\\Café App\\src\\main.py:3: UserWarning: old\n"
+        "see a.py:4 or http://x.py:80: no\n"
+        "tests/test_a.py::test_total"
+    )
+    parts = split_links(text)
+    assert "".join(piece for piece, _ in parts) == text
+    assert [part for part in parts if part[1]] == [
+        ("tests\\test_a.py:8", (Path("tests\\test_a.py"), 8)),
+        ("C:\\Café App\\src\\main.py:3", (Path("C:\\Café App\\src\\main.py"), 3)),
+    ]
+
+
+def test_a_warning_is_not_the_last_error():
+    lines = ["  src/a.py:3: UserWarning: old", "tests/test_a.py:8: in test_total"]
+    assert last_link(lines, lambda path: True) == (Path("tests/test_a.py"), 8)

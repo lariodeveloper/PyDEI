@@ -24,6 +24,7 @@ from . import projects, window_place
 from .assets import LOGO_ICO, icon_path
 from .bottom_panel import CONSOLE
 from .breakpoints import Breakpoints
+from .console_text import stderr_kind
 from .database import DatabaseMenu
 from .debug_controls import DebugControls
 from .dialogs import ask, ask_text, show_error, show_message
@@ -196,14 +197,19 @@ async def main(page: ft.Page, studio: Studio) -> None:
     state = studio.state = StudioState(project)
     bottom = studio.bottom
 
+    stderr = "err"  # the kind of its last line
+
     def on_output(stream: str, line: str) -> None:
-        bottom.write("err" if stream == "stderr" else "out", line)
+        nonlocal stderr
+        if stream == "stderr":
+            stderr = stderr_kind(line, stderr)
+        bottom.write(stderr if stream == "stderr" else "out", line)
 
     def on_exit(code: int | None) -> None:
         if code is None:
             bottom.write("info", TEXT["process_stopped"])
         else:
-            bottom.write("info", TEXT["process_exited"].format(code=code))
+            bottom.write("err" if code else "ok", TEXT["process_exited"].format(code=code))
         bottom.write("exit")
 
     # The exit marker is flushed after the run's last lines; the controls read the runner's state
@@ -614,7 +620,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
         if "tests" not in libraries_in(project.root):
             show_message(page, TEXT["no_pytest"])
             return
-        await run(module=["pytest", "--tb=native"])  # its files and lines are links
+        await run(module=["pytest", "--tb=short", "--color=yes"])
 
     async def on_restart(e: ft.Event) -> None:
         await run(debugging=runner.debug_port is not None)

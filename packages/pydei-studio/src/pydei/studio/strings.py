@@ -480,6 +480,7 @@ WHATS_NEW = [
         "Database menu",
         "Create models and migrations, and run your tests, without a terminal.",
     ),
+    ("Colors in the Console", "Errors, warnings and tests that passed stand out."),
     ("Trust mode", "Open a project you don't know without running any of its code."),
 ]
 

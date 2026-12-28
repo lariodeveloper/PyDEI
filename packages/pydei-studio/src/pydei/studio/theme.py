@@ -24,6 +24,11 @@ class Tokens:
     status: str
     blue: str
     error: str
+    # the console's text
+    green: str
+    yellow: str
+    purple: str
+    cyan: str
 
 
 DARK = Tokens(
@@ -39,6 +44,10 @@ DARK = Tokens(
     status="#2f6fb0",
     blue="#4d8fd3",  # the logo keeps #3f86cf; text in primary needs 4.5:1
     error="#f28b82",
+    green="#7cc98a",
+    yellow="#f2b84b",
+    purple="#c792ea",
+    cyan="#6cc5d0",
 )
 
 LIGHT = Tokens(
@@ -54,6 +63,10 @@ LIGHT = Tokens(
     status="#2f6fb0",
     blue="#2e6eae",
     error="#c4362c",
+    green="#2c7a3f",
+    yellow="#8a5a00",
+    purple="#8a3fb0",
+    cyan="#0f7080",
 )
 
 CODE_FONT = "Consolas"  # one name only: Flet doesn't take a list
@@ -100,6 +113,11 @@ def build_theme(t: Tokens) -> ft.Theme:
             tertiary=t.status,
             on_tertiary="#ffffff",
             error=t.error,
+            # No Material control draws with these four, so they hold the console's colours.
+            tertiary_fixed=t.green,
+            secondary_fixed=t.yellow,
+            primary_fixed=t.purple,
+            tertiary_fixed_dim=t.cyan,
         ),
         button_theme=ft.ButtonTheme(style=flat),
         filled_button_theme=ft.FilledButtonTheme(style=flat),

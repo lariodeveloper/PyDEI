@@ -33,7 +33,7 @@ Add one with `uv add <name>`, in a terminal in this folder.
 
 ## Your first table
 
-1. Create `src/db/models/customer.py`:
+1. In PyDEI Studio, choose **Database > New Model** and type `customer`. Add the name to `src/db/models/customer.py`:
 
    ```python
    from sqlalchemy.orm import Mapped, mapped_column
@@ -48,14 +48,14 @@ Add one with `uv add <name>`, in a terminal in this folder.
        name: Mapped[str]
    ```
 
-2. In a terminal in this folder, bring your database up to date and let Alembic write the change:
+2. Choose **Database > Create Migration** and type `create customer`. Alembic writes the change in a new file of `src/db/migrations/versions/`: read it before you go on.
+
+   In a terminal, the same is:
 
    ```
    uv run alembic upgrade head
    uv run alembic revision --autogenerate -m "create customer"
    ```
-
-   Read the new file in `src/db/migrations/versions/` before you go on.
 
 3. Run the app. It updates the database when it starts, also on your users' computers.
 

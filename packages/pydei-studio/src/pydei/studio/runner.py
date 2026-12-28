@@ -8,7 +8,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import IO
 
@@ -87,8 +87,9 @@ class AppRunner:
         # an app paused by the debugger can't close by itself
         self.is_paused: Callable[[], bool] = lambda: False
 
-    def start(self, debug: bool = False) -> None:
-        """Run the script; with `debug`, it waits for a client on `debug_port` (see Debugger)."""
+    def start(self, debug: bool = False, module: Sequence[str] = ()) -> None:
+        """Run the script; with `debug`, it waits for a client on `debug_port` (see Debugger).
+        Or run a `module` and its arguments, without what is set for the script."""
         self.stop()
         self.debug_port = _free_port() if debug else None
         command = _debug_command(self.debug_port) if debug else []
@@ -98,7 +99,10 @@ class AppRunner:
             # FLET_VIEW_PATH points at PyDEI's own client; the app uses Flet's default one.
             **{k: v for k, v in os.environ.items() if k != "FLET_VIEW_PATH"},
             # os.environ has upper case names on Windows: "Path" must replace "PATH"
-            **{k.upper() if sys.platform == "win32" else k: v for k, v in self.env.items()},
+            **{
+                k.upper() if sys.platform == "win32" else k: v
+                for k, v in (() if module else self.env.items())
+            },
             # The app belongs to the project's venv, not the Studio's (Flet installs into it).
             "VIRTUAL_ENV": str(self.python.parent.parent),
             "PYTHONUNBUFFERED": "1",
@@ -108,10 +112,11 @@ class AppRunner:
         if debug:
             env["PYDEVD_DISABLE_FILE_VALIDATION"] = "1"  # no debugpy warning in the console
         script = str(self.project_root / self.script) if self.folder else self.script
+        what = ["-m", *module] if module else [*command, script, *self.args]
         try:
             self._process = subprocess.Popen(
-                [str(self.python), *command, script, *self.args],
-                cwd=self.folder or self.project_root,
+                [str(self.python), *what],
+                cwd=self.project_root if module else self.folder or self.project_root,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 env=env,

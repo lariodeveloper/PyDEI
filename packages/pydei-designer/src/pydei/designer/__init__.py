@@ -15,6 +15,7 @@ from .code import (
     rename_in_file,
 )
 from .codegen import generate_ui_module, ui_path, user_path, write_ui_module
+from .database import create_model, has_database, migrations_dir
 from .environment import (
     RUNTIME_PACKAGE,
     SourceResult,
@@ -103,6 +104,9 @@ from .textfile import (
 )
 
 __all__ = [
+    "create_model",
+    "has_database",
+    "migrations_dir",
     "AppInfo",
     "importers",
     "libraries_in",

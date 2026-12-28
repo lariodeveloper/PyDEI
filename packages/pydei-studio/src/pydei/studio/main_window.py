@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import time
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from pydei.designer import (
     Match,
     Project,
     ProjectError,
+    libraries_in,
     load_project,
     set_project_python,
     user_path,
@@ -22,6 +24,7 @@ from . import projects, window_place
 from .assets import LOGO_ICO, icon_path
 from .bottom_panel import CONSOLE
 from .breakpoints import Breakpoints
+from .database import DatabaseMenu
 from .debug_controls import DebugControls
 from .dialogs import ask, ask_text, show_error, show_message
 from .editor_area import EditorArea
@@ -308,6 +311,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
     )
 
     preparing = False
+    database: DatabaseMenu | None = None  # until the Explorer is ready
 
     def refresh_run_controls() -> None:
         # Run stays enabled after a failed sync: clicking it syncs again (and shows the error).
@@ -321,6 +325,9 @@ async def main(page: ft.Page, studio: Studio) -> None:
         python_picker.disabled = preparing or not env_usable
         restricted_bar.visible = not studio.trusted
         stop_trusting.disabled = preparing or not studio.trusted
+        tests_item.disabled = run_button.disabled
+        if database is not None:
+            database.refresh(enabled=not run_button.disabled)
         show_python()
         page.update()
 
@@ -560,9 +567,13 @@ async def main(page: ft.Page, studio: Studio) -> None:
         bgcolor=ft.Colors.SECONDARY,
         padding=ft.Padding.symmetric(horizontal=12, vertical=6),
     )
+    tests_item = ft.MenuItemButton(
+        content=ft.Text(TEXT["run_tests"]), on_click=lambda e: on_tests(e)
+    )
     stop_trusting = ft.MenuItemButton(content=ft.Text(TEXT["stop_trusting"]), on_click=distrust)
 
-    async def run(debugging: bool) -> None:
+    async def run(debugging: bool = False, module: Sequence[str] = ()) -> None:
+        """Run the app, or a `module` of the project's environment."""
         studio.save()
         if not await studio.editor.save_all():  # a cancelled save: don't run old code
             return
@@ -573,6 +584,10 @@ async def main(page: ft.Page, studio: Studio) -> None:
         bottom.show_tab(CONSOLE)
         bottom.write("info", TEXT["run_separator"].format(time=time.strftime("%H:%M:%S")))
         if await prepare_env():
+            if module:
+                runner.start(module=module)
+                refresh_run_controls()
+                return
             try:
                 targets.reload()
                 scripts = [path for path in explorer.scripts if path.exists()]
@@ -594,6 +609,12 @@ async def main(page: ft.Page, studio: Studio) -> None:
 
     async def on_debug(e: ft.Event) -> None:
         await run(debugging=True)
+
+    async def on_tests(e: ft.Event) -> None:
+        if "tests" not in libraries_in(project.root):
+            show_message(page, TEXT["no_pytest"])
+            return
+        await run(module=["pytest", "--tb=native"])  # its files and lines are links
 
     async def on_restart(e: ft.Event) -> None:
         await run(debugging=runner.debug_port is not None)
@@ -726,6 +747,28 @@ async def main(page: ft.Page, studio: Studio) -> None:
     explorer = Explorer(studio, page, open_file, editor.renamed, editor.deleted)
     show_scripts()
     explorer.on_refreshed = on_refreshed
+
+    async def begin_database() -> bool:
+        nonlocal preparing
+        studio.save()
+        if not await editor.save_all() or runner.is_running() or not await prepare_env():
+            return False
+        preparing = True  # nothing else uses the environment meanwhile
+        refresh_run_controls()
+        return True
+
+    def end_database() -> None:
+        nonlocal preparing
+        preparing = False
+        studio.sync_process = None
+        explorer.refresh()
+        refresh_run_controls()
+
+    async def open_new(path: Path, edit: bool) -> None:
+        explorer.refresh()
+        await open_file(path, edit)
+
+    database = DatabaseMenu(page, studio, begin_database, end_database, open_new, editor.deleted)
     session_key = f"tabs:{project.root}"
     session = studio.prefs.get(session_key)
     restoring = True  # don't keep half of the tabs
@@ -834,6 +877,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
             ],
         ),
         menu(TEXT["menu_project"], [(TEXT["project_settings_item"], project_settings)]),
+        database.control,
         menu(
             TEXT["menu_run"],
             [
@@ -846,6 +890,7 @@ async def main(page: ft.Page, studio: Studio) -> None:
                 (TEXT["step_into_item"], command("f11")),
                 (TEXT["step_out_item"], command("shift+f11")),
                 (TEXT["last_error"], command("f4")),
+                tests_item,
                 (TEXT["edit_configs"], edit_configs),
                 (TEXT["toggle_breakpoint"], lambda e: editor.toggle_breakpoint()),
                 (TEXT["clear_breakpoints"], lambda e: editor.clear_breakpoints()),

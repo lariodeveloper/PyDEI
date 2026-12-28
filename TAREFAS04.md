@@ -53,7 +53,7 @@ Os passos da release estão na tarefa 30.
 | 27 | Escolher arquivos e pastas | RF-011 | — | Concluída |
 | 28 | Componentes de apoio | RF-011, §8.1 | 7 | Concluída |
 | 28a | Explorer, abas e fim do depurador | RF-015 | 28 | Concluída |
-| 28b | Menu Database e testes | — | 28a | Pendente |
+| 28b | Menu Database e testes | — | 28a | Concluída |
 | 29 | Guia: designer e componentes | §19.6 | 3–12, 14, 17–28 | Pendente |
 | 30 | Aceitação e release 0.4.0 | todos acima | 1–29 | Pendente |
 
@@ -577,6 +577,8 @@ Entrou na 0.4 em 2026-12-27: o dono criou o app de contas no Studio, seguindo o 
 **Objetivo:** criar models e migrações e rodar os testes sem um terminal.
 
 **Escopo:** New Model, Create Migration, Update Database, Undo Last Migration e Migration History, num menu que só aparece em projetos com a biblioteca Database; Run > Run Tests.
+
+**Resultado:** o menu e o Run Tests funcionam com o Alembic e o pytest do projeto, e o README do projeto padrão ensina pelo menu. Spec: `docs/desenvolvimento/specs/2026-12-27-database-menu-design.md`.
 
 ## 29. Guia: designer e componentes
 

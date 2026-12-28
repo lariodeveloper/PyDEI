@@ -37,6 +37,21 @@ On the **Application** tab:
 
 On the **Libraries** tab, check a library to install it and uncheck it to remove it. The app stops if it is running, and the **Console** shows each step. If the installation fails, the libraries go back to what they were. Only the libraries change: the Studio doesn't add or remove code. For a library that is not in the list, see [Add a package](run.md#add-a-package).
 
+## Database
+
+Projects with the **Database** library have a **Database** menu:
+
+- **New Model…** creates a table's class in `src/db/models` and opens it. Add its columns there.
+- **Create Migration…** compares your models with the database and writes the difference in a new file, called a migration. Read it before you go on. If nothing changed, the Studio says so.
+- **Update Database** applies the migrations that are missing. Your app also does this each time it starts, so your users' databases follow yours.
+- **Undo Last Migration…** takes the last migration out of the database and moves its file to the Recycle Bin. The tables and columns it created go with their data.
+- **Migration History** lists the migrations in the **Console** and marks the current one.
+
+Except for **New Model**, the items are off while your app is running.
+
+!!! warning
+    Do not undo a migration that is already on your users' computers. Create a new one instead.
+
 ## Open a project you don't know
 
 Running a project, or just installing its packages, runs its code on your computer. So the Studio asks **Do you trust this project?** the first time you open a folder:
@@ -45,7 +60,7 @@ Running a project, or just installing its packages, runs its code on your comput
 - **Open restricted**: you can read and edit the files and the forms, and preview a form. None of the project's code runs.
 - **Cancel**: the project doesn't open, and the Studio asks again next time.
 
-In restricted mode, a bar at the top says what is off: Run, Debug, package installation, and code completion with its error checking. After you look at the code, click **Trust this project** in the bar to turn everything on.
+In restricted mode, a bar at the top says what is off: Run, Debug, the database commands, package installation, and code completion with its error checking. After you look at the code, click **Trust this project** in the bar to turn everything on.
 
 To go back, use **File > Stop Trusting This Project**. It also stops the app if it is running.
 

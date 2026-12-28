@@ -10,10 +10,11 @@ from pathlib import Path
 
 import flet as ft
 
+from .console_text import split_styles
 from .problems import ERROR, Problem
 from .strings import TEXT
 from .theme import CODE_FONT
-from .tracebacks import split_links
+from .tracebacks import Link, split_links
 
 CONSOLE, _PROBLEMS, DEBUG = range(3)  # the tabs
 _HEIGHT = 200  # until the user drags the border
@@ -24,11 +25,22 @@ _MAX_LINES = 5000
 # Consecutive lines of one kind share one Text: a flood makes ~50 controls, not 5 000.
 _BLOCK_LINES = 100
 _EXIT = "exit"
+_COLOURS = {
+    "red": ft.Colors.ERROR,
+    "green": ft.Colors.TERTIARY_FIXED,
+    "yellow": ft.Colors.SECONDARY_FIXED,
+    "blue": ft.Colors.PRIMARY,
+    "purple": ft.Colors.PRIMARY_FIXED,
+    "cyan": ft.Colors.TERTIARY_FIXED_DIM,
+    "grey": ft.Colors.ON_SURFACE_VARIANT,
+}
 
 
 def _block(kind: str) -> ft.Text:
     style = {
-        "err": {"color": ft.Colors.ERROR},
+        "err": {"color": _COLOURS["red"]},
+        "warn": {"color": _COLOURS["yellow"]},
+        "ok": {"color": _COLOURS["green"]},
         "info": {"color": ft.Colors.ON_SURFACE_VARIANT, "italic": True},
     }.get(kind, {})
     return ft.Text("", font_family=CODE_FONT, size=12, **style)
@@ -216,7 +228,9 @@ class BottomPanel:
             self._set_open(True)
 
     def write(self, kind: str, text: str = "") -> None:
-        """Queue a line ("out", "err", "info"), or "exit" to call on_exit_flushed in order."""
+        """Queue a line ("out", "err", "warn", "ok" or "info").
+
+        "exit" calls on_exit_flushed, after the lines before it."""
         self._queue.put((kind, text))
 
     def clear(self) -> None:
@@ -227,33 +241,53 @@ class BottomPanel:
 
     async def copy_all(self) -> None:
         """Copy every line, also the ones the list has not drawn, which a selection misses."""
-        lines = [line for _, lines in self._blocks for line in lines]
+        lines = [split_styles(line)[0] for _, lines in self._blocks for line in lines]
         if lines and self.on_copy is not None:
             await self.on_copy("\n".join(lines))
 
     def lines_from_last(self) -> Iterator[str]:
         for _, lines in reversed(self._blocks):
-            yield from reversed(lines)
+            yield from (split_styles(line)[0] for line in reversed(lines))
 
     def _fill(self, control: ft.Text, text: str) -> None:
-        """Put the text in a block, with its tracebacks' places as links."""
+        """Put the text in a block, with its colours and its tracebacks' places as links."""
+        # a colour ends with its line, whatever line comes next
+        text, styles = split_styles(text.replace("\n", "\x1b[0m\n") if "\x1b" in text else text)
         parts = split_links(text)
-        if len(parts) == 1 and parts[0][1] is None:
+        if len(parts) == 1 and parts[0][1] is None and not any(s[1] or s[2] for s in styles):
             control.value, control.spans = text, []
             return
 
-        def span(piece: str, link: tuple[Path, int] | None) -> ft.TextSpan:
+        def span(piece: str, link: Link | None, colour: str | None, bold: bool) -> ft.TextSpan:
+            style = None
+            if link or colour or bold:
+                style = ft.TextStyle(
+                    color=_COLOURS.get(colour),
+                    weight=ft.FontWeight.BOLD if bold else None,
+                    decoration=ft.TextDecoration.UNDERLINE if link else None,
+                )
             if link is None:
-                return ft.TextSpan(piece)
+                return ft.TextSpan(piece, style=style)
 
             async def go(e: ft.Event | None) -> None:
                 if self.on_link is not None:
                     await self.on_link(*link)
 
-            style = ft.TextStyle(decoration=ft.TextDecoration.UNDERLINE)
             return ft.TextSpan(piece, style=style, on_click=go)
 
-        control.value, control.spans = "", [span(*part) for part in parts]
+        # The links and the colours cut the same text at different places.
+        spans = []
+        left, colour, bold = 0, None, False  # what is left of the current style's text
+        rest = iter(styles)
+        for piece, link in parts:
+            while piece:
+                if not left:
+                    styled, colour, bold = next(rest)
+                    left = len(styled)
+                size = min(left, len(piece))
+                spans.append(span(piece[:size], link, colour, bold))
+                piece, left = piece[size:], left - size
+        control.value, control.spans = "", spans
 
     def _drain(self) -> tuple[bool, bool]:
         """Move queued lines to the console; returns (lines added, exit seen)."""

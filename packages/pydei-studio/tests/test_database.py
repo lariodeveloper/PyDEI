@@ -82,7 +82,8 @@ def test_create_migration_updates_first_and_opens_the_file(menu):
     assert [x for x in menu.log if isinstance(x, str)] == [
         *("begin", "upgrade", "check", "revision", "end")
     ]
-    assert menu.log[-2:] == [("open", "2_create_bill.py"), ("say", TEXT["migration_created"])]
+    done = TEXT["migration_created"]
+    assert menu.log[-3:] == [("open", "2_create_bill.py"), ("ok", done), ("say", done)]
 
 
 def test_create_migration_without_changes(menu):
@@ -149,6 +150,7 @@ def test_undo_without_one_last_migration(menu, heads):
 def test_update_and_history(menu):
     asyncio.run(menu.update())
     assert ("say", TEXT["database_updated"]) in menu.log
+    assert ("ok", TEXT["database_updated"]) in menu.log
     menu.answers = {"history": (0, "1 -> 2 (head) (current), create bill\n")}
     asyncio.run(menu.history())
     assert ("info", "1 -> 2 (head) (current), create bill") in menu.log

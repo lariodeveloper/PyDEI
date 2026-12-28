@@ -237,3 +237,52 @@ def test_copy_all_takes_every_line():
     panel._drain()
     asyncio.run(panel.copy_all())
     assert copied == ["\n".join(f"line {i}" for i in range(250))]
+
+
+def test_kinds_have_their_colours():
+    panel = BottomPanel(on_exit_flushed=lambda: None)
+    for kind in ("out", "err", "warn", "ok"):
+        panel.write(kind, kind)
+    panel._drain()
+    assert [c.color for c in panel._console.controls] == [
+        None,
+        ft.Colors.ERROR,
+        ft.Colors.SECONDARY_FIXED,
+        ft.Colors.TERTIARY_FIXED,
+    ]
+
+
+def test_colour_codes_are_drawn_and_not_copied():
+    panel = BottomPanel(on_exit_flushed=lambda: None)
+    copied = []
+
+    async def on_copy(text):
+        copied.append(text)
+
+    panel.on_copy = on_copy
+    panel.write("out", "\x1b[1m\x1b[31mtests\\test_a.py\x1b[0m:8: in test_a")
+    panel.write("out", "\x1b[32mok\x1b[0m")
+    panel._drain()
+    spans = panel._console.controls[0].spans
+    assert [(s.text, s.style and s.style.color, bool(s.on_click)) for s in spans] == [
+        ("tests\\test_a.py", ft.Colors.ERROR, True),
+        (":8", None, True),
+        (": in test_a\n", None, False),
+        ("ok", ft.Colors.TERTIARY_FIXED, False),
+    ]
+    assert spans[0].style.weight == ft.FontWeight.BOLD
+    asyncio.run(panel.copy_all())
+    assert copied == ["tests\\test_a.py:8: in test_a\nok"]
+    assert list(panel.lines_from_last()) == ["ok", "tests\\test_a.py:8: in test_a"]
+
+
+def test_a_colour_left_open_ends_with_its_line():
+    panel = BottomPanel(on_exit_flushed=lambda: None)
+    panel.write("out", "\x1b[31mred")
+    panel.write("out", "plain")
+    panel._drain()
+    spans = panel._console.controls[0].spans
+    assert [(s.text, s.style and s.style.color) for s in spans] == [
+        ("red", ft.Colors.ERROR),
+        ("\nplain", None),
+    ]

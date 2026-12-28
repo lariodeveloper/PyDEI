@@ -54,6 +54,7 @@ Os passos da release estão na tarefa 30.
 | 28 | Componentes de apoio | RF-011, §8.1 | 7 | Concluída |
 | 28a | Explorer, abas e fim do depurador | RF-015 | 28 | Concluída |
 | 28b | Menu Database e testes | — | 28a | Concluída |
+| 28c | Cores no Console | RF-017 | 28b | Concluída |
 | 29 | Guia: designer e componentes | §19.6 | 3–12, 14, 17–28 | Pendente |
 | 30 | Aceitação e release 0.4.0 | todos acima | 1–29 | Pendente |
 
@@ -579,6 +580,14 @@ Entrou na 0.4 em 2026-12-27: o dono criou o app de contas no Studio, seguindo o 
 **Escopo:** New Model, Create Migration, Update Database, Undo Last Migration e Migration History, num menu que só aparece em projetos com a biblioteca Database; Run > Run Tests.
 
 **Resultado:** o menu e o Run Tests funcionam com o Alembic e o pytest do projeto, e o README do projeto padrão ensina pelo menu. Spec: `docs/desenvolvimento/specs/2026-12-27-database-menu-design.md`.
+
+## 28c. Cores no Console
+
+**Objetivo:** distinguir erro, aviso e sucesso com um olhar.
+
+**Escopo:** cores do pytest e do app do usuário, avisos e logs separados dos erros, resultado de cada execução e dos comandos do banco.
+
+**Resultado:** o Console desenha as cores ANSI com as cores do tema, e Run Tests usa o formato curto do pytest, com links. Spec: `docs/desenvolvimento/specs/2026-12-28-console-colours-design.md`.
 
 ## 29. Guia: designer e componentes
 

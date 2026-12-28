@@ -58,7 +58,7 @@ uv python install 3.13
 
 ## Console
 
-The Console shows what the app prints. Errors are in red. It keeps the last 5,000 lines. The buttons on the right copy all of them and clear the Console.
+The Console shows what the app prints. Errors are in red and warnings in yellow. The last line is green when the app ended well, and red when it ended with an error. Colors that your app prints, for example with [Rich](https://rich.readthedocs.io), show too. The Console keeps the last 5,000 lines. The buttons on the right copy all of them and clear the Console.
 
 When an error shows a traceback, each file and line in it is underlined: click one to open the file there. Press ++f4++, or use **Run > Go to Last Error**, to go straight to the line of your code where the last error happened. ++alt+left++ goes back. With **Debug**, the app also [stops at the error](debug.md#stop-on-errors), and the traceback shows here when you continue.
 
@@ -71,7 +71,7 @@ Drag the top edge of the panel to change its height, or click the arrow to colla
 
 ## Run your tests
 
-**Run > Run Tests** runs the tests in the `tests` folder with [pytest](https://docs.pytest.org) and shows the result in the Console. When one fails, click its line to open it. The project needs the **Tests** library, which a standard project already has.
+**Run > Run Tests** runs the tests in the `tests` folder with [pytest](https://docs.pytest.org) and shows the result in the Console: green for the tests that passed, red for the ones that failed and yellow for the ones that were skipped. When one fails, click its file and line to open it, or press ++f4++. The project needs the **Tests** library, which a standard project already has.
 
 ## Add a package
 

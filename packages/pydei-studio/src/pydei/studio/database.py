@@ -115,6 +115,10 @@ class DatabaseMenu:
             self.studio.bottom.write(kind, line)
         self.studio.bottom.show_tab(CONSOLE)
 
+    def _done(self, text: str) -> None:
+        self.studio.bottom.write("ok", text)
+        show_message(self.page, text)
+
     def _failed(self, text: str) -> None:
         self._show("err", text)
         show_message(self.page, TEXT["database_failed"])
@@ -150,7 +154,7 @@ class DatabaseMenu:
             self.end()
         if path is not None:
             await self.on_open_file(path, True)
-            show_message(self.page, TEXT["migration_created"])
+            self._done(TEXT["migration_created"])
 
     async def _new_migration(self, text: str) -> Path | None:
         # Alembic compares the models with the database, which must have the other migrations
@@ -174,7 +178,7 @@ class DatabaseMenu:
             return
         try:
             if await self._output("upgrade", "head") is not None:
-                show_message(self.page, TEXT["database_updated"])
+                self._done(TEXT["database_updated"])
         finally:
             self.end()
 

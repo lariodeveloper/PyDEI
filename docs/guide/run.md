@@ -69,6 +69,10 @@ Drag the top edge of the panel to change its height, or click the arrow to colla
 !!! tip
     `print()` is the simplest way to see what your code is doing. To follow it line by line, [debug the app](debug.md).
 
+## Run your tests
+
+**Run > Run Tests** runs the tests in the `tests` folder with [pytest](https://docs.pytest.org) and shows the result in the Console. When one fails, click its line to open it. The project needs the **Tests** library, which a standard project already has.
+
 ## Add a package
 
 The most common libraries are in **Project > Project Settings…**, on the **Libraries** tab: check one and save.

@@ -360,3 +360,15 @@ def test_an_app_that_ends_by_itself_during_stop_keeps_its_code(tmp_path, monkeyp
     runner.start()
     runner.stop()
     assert exits == [3]
+
+
+def test_a_module_runs_without_what_is_for_the_script(tmp_path):
+    (tmp_path / "tool.py").write_text(
+        "import os, sys\nprint(sys.argv[1:], os.getcwd(), os.environ.get('PYDEI_PROBE'))\n",
+        encoding="utf-8",
+    )
+    runner, out, exits = recording_runner(tmp_path)
+    runner.args, runner.env, runner.folder = ["x"], {"PYDEI_PROBE": "app"}, tmp_path.parent
+    runner.start(module=["tool", "--quiet"])
+    wait_until(lambda: exits)
+    assert out == [("stdout", f"['--quiet'] {tmp_path} None")]

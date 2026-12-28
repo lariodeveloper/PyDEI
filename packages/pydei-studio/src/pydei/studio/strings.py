@@ -171,6 +171,30 @@ TEXT: dict[str, str] = {
         "Only what an app needs to run: pyproject.toml, main.py and one empty form."
     ),
     "menu_project": "Project",
+    "menu_database": "Database",
+    "new_model": "New Model…",
+    "new_model_title": "New model",
+    "new_model_prompt": "Name of one item (snake_case, e.g. order_item)",
+    "create_migration": "Create Migration…",
+    "create_migration_title": "Create a migration",
+    "create_migration_prompt": "What changed in the models, e.g. create customer",
+    "update_database": "Update Database",
+    "undo_migration": "Undo Last Migration…",
+    "undo_migration_title": "Undo the last migration",
+    "undo_yes": "Undo",
+    "undo_applied": "{file} is in your database. The tables and columns it created will be "
+    "deleted, with all their data, and the file goes to the Recycle Bin.\n\nIf your app is "
+    "already on other computers with this migration, create a new one instead.",
+    "undo_not_applied": "{file} is not in your database yet. The file goes to the Recycle Bin.",
+    "migration_history": "Migration History",
+    "migration_created": "Read the new migration. Your app applies it the next time it runs",
+    "no_model_changes": "The models have no changes since the last migration",
+    "no_migrations": "There are no migrations yet",
+    "several_migrations": "There is more than one last migration. Merge them with Alembic first",
+    "database_updated": "The database is up to date",
+    "database_failed": "Alembic stopped with an error: see the Console",
+    "run_tests": "Run Tests",
+    "no_pytest": "Check Tests in Project > Project Settings > Libraries first",
     "project_settings_item": "Project Settings…",
     "project_settings": "Project Settings",
     "application": "Application",
@@ -451,6 +475,10 @@ WHATS_NEW = [
     (
         "Standard and custom projects",
         "Start with the folders and the libraries in place: all of them, or the ones you choose.",
+    ),
+    (
+        "Database menu",
+        "Create models and migrations, and run your tests, without a terminal.",
     ),
     ("Trust mode", "Open a project you don't know without running any of its code."),
 ]

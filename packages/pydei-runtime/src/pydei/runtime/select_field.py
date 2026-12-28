@@ -102,6 +102,9 @@ class SearchField(ft.TextField):
             table.focused = None
         return not self._searching
 
+    def will_unmount(self) -> None:
+        self._on_blur(None)  # Flet does not send it for what leaves the screen
+
     async def press(self, key: str) -> bool:
         if key not in ("Arrow Down", "Enter", " "):
             return False

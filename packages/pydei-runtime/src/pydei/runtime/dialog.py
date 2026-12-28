@@ -252,7 +252,7 @@ def confirm(text: str, title: str = "") -> bool:
 
 async def on_key(e: ft.KeyboardEvent, form: Form) -> None:
     """A key pressed anywhere in the app, whose main form is `form`."""
-    focused = table.focused
+    focused = table.with_focus()
     press = _open[-1].press if _open else partial(screens.press, form)
     # Outside a Table, Insert and Delete are for the text.
     alone = _FUNCTION_KEYS if focused is None else (*_FUNCTION_KEYS, "Insert", "Delete")

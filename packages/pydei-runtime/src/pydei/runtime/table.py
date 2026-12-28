@@ -33,6 +33,16 @@ _PORTUGUESE = (
 focused: "TableView | None" = None  # what the keys go to
 
 
+def with_focus() -> "TableView | None":
+    """`focused`, unless it is hidden: Flet sends no on_blur for that."""
+    control = focused
+    while isinstance(control, ft.BaseControl):
+        if not getattr(control, "visible", True):
+            return None
+        control = control.parent
+    return focused
+
+
 @dataclass
 class _RowEvent:
     data: object
@@ -154,6 +164,9 @@ class TableView(ft.Container):
             focused = None
         self._outline(ft.Colors.PRIMARY if has_it else ft.Colors.OUTLINE_VARIANT)
         request_update(self)
+
+    def will_unmount(self) -> None:
+        self._focus(False)  # Flet sends no on_blur for what leaves the screen
 
     # What it shows
 

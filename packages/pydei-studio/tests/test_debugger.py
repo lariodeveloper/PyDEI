@@ -257,6 +257,18 @@ def test_restart_while_paused(real):
     assert (app.resumed, len(app.stops)) == (1, 2)
 
 
+@pytest.mark.parametrize("restart", [False, True])
+def test_debugpy_ends_with_the_app(real, restart):
+    """Its adapter is a process that outlives the app until the client disconnects."""
+    app = real("import time\ntime.sleep(1)\n")
+    app.debugger.start({})
+    session = app.debugger._session
+    wait_until(lambda: session.ready)
+    if restart:
+        app.debugger._session = None  # what start() does before it ends the old run
+    wait_until(lambda: session.connection._closed)
+
+
 def test_child_python_process_does_not_hang(real):
     app = real(
         "import subprocess, sys\n"

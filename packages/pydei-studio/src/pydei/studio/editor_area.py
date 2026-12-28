@@ -111,6 +111,10 @@ class EditorArea:
         if tab.read_only:
             name += f" — {TEXT['read_only']}"
         parts: list[ft.Control] = [ft.Text(name, italic=tab.preview, no_wrap=True)]
+        if folder := self.tabs.folder_of(tab):
+            muted = ft.Colors.ON_SURFACE_VARIANT
+            parts.append(ft.Text(folder, size=12, color=muted, no_wrap=True))
+        own = self.root is not None and tab.path.is_relative_to(self.root)
         if tab.dirty:
             parts.append(ft.Text("●"))
         errors, others = self.problems.counts(tab.path.as_uri())
@@ -131,6 +135,7 @@ class EditorArea:
             content=ft.Container(
                 content=ft.Row(parts, spacing=4, tight=True),
                 padding=ft.Padding.only(left=10, right=2),
+                tooltip=tab.path.relative_to(self.root).as_posix() if own else str(tab.path),
                 bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST if active else None,
                 border=ft.Border.only(
                     top=ft.BorderSide(2, ft.Colors.SECONDARY if active else ft.Colors.TRANSPARENT),

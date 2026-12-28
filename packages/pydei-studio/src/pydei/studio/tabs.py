@@ -32,6 +32,16 @@ class TabSet:
     def find(self, path: Path) -> Tab | None:
         return next((t for t in self.tabs if t.path == path), None)
 
+    def folder_of(self, tab: Tab) -> str:
+        """The end of the tab's folder that tells it from the tabs of the same file name; empty
+        when there are none."""
+        same = [t.path for t in self.tabs if t is not tab and t.path.name == tab.path.name]
+        folders = tab.path.parts[:-1]
+        for count in range(1, len(folders) + 1 if same else 0):
+            if all(p.parts[:-1][-count:] != folders[-count:] for p in same):
+                return "/".join(folders[-count:])
+        return ""
+
     def open(self, path: Path, preview: bool = True) -> tuple[Tab, Tab | None]:
         """Show `path`; returns the tab and the preview tab it replaced, if any."""
         tab = self.find(path)

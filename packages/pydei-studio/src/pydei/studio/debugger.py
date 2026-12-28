@@ -250,6 +250,8 @@ class Debugger:
     def _on_event(self, session: _Session, name: str, body: dict) -> None:
         if name == "initialized":
             session.initialized.set()
+        elif name == "terminated":  # debugpy's adapter stays alive until the client leaves
+            session.connection.request("disconnect", {}, REQUEST_TIMEOUT)
         elif session is not self._session:
             return
         elif name == "stopped":

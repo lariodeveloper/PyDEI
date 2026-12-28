@@ -1,5 +1,6 @@
 """Monaco code editor as a Flet control (Dart side: flutter/pydei_editor)."""
 
+import contextlib
 import json
 from dataclasses import field
 from typing import Any
@@ -159,4 +160,6 @@ class CodeEditor(ft.LayoutControl):
         return await self._request("position")
 
     async def focus(self) -> None:
-        await self._invoke_method("focus")
+        """Take the keyboard to the text; before the page is ready, nothing happens."""
+        with contextlib.suppress(RuntimeError):
+            await self._invoke_method("focus")

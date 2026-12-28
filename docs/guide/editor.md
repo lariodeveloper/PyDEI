@@ -6,7 +6,9 @@ The main window has the project's files on the left and the code editor on the r
 
 ## Explorer
 
-- Click a file to open it. Clicking a `.pydeiform` file opens the form in the Designer.
+- Click a file to open it. Double-click it to go straight to the text. Clicking a `.pydeiform` file opens the form in the Designer.
+- Press ++f2++ to rename the file or folder you clicked.
+- A new file opens in a tab, ready to type.
 - Right-click a file or folder to rename or delete it, or to create something inside a folder. Deleted files go to the Recycle Bin. Renaming a form [changes everything that uses it](designer.md#rename-a-form); renaming a folder does not change the imports in your code.
 - Drag a file or folder to another folder to move it, or to the empty space below the list to move it to the project's folder. The files of a form move together. The imports in your code do not change, so fix them afterwards.
 - Changes made by other programs appear when you come back to the Studio.
@@ -16,6 +18,8 @@ The main window has the project's files on the left and the code editor on the r
 ## Tabs
 
 A single click opens a file in a preview tab, with its name in italics. The next file you open replaces it, unless you edit it first.
+
+When two open files have the same name, each tab shows its folder: `users.py services`. Stop the mouse over any tab to see its path.
 
 The next time you open the project, its tabs come back. Both windows also open where you left them.
 
@@ -52,6 +56,7 @@ Click the margin to the left of a line number, or press ++f9++, to mark a line w
 | Shortcut | Action |
 |---|---|
 | ++ctrl+s++ | Save |
+| ++f2++ | Rename the file selected in the Explorer |
 | ++ctrl+w++ | Close the tab |
 | ++ctrl+f++ | Find in the file |
 | ++ctrl+h++ | Replace in the file |

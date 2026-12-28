@@ -1,6 +1,7 @@
 """Dialogs and messages shared by the Studio panels."""
 
 import asyncio
+from pathlib import Path
 
 import flet as ft
 
@@ -68,9 +69,15 @@ async def choose(
 async def ask_text(
     page: ft.Page, title: str, label: str, value: str = "", ok: str = TEXT["create"]
 ) -> str | None:
-    """Ask for a line of text; None if cancelled."""
+    """Ask for a line of text; None if cancelled, also with Esc. A file name to change comes
+    selected up to its extension."""
     future: asyncio.Future[str | None] = asyncio.get_running_loop().create_future()
-    field = ft.TextField(label=label, value=value, autofocus=True)
+    selection = ft.TextSelection(0, len(Path(value).stem)) if value else None
+    field = ft.TextField(label=label, value=value, autofocus=True, selection=selection)
+
+    def on_dismiss(e: ft.Event) -> None:  # after the buttons too
+        if not future.done():
+            future.set_result(None)
 
     def finish(value: str | None) -> None:
         page.pop_dialog()
@@ -80,9 +87,9 @@ async def ask_text(
     field.on_submit = lambda e: finish(field.value.strip())
     page.show_dialog(
         ft.AlertDialog(
-            modal=True,
             title=ft.Text(title),
             content=field,
+            on_dismiss=on_dismiss,
             actions=[
                 ft.TextButton(ok, on_click=lambda e: finish(field.value.strip())),
                 ft.TextButton(TEXT["cancel"], on_click=lambda e: finish(None)),

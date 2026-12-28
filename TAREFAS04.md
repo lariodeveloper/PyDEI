@@ -52,6 +52,8 @@ Os passos da release estão na tarefa 30.
 | 26 | Menu, barra de ferramentas e atalhos | RF-011, §8.1 | 24, 25 | Concluída |
 | 27 | Escolher arquivos e pastas | RF-011 | — | Concluída |
 | 28 | Componentes de apoio | RF-011, §8.1 | 7 | Concluída |
+| 28a | Explorer, abas e fim do depurador | RF-015 | 28 | Concluída |
+| 28b | Menu Database e testes | — | 28a | Pendente |
 | 29 | Guia: designer e componentes | §19.6 | 3–12, 14, 17–28 | Pendente |
 | 30 | Aceitação e release 0.4.0 | todos acima | 1–29 | Pendente |
 
@@ -563,6 +565,18 @@ A tarefa 1 vem antes dos componentes, porque o resultado dela pode mudar as tare
 **Resultado:** `RadioGroup`, `ProgressBar`, `StatusBar` e `Chart` prontos no designer, no preview e no aplicativo, em dois PRs. O `Chart` está sempre na paleta e é desenhado com dados de exemplo; sem a biblioteca no projeto, o Studio avisa ao colocar um, e o aplicativo diz o que fazer. O cliente do Studio agora traz o `flet-charts`. Spec: `docs/desenvolvimento/specs/2026-12-27-support-components-design.md`.
 
 **Pronto quando:** os quatro são montados no designer e funcionam num aplicativo.
+
+## 28a. Explorer, abas e fim do depurador
+
+Entrou na 0.4 em 2026-12-27: o dono criou o app de contas no Studio, seguindo o futuro tutorial, e anotou o que faltava.
+
+**Resultado:** F2 renomeia no Explorer, o segundo clique vai para o texto, um arquivo novo abre pronto para digitar e as abas de mesmo nome mostram a pasta. O depurador termina com o app: antes, cada F5 deixava dois processos abertos até o Studio fechar. O painel lateral Database e um terminal no Studio ficam como pendências.
+
+## 28b. Menu Database e testes
+
+**Objetivo:** criar models e migrações e rodar os testes sem um terminal.
+
+**Escopo:** New Model, Create Migration, Update Database, Undo Last Migration e Migration History, num menu que só aparece em projetos com a biblioteca Database; Run > Run Tests.
 
 ## 29. Guia: designer e componentes
 

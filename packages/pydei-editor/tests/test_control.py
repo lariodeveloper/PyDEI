@@ -208,3 +208,11 @@ def test_edit_text_posts(monkeypatch):
     edits = [{"line": 1, "column": 2, "length": 3, "text": "x"}]
     sent = _posted(monkeypatch, lambda ed: ed.edit_text("file:///a.py", edits))
     assert sent == {"type": "edits", "uri": "file:///a.py", "edits": edits}
+
+
+def test_focus_before_the_page_is_ready_does_nothing(monkeypatch):
+    async def invoke(self, name, *args):
+        raise RuntimeError("Bad state: WebviewController is not initialized")
+
+    monkeypatch.setattr(CodeEditor, "_invoke_method", invoke)
+    asyncio.run(CodeEditor().focus())
